@@ -5,9 +5,9 @@ import WelcomeScreen from "../components/WelcomeScreen.jsx";
 import MessageList from "../components/MessageList.jsx";
 import ChatComposer from "../components/ChatComposer.jsx";
 import AuthModal from "../components/AuthModal.jsx";
+import { getCurrentUser, loginUser, logoutUser, registerUser, TOKEN_KEY } from "../services/authService.js";
 
 const API_BASE = "/api";
-const TOKEN_KEY = "loechat_session_token";
 const initialMessage = {
   id: "welcome",
   role: "assistant",
@@ -51,19 +51,13 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    const token = sessionStorage.getItem(TOKEN_KEY);
-    if (!token) return () => { active = false; };
+    if (!sessionStorage.getItem(TOKEN_KEY)) return () => { active = false; };
 
-    fetch(`${API_BASE}/auth/me`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-      .then(async response => {
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Session expired.");
-        if (active) setUser(data.user);
+    getCurrentUser()
+      .then(currentUser => {
+        if (active && currentUser) setUser(currentUser);
       })
       .catch(() => {
-        sessionStorage.removeItem(TOKEN_KEY);
         if (active) setUser(null);
       });
 
@@ -109,21 +103,12 @@ export default function HomePage() {
     setAuthSuccess("");
 
     try {
-      const endpoint = authMode === "register" ? "register" : "login";
-      const payload = authMode === "register"
-        ? authForm
-        : { email: authForm.email, password: authForm.password };
+      const credentials = { email: authForm.email, password: authForm.password };
+      const data = authMode === "register"
+        ? await registerUser(authForm)
+        : await loginUser(credentials);
 
-      const response = await fetch(`${API_BASE}/auth/${endpoint}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await response.json();
 
-      if (!response.ok) throw new Error(data.message || "Authentication failed.");
-
-      sessionStorage.setItem(TOKEN_KEY, data.token);
       setUser(data.user);
       setAuthForm({ name: "", email: "", password: "" });
       setAuthSuccess(data.message || "You're signed in.");
@@ -140,7 +125,7 @@ export default function HomePage() {
 
   async function logout() {
     try {
-      await apiRequest("/auth/logout", { method: "POST" });
+      await logoutUser();
     } catch {
       // Always clear the local session when the user chooses to sign out.
     } finally {
