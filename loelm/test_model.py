@@ -1,0 +1,72 @@
+"""Unit tests for the LoeLM Transformer architecture."""
+
+import os
+import tempfile
+import unittest
+
+import torch
+
+from model import LoeLM, LoeLMConfig
+
+
+class LoeLMModelTests(unittest.TestCase):
+    def setUp(self):
+        torch.manual_seed(7)
+        self.config = LoeLMConfig(
+            max_sequence_length=16,
+            embedding_dimension=32,
+            attention_heads=4,
+            transformer_layers=2,
+            dropout=0.0,
+        )
+        self.model = LoeLM(self.config)
+
+    def test_forward_returns_expected_logits_shape(self):
+        input_ids = torch.randint(0, self.config.vocab_size, (2, 8))
+        output = self.model(input_ids)
+        self.assertEqual(tuple(output["logits"].shape), (2, 8, 259))
+        self.assertIsNone(output["loss"])
+
+    def test_training_loss_and_backward(self):
+        input_ids = torch.randint(0, self.config.vocab_size, (2, 8))
+        target_ids = torch.randint(0, self.config.vocab_size, (2, 8))
+        output = self.model(input_ids, target_ids)
+        self.assertIsNotNone(output["loss"])
+        self.assertTrue(torch.isfinite(output["loss"]).item())
+        output["loss"].backward()
+        self.assertIsNotNone(self.model.token_embedding.weight.grad)
+
+    def test_generation_adds_requested_tokens(self):
+        prompt = torch.tensor([[257, 72, 105]], dtype=torch.long)
+        generated = self.model.generate(
+            prompt,
+            max_new_tokens=3,
+            temperature=1.0,
+            top_k=10,
+        )
+        self.assertEqual(tuple(generated.shape), (1, 6))
+        self.assertTrue(torch.equal(generated[:, :3], prompt))
+
+    def test_rejects_sequence_longer_than_config(self):
+        input_ids = torch.randint(0, self.config.vocab_size, (1, 17))
+        with self.assertRaises(ValueError):
+            self.model(input_ids)
+
+    def test_checkpoint_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint_path = os.path.join(directory, "loelm-test.pt")
+            self.model.save_checkpoint(checkpoint_path)
+            restored = LoeLM.from_checkpoint(checkpoint_path)
+            self.assertEqual(
+                restored.count_parameters(),
+                self.model.count_parameters(),
+            )
+            for name, value in self.model.state_dict().items():
+                self.assertTrue(
+                    torch.equal(value, restored.state_dict()[name]),
+                    msg=f"Checkpoint mismatch for {name}",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
