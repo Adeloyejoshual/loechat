@@ -75,6 +75,23 @@ class DownloadDataTests(unittest.TestCase):
             self.assertEqual(report["bytes_by_language"]["en"], 12)
             self.assertEqual(report["bytes_by_language"]["fr"], 12)
 
+
+    def test_language_filter_downloads_only_requested_language(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest, output = root / "sources.csv", root / "data"
+            self.write_manifest(manifest, [
+                self.make_row(),
+                self.make_row(dataset_name="French text", language_code="fr",
+                              source_encoding="iso-8859-1", file_name="fr_sample.txt"),
+            ])
+            with patch("download_data.download_text", return_value=b"English only.") as download:
+                report = collect_sources(manifest, output, 100, 1000, language="en")
+            self.assertEqual(report["files_downloaded"], 1)
+            self.assertTrue((output / "en" / "sample.txt").exists())
+            self.assertFalse((output / "fr" / "fr_sample.txt").exists())
+            download.assert_called_once()
+
     def test_rejects_duplicate_output_names(self):
         with tempfile.TemporaryDirectory() as temporary:
             manifest = Path(temporary) / "sources.csv"
