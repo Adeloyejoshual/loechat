@@ -10,7 +10,6 @@ large-scale pretraining or production serving.
 from __future__ import annotations
 
 import argparse
-import math
 import random
 import time
 from pathlib import Path
@@ -67,20 +66,17 @@ def split_data(
     sequence_length: int,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Make a chronological 90/10 split with enough tokens for both sets."""
-    minimum_tokens = (2 * sequence_length) + 2
-    if token_data.numel() < minimum_tokens:
-        raise ValueError(
-            f"Need at least {minimum_tokens} tokens for a 90/10 split "
-            f"with sequence length {sequence_length}; found {token_data.numel()}. "
-            "Add more training text or reduce --sequence-length."
-        )
-
     split_at = int(token_data.numel() * 0.9)
     train_data = token_data[:split_at]
     validation_data = token_data[split_at:]
 
     if train_data.numel() <= sequence_length or validation_data.numel() <= sequence_length:
-        raise ValueError("The corpus is too small for the requested sequence length.")
+        minimum_tokens = sequence_length * 10 + 1
+        raise ValueError(
+            f"The corpus is too small for a 90/10 split with sequence length "
+            f"{sequence_length}. Provide roughly {minimum_tokens:,} tokens or "
+            "reduce --sequence-length."
+        )
 
     return train_data, validation_data
 
