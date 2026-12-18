@@ -130,3 +130,29 @@ files and are not committed to Git.
 A falling training loss is a useful basic signal, but it does not prove that
 the model can answer questions well. Compare validation loss, inspect
 generated samples, and evaluate on held-out text before making quality claims.
+
+
+## Evaluate a trained checkpoint
+
+After training, evaluate the checkpoint against the final 10% of the supplied
+text file:
+
+```bash
+python -m loelm.evaluate --data loelm/data/training.txt --checkpoint loelm/checkpoints/loelm-small.pt --device cpu
+```
+
+The report includes held-out next-token loss, perplexity, and the number of
+target tokens scored. Lower validation loss/perplexity can indicate better
+next-token prediction on that dataset, but these numbers do not prove that
+LoeLM is a helpful assistant or that it generalizes to unfamiliar topics.
+Use a separate, representative test corpus that was not used for training
+when making a stronger quality assessment.
+
+To inspect a short generation sample:
+
+```bash
+python -m loelm.evaluate --data loelm/data/training.txt --checkpoint loelm/checkpoints/loelm-small.pt --device cpu --sample-prompt "Hello" --sample-tokens 60
+```
+
+A randomly initialized or barely trained checkpoint may produce meaningless
+text. Do not deploy it to users as an AI assistant.
