@@ -187,7 +187,7 @@ export async function createUserMessage(req, res, next) {
     );
 
     const nextTitle = conversation.title === "New chat"
-      ? content.replace(/\\s+/g, " ").slice(0, 80)
+      ? content.replace(/\s+/g, " ").slice(0, 80)
       : conversation.title;
 
     await client.query(
