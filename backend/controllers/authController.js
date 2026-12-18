@@ -78,9 +78,10 @@ export async function register(req, res, next) {
   }
 
   const database = getDatabasePool();
-  const client = await database.connect();
+  let client;
 
   try {
+    client = await database.connect();
     await client.query("BEGIN");
 
     const passwordHash = await hashPassword(password);
@@ -117,7 +118,7 @@ export async function register(req, res, next) {
 
     return next(error);
   } finally {
-    client.release();
+    client?.release();
   }
 }
 
