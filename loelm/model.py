@@ -21,7 +21,12 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .tokenizer import PAD_TOKEN_ID, VOCAB_SIZE
+try:
+    from .tokenizer import PAD_TOKEN_ID, VOCAB_SIZE
+except ImportError:
+    # Also support unittest discovery with -s loelm, which imports model
+    # as a top-level module rather than as loelm.model.
+    from tokenizer import PAD_TOKEN_ID, VOCAB_SIZE
 
 
 @dataclass
