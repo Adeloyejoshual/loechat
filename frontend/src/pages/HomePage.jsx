@@ -4,6 +4,7 @@ import TopBar from "../components/TopBar.jsx";
 import WelcomeScreen from "../components/WelcomeScreen.jsx";
 import MessageList from "../components/MessageList.jsx";
 import ChatComposer from "../components/ChatComposer.jsx";
+import AuthModal from "../components/AuthModal.jsx";
 
 const API_BASE = "/api";
 const TOKEN_KEY = "loechat_session_token";
@@ -338,49 +339,19 @@ export default function HomePage() {
       </main>
 
       {showAuth && (
-        <div className="auth-modal-backdrop" role="presentation" onMouseDown={event => {
-          if (event.target === event.currentTarget) setShowAuth(false);
-        }}>
-          <section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-            <button className="auth-close" onClick={() => setShowAuth(false)} aria-label="Close">×</button>
-            <div className="auth-logo">L</div>
-            <h2 id="auth-title">{authMode === "register" ? "Create your account" : "Welcome back"}</h2>
-            <p className="auth-subtitle">{authMode === "register" ? "Create your LoeChat account to get started." : "Sign in to continue to LoeChat AI."}</p>
-
-            <form className="auth-form" onSubmit={submitAuth}>
-              {authMode === "register" && (
-                <label>
-                  Full name
-                  <input name="name" type="text" autoComplete="name" value={authForm.name} onChange={updateAuthForm} minLength={2} maxLength={120} required />
-                </label>
-              )}
-              <label>
-                Email address
-                <input name="email" type="email" autoComplete="email" value={authForm.email} onChange={updateAuthForm} maxLength={320} required />
-              </label>
-              <label>
-                Password
-                <input name="password" type="password" autoComplete={authMode === "register" ? "new-password" : "current-password"} value={authForm.password} onChange={updateAuthForm} minLength={authMode === "register" ? 10 : undefined} maxLength={128} required />
-                {authMode === "register" && <small>Use at least 10 characters.</small>}
-              </label>
-
-              {authError && <div className="auth-form-error" role="alert">{authError}</div>}
-              <button className="auth-submit" type="submit" disabled={authLoading}>
-                {authLoading ? "Please wait..." : authMode === "register" ? "Create account" : "Sign in"}
-              </button>
-            </form>
-
-            <p className="auth-switch">
-              {authMode === "register" ? "Already have an account?" : "New to LoeChat?"}
-              <button onClick={() => {
-                setAuthMode(authMode === "register" ? "login" : "register");
-                setAuthError("");
-              }}>
-                {authMode === "register" ? "Sign in" : "Create an account"}
-              </button>
-            </p>
-          </section>
-        </div>
+        <AuthModal
+          mode={authMode}
+          form={authForm}
+          loading={authLoading}
+          error={authError}
+          onClose={() => setShowAuth(false)}
+          onSubmit={submitAuth}
+          onFormChange={updateAuthForm}
+          onSwitchMode={() => {
+            setAuthMode(authMode === "register" ? "login" : "register");
+            setAuthError("");
+          }}
+        />
       )}
     </div>
   );
