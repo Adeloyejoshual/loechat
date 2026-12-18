@@ -6,6 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import healthRoutes from "./backend/routes/health.js";
+import authRoutes from "./backend/routes/auth.js";
+import errorHandler from "./backend/middleware/errorHandler.js";
 
 dotenv.config();
 
@@ -32,6 +34,9 @@ app.get("/api", (req, res) => {
 
 // API: Health check (includes CockroachDB connectivity)
 app.use("/api/health", healthRoutes);
+
+// API: User registration, login, logout and current-user session
+app.use("/api/auth", authRoutes);
 
 // API: AI model status
 app.get("/api/ai/status", (req, res) => {
@@ -105,15 +110,7 @@ if (fs.existsSync(frontendPath)) {
 }
 
 // Global error handler
-app.use((err, req, res, next) => {
-  console.error("LoeChat server error:", err);
-
-  res.status(err.status || 500).json({
-    success: false,
-    error: "INTERNAL_SERVER_ERROR",
-    message: "An unexpected server error occurred."
-  });
-});
+app.use(errorHandler);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`LoeChat AI running on port ${PORT}`);
