@@ -8,6 +8,24 @@ const initialMessage = {
   content: "Hello! I'm LoeChat AI. I'm being prepared to become your personal AI assistant. What would you like to explore?"
 };
 
+async function apiRequest(path, options = {}) {
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || "The request could not be completed.");
+  }
+  return data;
+}
+
 export default function App() {
   const [messages, setMessages] = useState([initialMessage]);
   const [input, setInput] = useState("");
@@ -20,16 +38,14 @@ export default function App() {
   const [authError, setAuthError] = useState("");
   const [authSuccess, setAuthSuccess] = useState("");
   const [user, setUser] = useState(null);
-  const [authForm, setAuthForm] = useState({
-    name: "",
-    email: "",
-    password: ""
-  });
+  const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
+  const [conversations, setConversations] = useState([]);
+  const [activeConversationId, setActiveConversationId] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
     const token = sessionStorage.getItem(TOKEN_KEY);
-
     if (!token) return () => { active = false; };
 
     fetch(`${API_BASE}/auth/me`, {
@@ -47,6 +63,31 @@ export default function App() {
 
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!user) {
+      setConversations([]);
+      setActiveConversationId(null);
+      setMessages([initialMessage]);
+      return () => { active = false; };
+    }
+
+    setHistoryLoading(true);
+    apiRequest("/conversations")
+      .then(data => {
+        if (active) setConversations(data.conversations || []);
+      })
+      .catch(err => {
+        if (active) setError(`Could not load chat history: ${err.message}`);
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [user?.id]);
 
   function updateAuthForm(event) {
     const { name, value } = event.target;
@@ -74,9 +115,7 @@ export default function App() {
       });
       const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.message || "Authentication failed.");
-      }
+      if (!response.ok) throw new Error(data.message || "Authentication failed.");
 
       sessionStorage.setItem(TOKEN_KEY, data.token);
       setUser(data.user);
@@ -84,6 +123,8 @@ export default function App() {
       setAuthSuccess(data.message || "You're signed in.");
       setShowAuth(false);
       setAuthError("");
+      setActiveConversationId(null);
+      setMessages([initialMessage]);
     } catch (err) {
       setAuthError(err.message || "Unable to connect. Please try again.");
     } finally {
@@ -92,21 +133,86 @@ export default function App() {
   }
 
   async function logout() {
-    const token = sessionStorage.getItem(TOKEN_KEY);
     try {
-      if (token) {
-        await fetch(`${API_BASE}/auth/logout`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` }
-        });
-      }
+      await apiRequest("/auth/logout", { method: "POST" });
     } catch {
-      // Clear the browser session even if the network request fails.
+      // Always clear the local session when the user chooses to sign out.
     } finally {
       sessionStorage.removeItem(TOKEN_KEY);
       setUser(null);
+      setConversations([]);
+      setActiveConversationId(null);
+      setMessages([initialMessage]);
       setAuthSuccess("You have been signed out.");
       setShowAuth(false);
+    }
+  }
+
+  async function startNewChat() {
+    setError("");
+    setInput("");
+    setSidebarOpen(false);
+
+    if (!user) {
+      setActiveConversationId(null);
+      setMessages([initialMessage]);
+      openAuth("login");
+      setAuthError("Sign in to save and access your chat history.");
+      return;
+    }
+
+    try {
+      const data = await apiRequest("/conversations", {
+        method: "POST",
+        body: JSON.stringify({ title: "New chat" })
+      });
+      const conversation = data.conversation;
+      setConversations(previous => [
+        conversation,
+        ...previous.filter(item => item.id !== conversation.id)
+      ]);
+      setActiveConversationId(conversation.id);
+      setMessages([initialMessage]);
+    } catch (err) {
+      setError(`Could not create a new chat: ${err.message}`);
+    }
+  }
+
+  async function openConversation(conversationId) {
+    if (!user || loading) return;
+
+    setHistoryLoading(true);
+    setError("");
+    setSidebarOpen(false);
+
+    try {
+      const data = await apiRequest(`/conversations/${conversationId}/messages`);
+      setActiveConversationId(data.conversation.id);
+      const loadedMessages = (data.messages || []).map(message => ({
+        id: message.id,
+        role: message.role,
+        content: message.content,
+        createdAt: message.created_at
+      }));
+      setMessages(loadedMessages.length ? loadedMessages : [initialMessage]);
+    } catch (err) {
+      setError(`Could not open this conversation: ${err.message}`);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
+  async function archiveConversation(conversationId, event) {
+    event.stopPropagation();
+    try {
+      await apiRequest(`/conversations/${conversationId}`, { method: "DELETE" });
+      setConversations(previous => previous.filter(item => item.id !== conversationId));
+      if (activeConversationId === conversationId) {
+        setActiveConversationId(null);
+        setMessages([initialMessage]);
+      }
+    } catch (err) {
+      setError(`Could not archive this chat: ${err.message}`);
     }
   }
 
@@ -115,48 +221,65 @@ export default function App() {
     const message = input.trim();
     if (!message || loading) return;
 
-    setMessages(previous => [...previous, {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: message
-    }]);
+    if (!user) {
+      openAuth("login");
+      setAuthError("Please sign in before starting a saved conversation.");
+      return;
+    }
+
     setInput("");
     setError("");
     setLoading(true);
 
     try {
-      const token = sessionStorage.getItem(TOKEN_KEY);
-      const response = await fetch(`${API_BASE}/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ message, conversationId: "default" })
-      });
-      const data = await response.json();
+      let conversationId = activeConversationId;
 
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to contact LoeChat AI.");
+      if (!conversationId) {
+        const created = await apiRequest("/conversations", {
+          method: "POST",
+          body: JSON.stringify({ title: "New chat" })
+        });
+        conversationId = created.conversation.id;
+        setActiveConversationId(conversationId);
+        setConversations(previous => [created.conversation, ...previous]);
       }
 
-      setMessages(previous => [...previous, {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: data.reply
-      }]);
+      const saved = await apiRequest(
+        `/conversations/${conversationId}/messages`,
+        {
+          method: "POST",
+          body: JSON.stringify({ content: message })
+        }
+      );
+
+      setMessages(previous => [
+        ...previous.filter(item => item.id !== "welcome"),
+        {
+          id: saved.message.id,
+          role: saved.message.role,
+          content: saved.message.content,
+          createdAt: saved.message.created_at
+        }
+      ]);
+
+      setConversations(previous => {
+        const updated = {
+          id: conversationId,
+          title: saved.conversation.title,
+          updated_at: new Date().toISOString(),
+          last_message: saved.message.content
+        };
+        return [updated, ...previous.filter(item => item.id !== conversationId)];
+      });
+
+      // The message is safely stored. LoeLM is not connected yet, so no
+      // generated assistant response is created or saved at this stage.
     } catch (err) {
-      setError(err.message);
+      setError(`Your message could not be saved: ${err.message}`);
+      setInput(message);
     } finally {
       setLoading(false);
     }
-  }
-
-  function newChat() {
-    setMessages([initialMessage]);
-    setInput("");
-    setError("");
-    setSidebarOpen(false);
   }
 
   function openAuth(mode = "login") {
@@ -179,12 +302,37 @@ export default function App() {
           <button className="icon-button close-sidebar" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
         </div>
 
-        <button className="new-chat-button" onClick={newChat}>
+        <button className="new-chat-button" onClick={startNewChat}>
           <span>＋</span> New chat
         </button>
 
-        <div className="sidebar-label">WORKSPACE</div>
-        <div className="sidebar-item active"><span>▤</span> New conversation</div>
+        <div className="sidebar-label">YOUR CHATS</div>
+        <div className="conversation-list">
+          {!user && <div className="history-empty">Sign in to keep your conversations.</div>}
+          {user && historyLoading && conversations.length === 0 && (
+            <div className="history-empty">Loading your chats...</div>
+          )}
+          {user && !historyLoading && conversations.length === 0 && (
+            <div className="history-empty">Your saved chats will appear here.</div>
+          )}
+          {conversations.map(conversation => (
+            <div
+              key={conversation.id}
+              className={`conversation-item ${activeConversationId === conversation.id ? "selected" : ""}`}
+            >
+              <button className="conversation-open" onClick={() => openConversation(conversation.id)}>
+                <span className="conversation-icon">▤</span>
+                <span className="conversation-title">{conversation.title || "New chat"}</span>
+              </button>
+              <button
+                className="conversation-archive"
+                onClick={event => archiveConversation(conversation.id, event)}
+                aria-label="Archive conversation"
+                title="Archive conversation"
+              >×</button>
+            </div>
+          ))}
+        </div>
 
         <div className="sidebar-bottom">
           <div className="account-avatar">{user?.name?.charAt(0)?.toUpperCase() || "L"}</div>
@@ -216,7 +364,7 @@ export default function App() {
         {authSuccess && <div className="auth-toast" role="status">{authSuccess}</div>}
 
         <section className="chat-area">
-          {messages.length === 1 ? (
+          {messages.length === 1 && messages[0].id === "welcome" ? (
             <div className="welcome-screen">
               <div className="welcome-logo">L</div>
               <h1>What can I help you with?</h1>
@@ -247,7 +395,7 @@ export default function App() {
                   </div>
                 </div>
               ))}
-              {loading && <div className="loading-message">LoeChat is preparing a response...</div>}
+              {loading && <div className="loading-message">Saving your message...</div>}
             </div>
           )}
         </section>
@@ -264,12 +412,12 @@ export default function App() {
                   event.currentTarget.form.requestSubmit();
                 }
               }}
-              placeholder="Message LoeChat..."
+              placeholder={user ? "Message LoeChat..." : "Sign in to save your messages..."}
               rows={2}
               disabled={loading}
             />
             <div className="composer-bottom">
-              <span className="composer-note">AI responses will be available when the model is connected.</span>
+              <span className="composer-note">Your messages are saved to your LoeChat account.</span>
               <button className="send-button" type="submit" disabled={!input.trim() || loading} aria-label="Send message">↑</button>
             </div>
           </form>
