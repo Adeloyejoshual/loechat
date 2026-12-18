@@ -110,10 +110,18 @@ def save_atomically(path: Path, data: bytes) -> None:
 
 def collect_sources(manifest: Path, output_dir: Path,
                     max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
-                    max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES) -> dict[str, Any]:
+                    max_total_bytes: int = DEFAULT_MAX_TOTAL_BYTES,
+                    language: str | None = None) -> dict[str, Any]:
     if max_file_bytes < 1 or max_total_bytes < 1:
         raise ValueError("Byte limits must be positive.")
     rows = read_manifest(manifest)
+    if language is not None:
+        language = language.strip().lower()
+        if language not in LANGUAGES:
+            raise ValueError("language must be 'en' or 'fr'.")
+        rows = [row for row in rows if row["language_code"].lower() == language]
+        if not rows:
+            raise ValueError(f"No {language} sources found in the manifest.")
     results, total = [], 0
     language_totals = {"en": 0, "fr": 0}
     for row in rows:
@@ -140,13 +148,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output-dir", type=Path, default=Path("loelm/data/raw"))
     parser.add_argument("--max-file-bytes", type=int, default=DEFAULT_MAX_FILE_BYTES)
     parser.add_argument("--max-total-bytes", type=int, default=DEFAULT_MAX_TOTAL_BYTES)
+    parser.add_argument("--language", choices=("en", "fr"), help="Download only one language.")
     return parser
 
 
 def main() -> None:
     args = build_parser().parse_args()
     try:
-        report = collect_sources(args.manifest, args.output_dir, args.max_file_bytes, args.max_total_bytes)
+        report = collect_sources(
+            args.manifest, args.output_dir, args.max_file_bytes,
+            args.max_total_bytes, args.language
+        )
     except (OSError, ValueError, urllib.error.URLError) as error:
         raise SystemExit(f"LoeLM data download failed: {error}") from error
     print(json.dumps(report, ensure_ascii=False, indent=2))
