@@ -677,3 +677,90 @@ button {
     right: 10px;
   }
 }
+
+
+/* Saved conversation history */
+.conversation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 2px;
+}
+
+.history-empty {
+  padding: 10px 9px;
+  color: #827b73;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.conversation-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: 9px;
+  color: #c9c3bc;
+}
+
+.conversation-item:hover,
+.conversation-item.selected {
+  background: #302a25;
+}
+
+.conversation-open {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 11px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.conversation-icon {
+  flex: 0 0 auto;
+  color: #ff9a65;
+  font-size: 13px;
+}
+
+.conversation-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.conversation-archive {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 30px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #8f8880;
+  font-size: 18px;
+  opacity: 0;
+}
+
+.conversation-item:hover .conversation-archive,
+.conversation-item.selected .conversation-archive,
+.conversation-archive:focus-visible {
+  opacity: 1;
+}
+
+.conversation-archive:hover {
+  background: #49302a;
+  color: #ff9a65;
+}
+
+@media (max-width: 700px) {
+  .conversation-archive {
+    opacity: 1;
+  }
+}
