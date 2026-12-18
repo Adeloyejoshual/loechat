@@ -106,7 +106,7 @@ export async function register(req, res, next) {
       expiresIn: SESSION_DURATION_DAYS * 24 * 60 * 60
     });
   } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (client) await client.query("ROLLBACK").catch(() => {});
 
     if (error.code === "23505") {
       return res.status(409).json({
