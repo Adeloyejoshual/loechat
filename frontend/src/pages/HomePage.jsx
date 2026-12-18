@@ -1,4 +1,9 @@
 import { useEffect, useState } from "react";
+import Sidebar from "../components/Sidebar.jsx";
+import TopBar from "../components/TopBar.jsx";
+import WelcomeScreen from "../components/WelcomeScreen.jsx";
+import MessageList from "../components/MessageList.jsx";
+import ChatComposer from "../components/ChatComposer.jsx";
 
 const API_BASE = "/api";
 const TOKEN_KEY = "loechat_session_token";
@@ -291,138 +296,45 @@ export default function HomePage() {
 
   return (
     <div className="app-shell">
-      {sidebarOpen && (
-        <div className="mobile-overlay" onClick={() => setSidebarOpen(false)} />
-      )}
-
-      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
-        <div className="brand">
-          <div className="brand-icon">L</div>
-          <span>LoeChat</span>
-          <button className="icon-button close-sidebar" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">×</button>
-        </div>
-
-        <button className="new-chat-button" onClick={startNewChat}>
-          <span>＋</span> New chat
-        </button>
-
-        <div className="sidebar-label">YOUR CHATS</div>
-        <div className="conversation-list">
-          {!user && <div className="history-empty">Sign in to keep your conversations.</div>}
-          {user && historyLoading && conversations.length === 0 && (
-            <div className="history-empty">Loading your chats...</div>
-          )}
-          {user && !historyLoading && conversations.length === 0 && (
-            <div className="history-empty">Your saved chats will appear here.</div>
-          )}
-          {conversations.map(conversation => (
-            <div
-              key={conversation.id}
-              className={`conversation-item ${activeConversationId === conversation.id ? "selected" : ""}`}
-            >
-              <button className="conversation-open" onClick={() => openConversation(conversation.id)}>
-                <span className="conversation-icon">▤</span>
-                <span className="conversation-title">{conversation.title || "New chat"}</span>
-              </button>
-              <button
-                className="conversation-archive"
-                onClick={event => archiveConversation(conversation.id, event)}
-                aria-label="Archive conversation"
-                title="Archive conversation"
-              >×</button>
-            </div>
-          ))}
-        </div>
-
-        <div className="sidebar-bottom">
-          <div className="account-avatar">{user?.name?.charAt(0)?.toUpperCase() || "L"}</div>
-          <div className="sidebar-account">
-            <strong>{user?.name || "LoeChat AI"}</strong>
-            <small>{user?.email || "Personal AI assistant"}</small>
-          </div>
-          {user && <button className="sign-out-small" onClick={logout}>Sign out</button>}
-        </div>
-      </aside>
+      <Sidebar
+        isOpen={sidebarOpen}
+        user={user}
+        conversations={conversations}
+        activeConversationId={activeConversationId}
+        historyLoading={historyLoading}
+        onClose={() => setSidebarOpen(false)}
+        onNewChat={startNewChat}
+        onOpenConversation={openConversation}
+        onArchiveConversation={archiveConversation}
+        onLogout={logout}
+      />
 
       <main className="main-panel">
-        <header className="topbar">
-          <button className="icon-button menu-button" onClick={() => setSidebarOpen(true)} aria-label="Open menu">☰</button>
-          <div className="model-selector">
-            <strong>LoeChat AI</strong>
-            <span className="model-badge">Preview</span>
-          </div>
-          {user ? (
-            <button className="account-control" onClick={logout} title="Sign out">
-              <span className="profile-button">{user.name.charAt(0).toUpperCase()}</span>
-              <span className="account-control-name">{user.name}</span>
-            </button>
-          ) : (
-            <button className="auth-open-button" onClick={() => openAuth("login")}>Sign in</button>
-          )}
-        </header>
+        <TopBar
+          user={user}
+          onOpenMenu={() => setSidebarOpen(true)}
+          onSignIn={() => openAuth("login")}
+          onLogout={logout}
+        />
 
         {authSuccess && <div className="auth-toast" role="status">{authSuccess}</div>}
 
         <section className="chat-area">
           {messages.length === 1 && messages[0].id === "welcome" ? (
-            <div className="welcome-screen">
-              <div className="welcome-logo">L</div>
-              <h1>What can I help you with?</h1>
-              <p>Welcome to LoeChat. Your own AI experience is taking shape.</p>
-              <div className="suggestion-grid">
-                <button onClick={() => setInput("Explain how artificial intelligence works.")}>
-                  <strong>Learn something</strong><span>Understand a new topic</span>
-                </button>
-                <button onClick={() => setInput("Help me write a professional document.")}>
-                  <strong>Write something</strong><span>Create and improve content</span>
-                </button>
-                <button onClick={() => setInput("Help me understand programming.")}>
-                  <strong>Explore coding</strong><span>Learn software development</span>
-                </button>
-                <button onClick={() => setInput("Help me solve a difficult problem.")}>
-                  <strong>Solve a problem</strong><span>Think through an idea</span>
-                </button>
-              </div>
-            </div>
+            <WelcomeScreen onChooseSuggestion={setInput} />
           ) : (
-            <div className="messages">
-              {messages.map(message => (
-                <div key={message.id} className={`message-row ${message.role}`}>
-                  <div className="message-avatar">{message.role === "assistant" ? "L" : "Y"}</div>
-                  <div className="message-content">
-                    <strong>{message.role === "assistant" ? "LoeChat" : "You"}</strong>
-                    <p>{message.content}</p>
-                  </div>
-                </div>
-              ))}
-              {loading && <div className="loading-message">Saving your message...</div>}
-            </div>
+            <MessageList messages={messages} loading={loading} />
           )}
         </section>
 
-        <footer className="composer-area">
-          {error && <div className="error-message">{error}</div>}
-          <form className="composer" onSubmit={sendMessage}>
-            <textarea
-              value={input}
-              onChange={event => setInput(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  event.currentTarget.form.requestSubmit();
-                }
-              }}
-              placeholder={user ? "Message LoeChat..." : "Sign in to save your messages..."}
-              rows={2}
-              disabled={loading}
-            />
-            <div className="composer-bottom">
-              <span className="composer-note">Your messages are saved to your LoeChat account.</span>
-              <button className="send-button" type="submit" disabled={!input.trim() || loading} aria-label="Send message">↑</button>
-            </div>
-          </form>
-          <p className="disclaimer">LoeChat AI can make mistakes. Verify important information.</p>
-        </footer>
+        <ChatComposer
+          input={input}
+          onInputChange={setInput}
+          onSubmit={sendMessage}
+          loading={loading}
+          user={user}
+          error={error}
+        />
       </main>
 
       {showAuth && (
