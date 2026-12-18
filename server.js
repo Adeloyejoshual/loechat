@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
+import healthRoutes from "./backend/routes/health.js";
 
 dotenv.config();
 
@@ -29,15 +30,8 @@ app.get("/api", (req, res) => {
   });
 });
 
-// API: Health check
-app.get("/api/health", (req, res) => {
-  res.json({
-    success: true,
-    service: "LoeChat AI",
-    status: "healthy",
-    timestamp: new Date().toISOString()
-  });
-});
+// API: Health check (includes CockroachDB connectivity)
+app.use("/api/health", healthRoutes);
 
 // API: AI model status
 app.get("/api/ai/status", (req, res) => {
