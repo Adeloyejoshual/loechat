@@ -15,7 +15,7 @@ from typing import Any
 
 LANGUAGES = {"en", "fr"}
 ALLOWED_USE = {"commercial", "permission-granted"}
-ALLOWED_ENCODINGS = {"utf-8", "utf-8-sig", "iso-8859-1", "windows-1252"}
+ALLOWED_ENCODINGS = {"ascii", "utf-8", "utf-8-sig", "iso-8859-1", "windows-1252"}
 DEFAULT_MAX_FILE_BYTES = 2 * 1024 * 1024
 DEFAULT_MAX_TOTAL_BYTES = 10 * 1024 * 1024
 DEFAULT_TIMEOUT = 20
