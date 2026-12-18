@@ -1,0 +1,271 @@
+"""Train LoeLM from a plain-text corpus using randomly initialized weights.
+
+Example:
+    python -m loelm.train --data loelm/data/training.txt --steps 200
+
+This is an educational, small-model training loop. It is not intended for
+large-scale pretraining or production serving.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import random
+import time
+from pathlib import Path
+
+import torch
+
+try:
+    from .model import LoeLM, LoeLMConfig
+    from .tokenizer import LoeLMTokenizer
+except ImportError:
+    from model import LoeLM, LoeLMConfig
+    from tokenizer import LoeLMTokenizer
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Train the LoeLM language model.")
+    parser.add_argument("--data", type=Path, required=True, help="UTF-8 plain-text training corpus.")
+    parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-small.pt"))
+    parser.add_argument("--steps", type=int, default=200)
+    parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--sequence-length", type=int, default=128)
+    parser.add_argument("--embedding-dimension", type=int, default=64)
+    parser.add_argument("--attention-heads", type=int, default=4)
+    parser.add_argument("--layers", type=int, default=2)
+    parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--dropout", type=float, default=0.1)
+    parser.add_argument("--eval-interval", type=int, default=50)
+    parser.add_argument("--eval-batches", type=int, default=10)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    return parser.parse_args()
+
+
+def choose_device(requested: str) -> torch.device:
+    if requested == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if requested == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested, but no CUDA-enabled GPU is available.")
+    return torch.device(requested)
+
+
+def load_token_data(path: Path, tokenizer: LoeLMTokenizer) -> torch.Tensor:
+    if not path.is_file():
+        raise FileNotFoundError(f"Training text file was not found: {path}")
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        raise ValueError("The training text file is empty.")
+    token_ids = tokenizer.encode_training_text(text)
+    return torch.tensor(token_ids, dtype=torch.long)
+
+
+def split_data(
+    token_data: torch.Tensor,
+    sequence_length: int,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Make a chronological 90/10 split with enough tokens for both sets."""
+    minimum_tokens = (2 * sequence_length) + 2
+    if token_data.numel() < minimum_tokens:
+        raise ValueError(
+            f"Need at least {minimum_tokens} tokens for a 90/10 split "
+            f"with sequence length {sequence_length}; found {token_data.numel()}. "
+            "Add more training text or reduce --sequence-length."
+        )
+
+    split_at = int(token_data.numel() * 0.9)
+    train_data = token_data[:split_at]
+    validation_data = token_data[split_at:]
+
+    if train_data.numel() <= sequence_length or validation_data.numel() <= sequence_length:
+        raise ValueError("The corpus is too small for the requested sequence length.")
+
+    return train_data, validation_data
+
+
+def get_batch(
+    data: torch.Tensor,
+    batch_size: int,
+    sequence_length: int,
+    device: torch.device,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Sample contiguous token windows and their one-token-shifted targets."""
+    if data.numel() <= sequence_length:
+        raise ValueError("Dataset must contain more tokens than sequence_length.")
+
+    starts = torch.randint(
+        low=0,
+        high=data.numel() - sequence_length,
+        size=(batch_size,),
+    )
+    inputs = torch.stack([data[start : start + sequence_length] for start in starts])
+    targets = torch.stack(
+        [data[start + 1 : start + sequence_length + 1] for start in starts]
+    )
+    return inputs.to(device), targets.to(device)
+
+
+@torch.no_grad()
+def estimate_loss(
+    model: LoeLM,
+    train_data: torch.Tensor,
+    validation_data: torch.Tensor,
+    *,
+    batch_size: int,
+    sequence_length: int,
+    batches: int,
+    device: torch.device,
+) -> dict[str, float]:
+    """Estimate average train and validation loss without updating weights."""
+    was_training = model.training
+    model.eval()
+    results: dict[str, float] = {}
+
+    try:
+        for name, dataset in (
+            ("train", train_data),
+            ("validation", validation_data),
+        ):
+            losses = []
+            for _ in range(batches):
+                inputs, targets = get_batch(
+                    dataset,
+                    batch_size,
+                    sequence_length,
+                    device,
+                )
+                output = model(inputs, targets)
+                loss = output["loss"]
+                if loss is None or not torch.isfinite(loss):
+                    raise RuntimeError(f"Non-finite {name} loss encountered.")
+                losses.append(float(loss.item()))
+            results[name] = sum(losses) / len(losses)
+    finally:
+        model.train(was_training)
+
+    return results
+
+
+def train(args: argparse.Namespace) -> Path:
+    if args.steps <= 0:
+        raise ValueError("--steps must be greater than zero.")
+    if args.batch_size <= 0:
+        raise ValueError("--batch-size must be greater than zero.")
+    if args.sequence_length <= 0:
+        raise ValueError("--sequence-length must be greater than zero.")
+    if args.learning_rate <= 0:
+        raise ValueError("--learning-rate must be greater than zero.")
+    if args.eval_interval <= 0 or args.eval_batches <= 0:
+        raise ValueError("--eval-interval and --eval-batches must be positive.")
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+
+    device = choose_device(args.device)
+    tokenizer = LoeLMTokenizer()
+    all_tokens = load_token_data(args.data, tokenizer)
+    train_data, validation_data = split_data(all_tokens, args.sequence_length)
+
+    config = LoeLMConfig(
+        vocab_size=tokenizer.vocab_size,
+        max_sequence_length=args.sequence_length,
+        embedding_dimension=args.embedding_dimension,
+        attention_heads=args.attention_heads,
+        transformer_layers=args.layers,
+        dropout=args.dropout,
+        pad_token_id=tokenizer.pad_token_id,
+    )
+    model = LoeLM(config).to(device)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=args.learning_rate,
+        weight_decay=0.01,
+    )
+
+    parameter_count = model.count_parameters()
+    print(f"Device: {device}")
+    print(f"Training tokens: {train_data.numel():,}")
+    print(f"Validation tokens: {validation_data.numel():,}")
+    print(f"Trainable parameters: {parameter_count:,}")
+    print(f"Training steps: {args.steps:,}")
+
+    started_at = time.time()
+    for step in range(1, args.steps + 1):
+        model.train()
+        inputs, targets = get_batch(
+            train_data,
+            args.batch_size,
+            args.sequence_length,
+            device,
+        )
+
+        optimizer.zero_grad(set_to_none=True)
+        output = model(inputs, targets)
+        loss = output["loss"]
+
+        if loss is None or not torch.isfinite(loss):
+            raise RuntimeError(f"Invalid training loss at step {step}.")
+
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+        optimizer.step()
+
+        if step == 1 or step % args.eval_interval == 0 or step == args.steps:
+            metrics = estimate_loss(
+                model,
+                train_data,
+                validation_data,
+                batch_size=args.batch_size,
+                sequence_length=args.sequence_length,
+                batches=args.eval_batches,
+                device=device,
+            )
+            print(
+                f"Step {step:>5}/{args.steps} | "
+                f"train loss {metrics['train']:.4f} | "
+                f"validation loss {metrics['validation']:.4f}"
+            )
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint = {
+        "model_type": "LoeLM",
+        "config": {
+            "vocab_size": config.vocab_size,
+            "max_sequence_length": config.max_sequence_length,
+            "embedding_dimension": config.embedding_dimension,
+            "attention_heads": config.attention_heads,
+            "transformer_layers": config.transformer_layers,
+            "dropout": config.dropout,
+            "bias": config.bias,
+            "pad_token_id": config.pad_token_id,
+        },
+        "model_state_dict": model.state_dict(),
+        "optimizer_state_dict": optimizer.state_dict(),
+        "training_steps": args.steps,
+        "training_tokens": int(train_data.numel()),
+        "validation_tokens": int(validation_data.numel()),
+        "seed": args.seed,
+    }
+    torch.save(checkpoint, args.output)
+
+    elapsed = time.time() - started_at
+    print(f"Checkpoint saved to: {args.output}")
+    print(f"Training finished in {elapsed:.1f} seconds.")
+    print("This checkpoint is an early experiment, not a capable general-purpose assistant.")
+    return args.output
+
+
+def main() -> None:
+    args = parse_args()
+    try:
+        train(args)
+    except (FileNotFoundError, ValueError, RuntimeError) as error:
+        raise SystemExit(f"LoeLM training error: {error}") from error
+
+
+if __name__ == "__main__":
+    main()
