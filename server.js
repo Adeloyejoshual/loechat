@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -7,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 import healthRoutes from "./backend/routes/health.js";
 import authRoutes from "./backend/routes/auth.js";
+import conversationRoutes from "./backend/routes/conversations.js";
 import errorHandler from "./backend/middleware/errorHandler.js";
 
 dotenv.config();
@@ -22,7 +22,6 @@ const frontendPath = path.join(__dirname, "dist");
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
-// API: Application information
 app.get("/api", (req, res) => {
   res.json({
     success: true,
@@ -32,13 +31,10 @@ app.get("/api", (req, res) => {
   });
 });
 
-// API: Health check (includes CockroachDB connectivity)
 app.use("/api/health", healthRoutes);
-
-// API: User registration, login, logout and current-user session
 app.use("/api/auth", authRoutes);
+app.use("/api/conversations", conversationRoutes);
 
-// API: AI model status
 app.get("/api/ai/status", (req, res) => {
   res.json({
     success: true,
@@ -50,7 +46,7 @@ app.get("/api/ai/status", (req, res) => {
   });
 });
 
-// API: Chat
+// AI generation remains separate from message storage until LoeLM is connected.
 app.post("/api/chat", (req, res) => {
   const { message } = req.body || {};
 
@@ -85,7 +81,6 @@ app.post("/api/chat", (req, res) => {
   });
 });
 
-// API: Unknown endpoint
 app.use("/api", (req, res) => {
   res.status(404).json({
     success: false,
@@ -93,10 +88,8 @@ app.use("/api", (req, res) => {
   });
 });
 
-// Serve React production build
 if (fs.existsSync(frontendPath)) {
   app.use(express.static(frontendPath));
-
   app.get("*", (req, res) => {
     res.sendFile(path.join(frontendPath, "index.html"));
   });
@@ -109,7 +102,6 @@ if (fs.existsSync(frontendPath)) {
   });
 }
 
-// Global error handler
 app.use(errorHandler);
 
 app.listen(PORT, "0.0.0.0", () => {
