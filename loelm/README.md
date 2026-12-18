@@ -85,6 +85,30 @@ The initial byte-level tokenizer needs a relatively large text file because
 each UTF-8 byte becomes a token. The 90/10 split also requires the validation
 portion to contain more tokens than the selected sequence length.
 
+## Prepare and deduplicate local text files
+
+The preparation tool reads local UTF-8 `.txt` files or directories, normalizes
+Unicode and line endings, trims excess whitespace, and removes exact duplicate
+paragraphs while preserving their first-seen order. It does not download data,
+upload files, or attempt unreliable AI-generated-text detection.
+
+Example (run from the repository root):
+
+```bash
+python -m loelm.prepare_data --input ./my_texts --output loelm/data/training.txt
+```
+
+You can pass multiple files and directories after `--input`. The default
+safety limits are 500 text files and 100 MiB total input. Adjust them
+deliberately with `--max-files` and `--max-bytes` if required.
+
+Keep source texts and the generated corpus on your own machine. The
+`.gitignore` excludes `loelm/data/` and `loelm/checkpoints/`; do not force-add
+private data or model checkpoints to the public repository. Only use original
+text, text you have permission to use, or text with a license that permits
+model training. Do not include private messages, passwords, personal records,
+or confidential customer information.
+
 ## Run a small CPU training experiment
 
 From the repository root:
