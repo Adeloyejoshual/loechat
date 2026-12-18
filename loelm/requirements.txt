@@ -1,0 +1,2 @@
+# LoeLM training dependency. Install a PyTorch build suitable for your OS.
+torch>=2.2.0
