@@ -73,10 +73,21 @@ class CausalSelfAttention(nn.Module):
         self.residual_dropout = nn.Dropout(config.dropout)
 
     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
+        sequence_length = hidden_states.size(1)
+        causal_mask = torch.triu(
+            torch.ones(
+                sequence_length,
+                sequence_length,
+                dtype=torch.bool,
+                device=hidden_states.device,
+            ),
+            diagonal=1,
+        )
         attended, _ = self.attention(
             hidden_states,
             hidden_states,
             hidden_states,
+            attn_mask=causal_mask,
             need_weights=False,
             is_causal=True,
         )
