@@ -45,3 +45,64 @@ No pretrained model weights or external AI API are used by this tokenizer.
 A tokenizer is not an AI model by itself. LoeLM does not generate intelligent
 answers yet. Training data, a Transformer model, training compute, evaluation,
 and an inference runtime are still required.
+
+
+## Transformer model
+
+`model.py` implements a small decoder-only Transformer using PyTorch.
+Its weights are initialized randomly; it does not load Qwen, Llama, GPT,
+Gemini, or any other pretrained model weights.
+
+The initial configuration is intentionally small:
+- 4 Transformer layers
+- 4 attention heads
+- 128-dimensional token representations
+- 256-token context window
+- 259-token byte-level vocabulary
+
+The training script can override these settings for small experiments.
+
+## Install training dependency
+
+From the repository root, install the LoeLM dependency:
+
+```bash
+python -m pip install -r loelm/requirements.txt
+```
+
+PyTorch installation can vary by operating system and hardware. For a
+CPU-only experiment, use the CPU build recommended by the official PyTorch
+installation selector if the default package is unsuitable.
+
+## Prepare a training text file
+
+Create a UTF-8 plain-text corpus, for example
+`loelm/data/training.txt`. Use text you own, have permission to use, or
+that is clearly licensed for this purpose. Do not include private messages,
+passwords, personal records, or confidential customer information.
+
+The initial byte-level tokenizer needs a relatively large text file because
+each UTF-8 byte becomes a token. The 90/10 split also requires the validation
+portion to contain more tokens than the selected sequence length.
+
+## Run a small CPU training experiment
+
+From the repository root:
+
+```bash
+python -m loelm.train --data loelm/data/training.txt --device cpu --steps 200
+```
+
+For a smaller first test, reduce the context and model dimensions:
+
+```bash
+python -m loelm.train --data loelm/data/training.txt --device cpu --steps 20 --sequence-length 32 --embedding-dimension 32 --attention-heads 4 --layers 1 --batch-size 2
+```
+
+The script reports training and validation loss and saves a checkpoint to
+`loelm/checkpoints/loelm-small.pt` by default. Checkpoints are local output
+files and are not committed to Git.
+
+A falling training loss is a useful basic signal, but it does not prove that
+the model can answer questions well. Compare validation loss, inspect
+generated samples, and evaluate on held-out text before making quality claims.
