@@ -1,10 +1,10 @@
-export default function TopBar({ user, onOpenMenu, onSignIn, onLogout }) {
+export default function TopBar({ user, onOpenMenu, onSignIn, onLogout, pageTitle = "LoeChat AI" }) {
   return (
     <header className="topbar">
       <button className="icon-button menu-button" onClick={onOpenMenu} aria-label="Open menu">☰</button>
       <div className="model-selector">
-        <strong>LoeChat AI</strong>
-        <span className="model-badge">Preview</span>
+        <strong>{pageTitle}</strong>
+        <span className="model-badge">{pageTitle === "LoeChat AI" ? "Preview" : "Research"}</span>
       </div>
       {user ? (
         <button className="account-control" onClick={onLogout} title="Sign out">

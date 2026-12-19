@@ -1,6 +1,6 @@
 export default function Sidebar({
-  isOpen, user, conversations, activeConversationId, historyLoading,
-  onClose, onNewChat, onOpenConversation, onArchiveConversation, onLogout
+  isOpen, user, conversations, activeConversationId, historyLoading, sourceReviewActive,
+  onClose, onNewChat, onOpenConversation, onArchiveConversation, onOpenSourceReview, onLogout
 }) {
   return (
     <>
@@ -12,6 +12,13 @@ export default function Sidebar({
           <button className="icon-button close-sidebar" onClick={onClose} aria-label="Close sidebar">×</button>
         </div>
         <button className="new-chat-button" onClick={onNewChat}><span>＋</span> New chat</button>
+        <button
+          className={`sidebar-item source-review-nav ${sourceReviewActive ? "active" : ""}`}
+          onClick={onOpenSourceReview}
+        >
+          <span aria-hidden="true">▤</span>
+          <span>Training data review</span>
+        </button>
         <div className="sidebar-label">YOUR CHATS</div>
         <div className="conversation-list">
           {!user && <div className="history-empty">Sign in to keep your conversations.</div>}
