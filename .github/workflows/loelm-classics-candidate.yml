@@ -82,9 +82,6 @@ jobs:
         run: |
           python -m loelm.create_instruction_data \
             --output-dir loelm/data/instructions \
-            --train-count 3200 \
-            --validation-count 400 \
-            --test-count 400 \
             --seed 8102 | tee loelm/checkpoints/instruction-data.log
 
       - name: Fine-tune only on assistant answer tokens
@@ -96,13 +93,13 @@ jobs:
             --validation-data loelm/data/instructions/validation.jsonl \
             --output loelm/checkpoints/loelm-en-instruction-pilot.pt \
             --device cpu \
-            --steps 1000 \
+            --steps 3000 \
             --batch-size 16 \
             --sequence-length 128 \
             --learning-rate 0.0001 \
-            --eval-interval 100 \
-            --eval-batches 10 \
-            --seed 8103 | tee loelm/checkpoints/instruction-training.log
+            --eval-interval 200 \
+            --eval-batches 20 \
+            --seed 8104 | tee loelm/checkpoints/instruction-training.log
 
       - name: Evaluate arithmetic and held-out chat examples
         run: |

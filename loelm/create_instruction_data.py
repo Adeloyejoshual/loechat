@@ -41,9 +41,9 @@ DIALOGUE_TEST = [
 ]
 
 
-def make_arithmetic_example(rng: random.Random, operation: str) -> dict[str, Any]:
+def format_arithmetic_example(rng: random.Random, operation: str,
+                              a: int, b: int) -> dict[str, Any]:
     if operation == "+":
-        a, b = rng.randrange(100), rng.randrange(100)
         answer = a + b
         ones = a % 10 + b % 10
         carry = ones // 10
@@ -54,13 +54,9 @@ def make_arithmetic_example(rng: random.Random, operation: str) -> dict[str, Any
             f"{a // 10} + {b // 10} + {carry} = {tens}. Check: {answer} - {b} = {a}."
         )
     elif operation == "-":
-        a, b = rng.randrange(100), rng.randrange(100)
-        if a < b:
-            a, b = b, a
         answer = a - b
         response = f"{a} - {b} = {answer}. Subtract {b} from {a}. Check: {answer} + {b} = {a}."
     elif operation == "*":
-        a, b = rng.randrange(2, 41), rng.randrange(2, 41)
         answer = a * b
         tens, ones = (b // 10) * 10, b % 10
         response = (
@@ -68,16 +64,60 @@ def make_arithmetic_example(rng: random.Random, operation: str) -> dict[str, Any
             f"{a} × {tens} = {a * tens}, and {a} × {ones} = {a * ones}. "
             f"Add the partial products: {a * tens} + {a * ones} = {answer}."
         )
+    elif operation == "/":
+        if b == 0 or a % b:
+            raise ValueError("Division examples must have a non-zero divisor and exact quotient.")
+        answer = a // b
+        response = f"{a} ÷ {b} = {answer}, because {b} × {answer} = {a}."
     else:
-        divisor = rng.randrange(2, 100)
-        quotient = rng.randrange(2, 100)
-        b = divisor
-        answer = quotient
-        a = divisor * quotient
-        response = f"{a} ÷ {divisor} = {quotient}, because {divisor} × {quotient} = {a}."
+        raise ValueError(f"Unsupported arithmetic operation: {operation}")
 
-    prompt = f"Calculate {a} {operation} {b}. Explain a short method and verify the answer."
-    return {"prompt": prompt, "response": response, "operation": operation, "answer": answer}
+    prompt_templates = {
+        "+": [
+            "Calculate {a} + {b}. Explain a short method and verify the answer.",
+            "What is {a} plus {b}? Show the main steps and check your result.",
+            "Work out {a} + {b}; give a brief explanation and a check.",
+            "Find the sum of {a} and {b}. How can you verify it?",
+        ],
+        "-": [
+            "Calculate {a} - {b}. Explain a short method and verify the answer.",
+            "What is {a} minus {b}? Show the main steps and check your result.",
+            "Work out {a} - {b}; give a brief explanation and a check.",
+            "Find the difference between {a} and {b}. How can you verify it?",
+        ],
+        "*": [
+            "Calculate {a} × {b}. Explain a short method and verify the answer.",
+            "What is {a} times {b}? Show the main steps and check your result.",
+            "Work out {a} × {b}; give a brief explanation and a check.",
+            "Find the product of {a} and {b}. How can you verify it?",
+        ],
+        "/": [
+            "Calculate {a} ÷ {b}. Explain a short method and verify the answer.",
+            "What is {a} divided by {b}? Show the main steps and check your result.",
+            "Work out {a} ÷ {b}; give a brief explanation and a check.",
+            "Find how many times {b} goes into {a}. How can you verify it?",
+        ],
+    }
+    prompt = rng.choice(prompt_templates[operation]).format(a=a, b=b)
+    return {"prompt": prompt, "response": response, "operation": operation,
+            "a": a, "b": b, "answer": answer, "task": "arithmetic"}
+
+
+def make_arithmetic_example(rng: random.Random, operation: str) -> dict[str, Any]:
+    if operation == "+":
+        a, b = rng.randrange(100), rng.randrange(100)
+    elif operation == "-":
+        a, b = rng.randrange(100), rng.randrange(100)
+        if a < b:
+            a, b = b, a
+    elif operation == "*":
+        a, b = rng.randrange(2, 100), rng.randrange(2, 100)
+    elif operation == "/":
+        b = rng.randrange(2, 100)
+        a = b * rng.randrange(2, 100)
+    else:
+        raise ValueError(f"Unsupported arithmetic operation: {operation}")
+    return format_arithmetic_example(rng, operation, a, b)
 
 
 def make_split(count: int, seed: int, excluded: set[str]) -> list[dict[str, Any]]:
@@ -105,19 +145,52 @@ def write_jsonl(path: Path, examples: list[dict[str, Any]]) -> None:
             handle.write(json.dumps(example, ensure_ascii=False) + "\n")
 
 
-def build_instruction_data(output_dir: Path, train_count: int = 3200,
-                           validation_count: int = 400, test_count: int = 400,
+def make_exhaustive_splits(seed: int) -> tuple[list[dict[str, Any]], ...]:
+    """Enumerate all supported two-digit arithmetic facts, then split by fact."""
+    rng = random.Random(seed)
+    by_operation: dict[str, list[dict[str, Any]]] = {op: [] for op in OPERATIONS}
+    for a in range(100):
+        for b in range(100):
+            by_operation["+"].append(format_arithmetic_example(rng, "+", a, b))
+            if a >= b:
+                by_operation["-"].append(format_arithmetic_example(rng, "-", a, b))
+    for a in range(2, 100):
+        for b in range(2, 100):
+            by_operation["*"].append(format_arithmetic_example(rng, "*", a, b))
+            by_operation["/"].append(format_arithmetic_example(rng, "/", a * b, a))
+
+    train: list[dict[str, Any]] = []
+    validation: list[dict[str, Any]] = []
+    test: list[dict[str, Any]] = []
+    for rows in by_operation.values():
+        rng.shuffle(rows)
+        train_end = int(len(rows) * 0.8)
+        validation_end = int(len(rows) * 0.9)
+        train.extend(rows[:train_end])
+        validation.extend(rows[train_end:validation_end])
+        test.extend(rows[validation_end:])
+    return train, validation, test
+
+
+def build_instruction_data(output_dir: Path, train_count: int | None = None,
+                           validation_count: int | None = None, test_count: int | None = None,
                            seed: int = 8102) -> dict[str, Any]:
-    if min(train_count, validation_count, test_count) <= 0:
-        raise ValueError("All split sizes must be positive.")
-    train = make_split(train_count, seed, set()) + [
-        {"prompt": prompt, "response": response, "task": "conversation"}
-        for prompt, response in DIALOGUE_TRAIN
-    ]
-    validation = make_split(validation_count, seed + 1,
-                            {row["prompt"] for row in train})
-    test = make_split(test_count, seed + 2,
-                      {row["prompt"] for row in train + validation})
+    sizes = (train_count, validation_count, test_count)
+    if all(size is None for size in sizes):
+        train, validation, test = make_exhaustive_splits(seed)
+        strategy = "all supported two-digit operation facts; stratified 80/10/10 by operation"
+    elif any(size is None or size <= 0 for size in sizes):
+        raise ValueError("Provide all three positive split sizes, or omit all for exhaustive data.")
+    else:
+        train = make_split(train_count, seed, set())
+        validation = make_split(validation_count, seed + 1,
+                                {row["prompt"] for row in train})
+        test = make_split(test_count, seed + 2,
+                          {row["prompt"] for row in train + validation})
+        strategy = "random unique examples with prompt-level split exclusion"
+
+    train.extend({"prompt": prompt, "response": response, "task": "conversation"}
+                 for prompt, response in DIALOGUE_TRAIN)
     # These prompts are deliberately held out from fine-tuning.
     test.extend({**row, "task": "conversation"} for row in DIALOGUE_TEST)
     rng = random.Random(seed + 3)
@@ -136,6 +209,7 @@ def build_instruction_data(output_dir: Path, train_count: int = 3200,
         "dataset": "LoeLM first-party generated arithmetic and dialogue pilot",
         "rights": "Generated from local code/templates and elementary arithmetic; no third-party model, API, chat logs, or text corpus used.",
         "seed": seed,
+        "split_strategy": strategy,
         "splits": paths,
         "notes": "Synthetic arithmetic is narrow and templatic. This pilot does not establish general reasoning ability.",
     }
@@ -148,9 +222,10 @@ def build_instruction_data(output_dir: Path, train_count: int = 3200,
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=Path("loelm/data/instructions"))
-    parser.add_argument("--train-count", type=int, default=3200)
-    parser.add_argument("--validation-count", type=int, default=400)
-    parser.add_argument("--test-count", type=int, default=400)
+    parser.add_argument("--train-count", type=int,
+                        help="Optional random pilot size; omit all count flags for exhaustive splits.")
+    parser.add_argument("--validation-count", type=int)
+    parser.add_argument("--test-count", type=int)
     parser.add_argument("--seed", type=int, default=8102)
     args = parser.parse_args()
     try:

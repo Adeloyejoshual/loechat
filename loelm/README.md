@@ -184,15 +184,16 @@ python -m loelm.train \
 
 `prepare_classics.py` builds a provenance report, training corpus, and whole-book
 held-out test set from the pinned multilingual-classics-markdown collection.
-`create_instruction_data.py` generates a small first-party arithmetic/chat
-pilot with independent validation and test splits; `finetune.py` masks prompt
-tokens and trains only on assistant responses. Read `EXPERIMENT_REPORT.md` for
+`create_instruction_data.py` generates all supported two-digit arithmetic
+facts with independent fact-level validation/test splits plus a small first-party
+chat seed set; `finetune.py` masks prompt tokens and trains only on assistant
+responses. Read `EXPERIMENT_REPORT.md` for
 licensing caveats and measured results. The manual
 `LoeLM English BPE and instruction pilot` workflow runs the tokenizer, base
 model, fine-tuning, and held-out evaluations and uploads temporary artifacts.
-The current fine-tuned pilot scored only 0.75% exact results on arithmetic and
-failed simple held-out conversation prompts. It is not a usable assistant and
-must not be deployed.
+The current exhaustive fine-tuned pilot scored only 0.82% exact results on
+held-out arithmetic and failed simple held-out conversation prompts. It is not
+a usable assistant and must not be deployed.
 
 To inspect a short generation sample:
 
