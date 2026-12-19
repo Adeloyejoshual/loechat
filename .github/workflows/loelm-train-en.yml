@@ -37,11 +37,11 @@ jobs:
 
       - name: Evaluate the existing baseline on the same corpus
         run: |
-          python -m loelm.evaluate \\
-            --data loelm/data/training.txt \\
-            --checkpoint loelm/checkpoints/loelm-en-v2.pt \\
-            --device cpu \\
-            --sample-prompt "Hello" \\
+          python -m loelm.evaluate \
+            --data loelm/data/training.txt \
+            --checkpoint loelm/checkpoints/loelm-en-first.pt \
+            --device cpu \
+            --sample-prompt "Hello" \
             --sample-tokens 80 | tee loelm/checkpoints/evaluation-baseline.txt
 
       - name: Train LoeLM v2 from randomly initialized weights
@@ -63,24 +63,23 @@ jobs:
         run: |
           python -m loelm.evaluate \
             --data loelm/data/training.txt \
-            --checkpoint loelm/checkpoints/loelm-en-first.pt \
+            --checkpoint loelm/checkpoints/loelm-en-v2.pt \
             --device cpu \
             --sample-prompt "Hello" \
             --sample-tokens 80 | tee loelm/checkpoints/evaluation-v2.txt
 
-      - name: Upload LoeLM checkpoint and evaluation
+      - name: Upload LoeLM v2 checkpoint and evaluations
         uses: actions/upload-artifact@v4
         with:
           name: loelm-en-v2-checkpoint
           path: |
-            loelm/checkpoints/loelm-en-first.pt
-            loelm/checkpoints/evaluation.txt
+            loelm/checkpoints/loelm-en-v2.pt
+            loelm/checkpoints/evaluation-baseline.txt
+            loelm/checkpoints/evaluation-v2.txt
           if-no-files-found: error
           retention-days: 30
 
       - name: Commit the improved checkpoint for Render deployment
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
