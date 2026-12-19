@@ -33,13 +33,16 @@ The classics preparation pipeline now emits stable per-document boundary markers
 The first-party instruction examples now include several warm, concise responses to “Hello”, “Hello there”, and related greetings, for example: “Hello! It's nice to hear from you. How can I help today?” This is training data, not evidence the current model will respond well: the latest local checkpoints still failed the real-prompt smoke test. Evaluate greeting tone and consistency on held-out wording after a future training run.
 
 ## Training stages
-1. Verify source terms and per-document rights; exclude uncertain records.
-2. Inspect and clean English documents separately, then document-deduplicate.
-3. Keep whole documents partitioned into independent train/validation/test splits with explicit markers.
-4. Report corpus limits, provenance, licences, size, and checksums.
-5. Train the new tokenizer from the reviewed training split only.
-6. Train a small CPU prototype and evaluate real prompts, including held-out greetings.
-7. Expand data and model only after inspecting quality.
+1. **Pause model training** until the English data collection and meaningful held-out evaluations below are ready; do not repeat the classics-only or synthetic-arithmetic runs.
+2. Verify source terms and per-document rights; exclude uncertain records.
+3. Inspect and clean English documents separately, then document-deduplicate.
+4. Keep whole documents partitioned into independent train/validation/test splits with explicit markers.
+5. Report corpus limits, provenance, licences, size, and checksums.
+6. Train the new tokenizer from the reviewed training split only.
+7. Define document-disjoint tests for English fluency, multi-turn conversation, factuality/uncertainty, and safety; include blinded human review with a predeclared acceptance bar.
+8. Only after those gates pass, choose model size/context based on the prepared corpus and available compute, train with validation monitoring, and inspect actual outputs.
+
+See [EVALUATION_AND_DATA_GATES.md](EVALUATION_AND_DATA_GATES.md) for detailed requirements and the current no-deployment decision.
 
 ## Limitations
 The current model is a small randomly initialized Transformer with a byte-level tokenizer. Unicode encoding does not imply bilingual competence. Meaningful quality requires substantially more diverse data, compute and evaluation.
