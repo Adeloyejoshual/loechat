@@ -1,4 +1,5 @@
 import json
+import random
 import tempfile
 import unittest
 from argparse import Namespace
@@ -6,12 +7,25 @@ from pathlib import Path
 
 import torch
 
-from finetune import collate_examples, encode_instruction, train
+from finetune import (
+    collate_examples,
+    encode_instruction,
+    sample_training_batch,
+    train,
+)
 from model import LoeLM, LoeLMConfig
 from tokenizer import LoeLMTokenizer
 
 
 class InstructionFineTuneTests(unittest.TestCase):
+    def test_task_balanced_sampler_reserves_chat_examples(self):
+        rows = ([{"task": "arithmetic", "prompt": f"q{i}", "response": "a"}
+                 for i in range(100)] +
+                [{"task": "conversation", "prompt": "Hey", "response": "Hi!"}])
+        batch = sample_training_batch(rows, 8, random.Random(3), 0.25)
+        self.assertEqual(sum(row["task"] == "conversation" for row in batch), 2)
+        self.assertEqual(len(batch), 8)
+
     def test_loss_mask_excludes_prompt_and_includes_answer_and_eos(self):
         tokenizer = LoeLMTokenizer()
         x, y, mask = encode_instruction("What is 2 + 3?", "2 + 3 = 5.", tokenizer, 64)

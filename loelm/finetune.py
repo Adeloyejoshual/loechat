@@ -64,6 +64,31 @@ def encode_instruction(prompt: str, response: str, tokenizer: Any,
     return inputs, targets, loss_mask
 
 
+def sample_training_batch(rows: list[dict[str, str]], batch_size: int,
+                          rng: random.Random, conversation_fraction: float = 0.125
+                          ) -> list[dict[str, str]]:
+    """Prevent rare chat examples being drowned out by a large synthetic task."""
+    groups: dict[str, list[dict[str, str]]] = {}
+    for row in rows:
+        groups.setdefault(row.get("task", "other"), []).append(row)
+    if len(groups) < 2 or "conversation" not in groups:
+        return [rows[rng.randrange(len(rows))] for _ in range(batch_size)]
+    if not 0.0 <= conversation_fraction < 1.0:
+        raise ValueError("conversation_fraction must be in [0, 1).")
+    conversation_count = (
+        0 if conversation_fraction == 0 else
+        min(batch_size - 1, max(1, round(batch_size * conversation_fraction)))
+    )
+    batch = [groups["conversation"][rng.randrange(len(groups["conversation"]))]
+             for _ in range(conversation_count)]
+    other_rows = [row for task, task_rows in groups.items() if task != "conversation"
+                  for row in task_rows]
+    batch.extend(other_rows[rng.randrange(len(other_rows))]
+                 for _ in range(batch_size - conversation_count))
+    rng.shuffle(batch)
+    return batch
+
+
 def collate_examples(rows: list[dict[str, str]], tokenizer: Any,
                      sequence_length: int, device: torch.device):
     batch_size = len(rows)
@@ -108,6 +133,9 @@ def train(args: argparse.Namespace) -> Path:
         raise ValueError("steps, batch_size, eval_interval, and eval_batches must be positive.")
     if args.learning_rate <= 0:
         raise ValueError("learning_rate must be positive.")
+    conversation_fraction = getattr(args, "conversation_fraction", 0.125)
+    if not 0.0 <= conversation_fraction < 1.0:
+        raise ValueError("conversation_fraction must be in [0, 1).")
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -135,12 +163,15 @@ def train(args: argparse.Namespace) -> Path:
 
     print(f"Base checkpoint: {args.base_checkpoint}")
     print(f"Training examples: {len(train_rows):,}; validation examples: {len(validation_rows):,}")
+    print(f"Conversation sampling fraction: {conversation_fraction:.1%} (when available)")
     print(f"Trainable parameters: {model.count_parameters():,}")
     print(f"Starting assistant-target loss: {initial_val:.4f}")
     started = time.time()
     for step in range(1, args.steps + 1):
         model.train()
-        batch = [random.choice(train_rows) for _ in range(args.batch_size)]
+        batch = sample_training_batch(
+            train_rows, args.batch_size, random, conversation_fraction
+        )
         inputs, targets, mask = collate_examples(batch, tokenizer, args.sequence_length, device)
         optimizer.zero_grad(set_to_none=True)
         loss = model(inputs, targets, loss_mask=mask)["loss"]
@@ -197,6 +228,8 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--sequence-length", type=int, default=128)
     parser.add_argument("--learning-rate", type=float, default=1e-4)
+    parser.add_argument("--conversation-fraction", type=float, default=0.125,
+                        help="Per-batch fraction reserved for conversation samples when present.")
     parser.add_argument("--eval-interval", type=int, default=100)
     parser.add_argument("--eval-batches", type=int, default=20)
     parser.add_argument("--seed", type=int, default=8103)

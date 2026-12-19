@@ -47,7 +47,11 @@ The first pilot used 3,200 arithmetic training examples, 400 validation examples
 
 The next data expansion covers **all supported two-digit addition, non-negative subtraction, multiplication, and exact-division facts**, split by arithmetic fact into 27,406 training, 3,425 validation, and 3,427 test examples. Prompt wording is varied across templates; four conversational prompts remain held out. The same 544,608-parameter BPE model was fine-tuned for 3,000 steps (batch 16) with assistant-only loss. Validation loss fell from 5.62 to 0.70.
 
-That lower validation loss again did **not** produce reliable reasoning: exact-result accuracy was **0.82% (28/3,427)** on the unseen arithmetic facts. All four held-out chat prompts still produced arithmetic fragments instead of useful responses. This remains a failed capability candidate; it must not be used for chat. The outcome indicates that this model's capacity/representation and data approach are inadequate, not that the arithmetic facts are missing. More repetition of the same curriculum is not justified without a better model and evaluation design.
+That lower validation loss again did **not** produce reliable reasoning: exact-result accuracy was **0.82% (28/3,427)** on the unseen arithmetic facts. All four held-out chat prompts still produced arithmetic fragments instead of useful responses.
+
+A task-balance ablation then reserved 12.5% of each fine-tuning batch for the 20 dialogue examples, keeping the same base checkpoint, arithmetic data, and 3,000 steps. Dialogue samples shifted toward greeting-like phrases, but remained awkward or contradictory (for example, answering “Can I trust every answer?” with “Yes. I can make mistakes.”). Arithmetic accuracy fell to **0.50% (17/3,427)**. Validation loss was 0.72, also failing to predict test behavior.
+
+Both fine-tuned checkpoints are failed capability candidates and must not be used for chat. The model's number behavior and limited capacity remain the bottleneck; adjusting the dialogue sampling ratio trades one weak behavior for another. Further repetition of this setup is not justified without a better representation/model and stronger evaluation.
 
 ## Reproduce
 

@@ -191,9 +191,11 @@ responses. Read `EXPERIMENT_REPORT.md` for
 licensing caveats and measured results. The manual
 `LoeLM English BPE and instruction pilot` workflow runs the tokenizer, base
 model, fine-tuning, and held-out evaluations and uploads temporary artifacts.
-The current exhaustive fine-tuned pilot scored only 0.82% exact results on
-held-out arithmetic and failed simple held-out conversation prompts. It is not
-a usable assistant and must not be deployed.
+The unbalanced exhaustive fine-tune scored only 0.82% exact results on held-out
+arithmetic and failed simple conversation prompts. Reserving 12.5% of batches
+for conversation examples made greetings somewhat more relevant but awkward or
+contradictory, and lowered arithmetic accuracy to 0.50%. Neither checkpoint is
+a usable assistant; do not deploy either.
 
 To inspect a short generation sample:
 

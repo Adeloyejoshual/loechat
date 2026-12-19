@@ -97,6 +97,7 @@ jobs:
             --batch-size 16 \
             --sequence-length 128 \
             --learning-rate 0.0001 \
+            --conversation-fraction 0.125 \
             --eval-interval 200 \
             --eval-batches 20 \
             --seed 8104 | tee loelm/checkpoints/instruction-training.log

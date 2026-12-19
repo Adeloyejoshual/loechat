@@ -4,7 +4,7 @@ The goal is to train and run LoeLM's own weights. LoeChat must not depend on a h
 
 ## Honest current state
 
-LoeLM is a research prototype, not yet a reliable assistant. A byte-token model (roughly 373k parameters, 5,000 steps) and a separate 2,048-token BPE experiment (roughly 545k parameters, 3,000 steps) have been trained from scratch on a small corpus of historical literary works. A first-party arithmetic/chat fine-tuning pilot was also tested on exhaustive two-digit arithmetic facts, but it scored only 0.82% exact answers on 3,427 held-out problems and still failed held-out greetings. None of these checkpoints can reliably answer or reason. See [`loelm/EXPERIMENT_REPORT.md`](loelm/EXPERIMENT_REPORT.md) for held-out results and data provenance. More steps on these same books are not a path to professional capability.
+LoeLM is a research prototype, not yet a reliable assistant. A byte-token model (roughly 373k parameters, 5,000 steps) and a separate 2,048-token BPE experiment (roughly 545k parameters, 3,000 steps) have been trained from scratch on a small corpus of historical literary works. First-party arithmetic/chat fine-tuning on exhaustive two-digit facts scored under 1% exact answers on held-out problems; task-balanced training also produced awkward or contradictory greetings. None of these checkpoints can reliably answer or reason. See [`loelm/EXPERIMENT_REPORT.md`](loelm/EXPERIMENT_REPORT.md) for held-out results and data provenance. More steps on these same books are not a path to professional capability.
 
 ## Path toward a capable self-owned model
 
