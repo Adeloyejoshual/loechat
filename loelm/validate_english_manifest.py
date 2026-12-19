@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import re
 from collections import Counter
@@ -22,6 +23,43 @@ REQUIRED = {
     "rights_reviewed_by", "rights_reviewed_on", "rights_review_notes", "split",
 }
 APPROVED_USES = {"commercial", "permission-granted", "public-domain"}
+UNRESOLVED_RE = re.compile(
+    r"\b(?:pending|unverified|not\s+(?:independently\s+)?verified|"
+    r"not\s+confirmed|not\s+cleared|not\s+final|conditional|"
+    r"subject\s+to|must\s+be\s+verified|incomplete|partial\s+content|"
+    r"not\s+(?:the\s+)?public[-\s]domain|no\s+public[-\s]domain\s+claim)\b",
+    re.IGNORECASE,
+)
+EVIDENCE_LINE_PATTERNS = {
+    "license": re.compile(r"(?im)^\s*license verification:\s*verified;\s*scope=(?:document|edition|chapter);\s*evidence=https://\S+\s*$"),
+    "content": re.compile(r"(?im)^\s*content completeness:\s*complete;\s*evidence=https://\S+\s*$"),
+    "third_party": re.compile(r"(?im)^\s*third-party rights:\s*(?:none|cleared);\s*evidence=https://\S+\s*$"),
+    "attribution": re.compile(r"(?im)^\s*attribution verification:\s*verified;\s*evidence=https://\S+\s*$"),
+    "commercial": re.compile(r"(?im)^\s*commercial training use:\s*permitted;\s*evidence=https://\S+\s*$"),
+    "permission": re.compile(r"(?im)^\s*permission grant reference:\s*https://\S+\s*$"),
+}
+
+
+def validate_rights_evidence(row: dict[str, str], where: str) -> None:
+    """Require explicit, per-document evidence fields; an approved flag is insufficient."""
+    license_text = row["license"].strip()
+    notes = row["rights_review_notes"].strip()
+    combined = f"{license_text}\n{notes}\n{row.get('notes', '')}"
+    if UNRESOLVED_RE.search(combined):
+        raise ValueError(f"{where}: unresolved rights or completeness language remains.")
+    for key in ("license", "content", "third_party", "attribution"):
+        if not EVIDENCE_LINE_PATTERNS[key].search(notes):
+            raise ValueError(f"{where}: missing explicit {key} verification evidence.")
+    if row["permitted_use"] == "commercial":
+        if not EVIDENCE_LINE_PATTERNS["commercial"].search(notes):
+            raise ValueError(f"{where}: commercial training permission lacks document-level evidence.")
+    elif row["permitted_use"] == "permission-granted":
+        if not EVIDENCE_LINE_PATTERNS["permission"].search(notes):
+            raise ValueError(f"{where}: permission-granted requires a separate grant reference.")
+    elif row["permitted_use"] == "public-domain":
+        license_lower = license_text.casefold()
+        if not any(term in license_lower for term in ("public domain", "cc0", "cc-zero")):
+            raise ValueError(f"{where}: public-domain use conflicts with the recorded license.")
 
 
 def validate_english_manifest(path: Path) -> dict[str, Any]:
@@ -29,7 +67,7 @@ def validate_english_manifest(path: Path) -> dict[str, Any]:
         raise FileNotFoundError(f"Candidate English manifest not found: {path}")
     raw = path.read_bytes()
     text = raw.decode("utf-8-sig")
-    reader = csv.DictReader(text.splitlines())
+    reader = csv.DictReader(io.StringIO(text, newline=""))
     if not reader.fieldnames:
         raise ValueError("Candidate English manifest is empty.")
     absent = sorted(REQUIRED - set(reader.fieldnames))
@@ -48,6 +86,9 @@ def validate_english_manifest(path: Path) -> dict[str, Any]:
         missing = sorted(column for column in REQUIRED if not row.get(column))
         if missing:
             raise ValueError(f"{where}: missing values for {', '.join(missing)}")
+        reviewer_name = row["rights_reviewed_by"].casefold()
+        if any(marker in reviewer_name for marker in ("not provided", "unknown", "anonymous", "human reviewer")):
+            raise ValueError(f"{where}: rights reviewer must be individually identifiable.")
         if row["language_code"].casefold() != "en":
             raise ValueError(f"{where}: candidate collection must be English-only.")
         if row["source_category"] not in CATEGORIES:
@@ -67,9 +108,12 @@ def validate_english_manifest(path: Path) -> dict[str, Any]:
         if not re.fullmatch(r"[a-fA-F0-9]{64}", row["content_sha256"]):
             raise ValueError(f"{where}: content_sha256 must be a 64-character SHA-256 hex digest.")
         try:
-            date.fromisoformat(row["rights_reviewed_on"])
+            reviewed_on = date.fromisoformat(row["rights_reviewed_on"])
         except ValueError as error:
             raise ValueError(f"{where}: rights_reviewed_on must be YYYY-MM-DD.") from error
+        if reviewed_on > date.today():
+            raise ValueError(f"{where}: rights_reviewed_on cannot be in the future.")
+        validate_rights_evidence(row, where)
         if not row["source_revision"].strip():
             raise ValueError(f"{where}: source_revision must pin the source version.")
         if row["document_id"] in seen_ids:

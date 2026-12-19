@@ -60,7 +60,13 @@ def build_fixture(root, approved=True):
             "rights_review_status": "approved" if approved else "pending-human-review",
             "rights_reviewed_by": "reviewer-1" if approved else "",
             "rights_reviewed_on": "2026-12-19" if approved else "",
-            "rights_review_notes": "Verified fixture permissions for testing." if approved else "",
+            "rights_review_notes": (
+                "License verification: verified; scope=document; evidence=https://example.org/license\n"
+                "Content completeness: complete; evidence=https://example.org/source\n"
+                "Third-party rights: none; evidence=https://example.org/source\n"
+                "Attribution verification: verified; evidence=https://example.org/source\n"
+                "Commercial training use: permitted; evidence=https://example.org/license"
+            ) if approved else "",
         })
     queue = root / "queue.csv"
     with queue.open("w", encoding="utf-8", newline="") as handle:
