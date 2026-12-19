@@ -1,13 +1,20 @@
-name: LoeLM English BPE and instruction pilot
+name: Archived LoeLM classics pilot (explicit research-only gate)
 
 on:
   workflow_dispatch:
+    inputs:
+      run_legacy_classics_pilot:
+        description: "This narrow literary/synthetic pilot failed real-prompt evaluation. Do not run it as a capability experiment."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   train-and-evaluate:
+    if: ${{ inputs.run_legacy_classics_pilot }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -54,6 +61,7 @@ jobs:
           set -o pipefail
           python -m loelm.train \
             --data loelm/data/classics/training.txt \
+            --data-manifest loelm/data/classics/corpus_report.json \
             --tokenizer loelm/data/classics/tokenizer.json \
             --output loelm/checkpoints/loelm-en-bpe-candidate.pt \
             --device cpu \
@@ -91,6 +99,7 @@ jobs:
             --base-checkpoint loelm/checkpoints/loelm-en-bpe-candidate.pt \
             --train-data loelm/data/instructions/train.jsonl \
             --validation-data loelm/data/instructions/validation.jsonl \
+            --data-manifest loelm/data/instructions/dataset_report.json \
             --output loelm/checkpoints/loelm-en-instruction-pilot.pt \
             --device cpu \
             --steps 3000 \

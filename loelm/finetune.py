@@ -13,10 +13,12 @@ import torch
 try:
     from .data_isolation import reject_evaluation_training_input
     from .model import LoeLM
+    from .run_metadata import repository_revision, sha256_file
     from .tokenizer import tokenizer_from_config
 except ImportError:
     from data_isolation import reject_evaluation_training_input
     from model import LoeLM
+    from run_metadata import repository_revision, sha256_file
     from tokenizer import tokenizer_from_config
 
 
@@ -141,6 +143,19 @@ def train(args: argparse.Namespace) -> Path:
 
     reject_evaluation_training_input(args.train_data, "fine-tuning dataset")
     reject_evaluation_training_input(args.validation_data, "fine-tuning validation dataset")
+    if args.output.exists():
+        raise FileExistsError(
+            f"Refusing to overwrite existing checkpoint: {args.output}. Choose a new candidate path."
+        )
+    data_manifest = getattr(args, "data_manifest", None)
+    if data_manifest is None:
+        raise ValueError("--data-manifest is required for reproducible fine-tuning.")
+    if not data_manifest.is_file():
+        raise FileNotFoundError(f"Fine-tuning source manifest was not found: {data_manifest}")
+    training_data_sha256 = sha256_file(args.train_data)
+    validation_data_sha256 = sha256_file(args.validation_data)
+    data_manifest_sha256 = sha256_file(data_manifest)
+    base_checkpoint_sha256 = sha256_file(args.base_checkpoint)
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
@@ -207,9 +222,28 @@ def train(args: argparse.Namespace) -> Path:
         "training_steps": prior_steps + args.steps,
         "steps_this_run": args.steps,
         "best_step": best_step,
+        "best_checkpoint_step": best_step,
         "best_validation_loss": best_validation_loss,
         "fine_tune_task": "instruction-response loss masking; only assistant tokens scored",
         "base_checkpoint": str(args.base_checkpoint),
+        "base_checkpoint_sha256": base_checkpoint_sha256,
+        "training_data_path": str(args.train_data),
+        "training_data_sha256": training_data_sha256,
+        "validation_data_path": str(args.validation_data),
+        "validation_data_sha256": validation_data_sha256,
+        "data_manifest_path": str(data_manifest) if data_manifest else None,
+        "data_manifest_sha256": data_manifest_sha256,
+        "code_revision": repository_revision(),
+        "learning_rate": args.learning_rate,
+        "training_config": {
+            "batch_size": args.batch_size,
+            "sequence_length": args.sequence_length,
+            "eval_interval": args.eval_interval,
+            "eval_batches": args.eval_batches,
+            "conversation_fraction": conversation_fraction,
+            "seed": args.seed,
+            "device": str(device),
+        },
         "training_examples": len(train_rows),
         "validation_examples": len(validation_rows),
         "seed": args.seed,
@@ -227,6 +261,8 @@ def main() -> None:
     parser.add_argument("--base-checkpoint", type=Path, required=True)
     parser.add_argument("--train-data", type=Path, required=True)
     parser.add_argument("--validation-data", type=Path, required=True)
+    parser.add_argument("--data-manifest", type=Path, required=True,
+                        help="Required source/licence manifest or report for the instruction data.")
     parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-instruct.pt"))
     parser.add_argument("--steps", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=8)

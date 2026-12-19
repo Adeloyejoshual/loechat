@@ -20,16 +20,20 @@ import torch
 try:
     from .data_isolation import reject_evaluation_training_input
     from .model import LoeLM, LoeLMConfig
+    from .run_metadata import repository_revision, sha256_file
     from .tokenizer import LoeLMTokenizer, tokenizer_from_config
 except ImportError:
     from data_isolation import reject_evaluation_training_input
     from model import LoeLM, LoeLMConfig
+    from run_metadata import repository_revision, sha256_file
     from tokenizer import LoeLMTokenizer, tokenizer_from_config
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the LoeLM language model.")
     parser.add_argument("--data", type=Path, required=True, help="UTF-8 plain-text training corpus.")
+    parser.add_argument("--data-manifest", type=Path, required=True,
+                        help="Required source/licence manifest or corpus report used to prepare --data.")
     parser.add_argument("--tokenizer", type=Path,
                         help="Optional LoeLM-trained BPE tokenizer JSON; defaults to byte tokens.")
     parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-small.pt"))
@@ -172,6 +176,17 @@ def train(args: argparse.Namespace) -> Path:
         torch.cuda.manual_seed_all(args.seed)
 
     reject_evaluation_training_input(args.data, "pretraining corpus")
+    if args.output.exists():
+        raise FileExistsError(
+            f"Refusing to overwrite existing checkpoint: {args.output}. Choose a new candidate path."
+        )
+    data_manifest = getattr(args, "data_manifest", None)
+    if data_manifest is None:
+        raise ValueError("--data-manifest is required for reproducible training.")
+    if not data_manifest.is_file():
+        raise FileNotFoundError(f"Data source manifest was not found: {data_manifest}")
+    training_data_sha256 = sha256_file(args.data)
+    data_manifest_sha256 = sha256_file(data_manifest)
     device = choose_device(args.device)
     tokenizer = tokenizer_from_config(tokenizer_path=args.tokenizer)
     all_tokens = load_token_data(args.data, tokenizer)
@@ -314,10 +329,31 @@ def train(args: argparse.Namespace) -> Path:
         "tokenizer_config": tokenizer.checkpoint_config(),
         "best_validation_loss": best_validation_loss,
         "best_step": best_step,
+        "best_checkpoint_step": best_step,
         "optimizer_state_dict": optimizer.state_dict(),
         "training_steps": total_steps,
         "steps_this_run": args.steps,
         "initial_checkpoint": str(args.init_checkpoint) if args.init_checkpoint else None,
+        "initial_checkpoint_sha256": (sha256_file(args.init_checkpoint)
+                                       if args.init_checkpoint else None),
+        "training_data_path": str(args.data),
+        "training_data_sha256": training_data_sha256,
+        "data_manifest_path": str(data_manifest) if data_manifest else None,
+        "data_manifest_sha256": data_manifest_sha256,
+        "code_revision": repository_revision(),
+        "learning_rate": args.learning_rate,
+        "training_config": {
+            "batch_size": args.batch_size,
+            "sequence_length": args.sequence_length,
+            "embedding_dimension": args.embedding_dimension,
+            "attention_heads": args.attention_heads,
+            "layers": args.layers,
+            "dropout": args.dropout,
+            "eval_interval": args.eval_interval,
+            "eval_batches": args.eval_batches,
+            "seed": args.seed,
+            "device": str(device),
+        },
         "training_tokens": int(train_data.numel()),
         "validation_tokens": int(validation_data.numel()),
         "seed": args.seed,
@@ -336,7 +372,7 @@ def main() -> None:
     args = parse_args()
     try:
         train(args)
-    except (FileNotFoundError, ValueError, RuntimeError) as error:
+    except (FileNotFoundError, FileExistsError, ValueError, RuntimeError) as error:
         raise SystemExit(f"LoeLM training error: {error}") from error
 
 

@@ -1,5 +1,6 @@
 """Unit tests for LoeLM's text training pipeline."""
 
+import hashlib
 import tempfile
 import unittest
 from argparse import Namespace
@@ -43,12 +44,15 @@ class LoeLMTrainingPipelineTests(unittest.TestCase):
             root = Path(directory)
             data = root / "text.txt"
             tokenizer_path = root / "tokenizer.json"
+            manifest_path = root / "source-manifest.json"
             checkpoint_path = root / "bpe-model.pt"
             data.write_text("Own words, own model. Café and naïve. " * 100, encoding="utf-8")
+            manifest_path.write_text('{"source":"test license record"}', encoding="utf-8")
             train_bpe_tokenizer(data, tokenizer_path, vocab_size=512)
             args = Namespace(
                 data=data, output=checkpoint_path, init_checkpoint=None,
-                tokenizer=tokenizer_path, steps=1, batch_size=2,
+                tokenizer=tokenizer_path, data_manifest=manifest_path,
+                steps=1, batch_size=2,
                 sequence_length=8, embedding_dimension=16, attention_heads=4,
                 layers=1, learning_rate=3e-4, dropout=0.0,
                 eval_interval=1, eval_batches=1, seed=5, device="cpu",
@@ -56,6 +60,11 @@ class LoeLMTrainingPipelineTests(unittest.TestCase):
             train(args)
             saved = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
             self.assertEqual(saved["tokenizer_config"]["type"], "bpe")
+            self.assertEqual(saved["training_data_sha256"], hashlib.sha256(data.read_bytes()).hexdigest())
+            self.assertEqual(saved["data_manifest_sha256"], hashlib.sha256(manifest_path.read_bytes()).hexdigest())
+            self.assertEqual(saved["learning_rate"], 3e-4)
+            self.assertEqual(saved["best_checkpoint_step"], saved["best_step"])
+            self.assertEqual(saved["training_config"]["seed"], 5)
             self.assertEqual(
                 saved["config"]["vocab_size"],
                 LoeLMBPETokenizer.from_file(tokenizer_path).vocab_size,
@@ -64,30 +73,38 @@ class LoeLMTrainingPipelineTests(unittest.TestCase):
                 data, checkpoint_path, torch.device("cpu"), full_data=True
             )
             self.assertGreater(metrics["tokens_evaluated"], 0)
+            with self.assertRaises(FileExistsError):
+                train(args)
 
     def test_warm_start_adds_steps_and_records_initial_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             data = root / "text.txt"
+            manifest_path = root / "source-manifest.json"
             data.write_text(("A small training corpus. " * 100), encoding="utf-8")
+            manifest_path.write_text('{"source":"test fixture"}', encoding="utf-8")
             first_checkpoint = root / "first.pt"
             second_checkpoint = root / "continued.pt"
 
             def args(output, init_checkpoint=None):
                 return Namespace(
                     data=data, output=output, init_checkpoint=init_checkpoint,
-                    tokenizer=None, steps=1, batch_size=2, sequence_length=8,
+                    tokenizer=None, data_manifest=manifest_path,
+                    steps=1, batch_size=2, sequence_length=8,
                     embedding_dimension=16, attention_heads=4, layers=1,
                     learning_rate=3e-4, dropout=0.0, eval_interval=1,
                     eval_batches=1, seed=7, device="cpu",
                 )
 
             train(args(first_checkpoint))
+            first_hash = hashlib.sha256(first_checkpoint.read_bytes()).hexdigest()
             train(args(second_checkpoint, first_checkpoint))
             saved = torch.load(second_checkpoint, map_location="cpu", weights_only=True)
             self.assertEqual(saved["training_steps"], 2)
             self.assertEqual(saved["steps_this_run"], 1)
             self.assertEqual(saved["initial_checkpoint"], str(first_checkpoint))
+            self.assertEqual(saved["initial_checkpoint_sha256"], first_hash)
+            self.assertEqual(hashlib.sha256(first_checkpoint.read_bytes()).hexdigest(), first_hash)
 
 
 if __name__ == "__main__":

@@ -1,18 +1,27 @@
-name: LoeLM English training
+name: LoeLM v2 improvement candidate (gated)
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm_dataset_and_tests_ready:
+        description: "Set true only after rights-reviewed English training data and independent frozen tests are prepared. This workflow never deploys or replaces v2."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  train:
+  train-candidate:
+    if: ${{ inputs.confirm_dataset_and_tests_ready }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -27,28 +36,29 @@ jobs:
           python -m pip install -r loelm/requirements.txt
 
       - name: Download reviewed English training text
-        run: python -m loelm.download_data --language en
+        run: |
+          python -m loelm.download_data \
+            --manifest loelm/data_sources_en_candidate.csv \
+            --language en \
+            | tee loelm/checkpoints/download-report.json
 
-      - name: Prepare English training corpus
+      - name: Prepare candidate corpus and record preparation report
         run: |
           python -m loelm.prepare_data \
             --input loelm/data/raw/en \
-            --output loelm/data/training.txt
+            --output loelm/data/training-v2-improved.txt \
+            | tee loelm/checkpoints/corpus-preparation-report.json
 
-      - name: Evaluate the existing baseline on the same corpus
+      - name: Train a separate warm-started v2 candidate
+        env:
+          LOELM_CODE_REVISION: ${{ github.sha }}
         run: |
-          python -m loelm.evaluate \
-            --data loelm/data/training.txt \
-            --checkpoint loelm/checkpoints/loelm-en-first.pt \
-            --device cpu \
-            --sample-prompt "Hello" \
-            --sample-tokens 80 | tee loelm/checkpoints/evaluation-baseline.txt
-
-      - name: Train LoeLM v2 from randomly initialized weights
-        run: |
+          set -o pipefail
           python -m loelm.train \
-            --data loelm/data/training.txt \
-            --output loelm/checkpoints/loelm-en-v2.pt \
+            --data loelm/data/training-v2-improved.txt \
+            --data-manifest loelm/data_sources_en_candidate.csv \
+            --init-checkpoint loelm/checkpoints/loelm-en-v2.pt \
+            --output loelm/checkpoints/loelm-en-v2-improved.pt \
             --device cpu \
             --steps 5000 \
             --batch-size 4 \
@@ -56,39 +66,31 @@ jobs:
             --embedding-dimension 64 \
             --attention-heads 4 \
             --layers 2 \
-            --eval-interval 50 \
-            --eval-batches 10
+            --learning-rate 0.0001 \
+            --eval-interval 100 \
+            --eval-batches 20 \
+            --seed 8105 | tee loelm/checkpoints/training-v2-improved.log
 
-      - name: Evaluate the trained checkpoint
+      - name: Evaluate literary held-out text (diagnostic only)
         run: |
           python -m loelm.evaluate \
-            --data loelm/data/training.txt \
-            --checkpoint loelm/checkpoints/loelm-en-v2.pt \
+            --data loelm/data/classics/test.txt \
+            --checkpoint loelm/checkpoints/loelm-en-v2-improved.pt \
             --device cpu \
+            --full-data \
             --sample-prompt "Hello" \
-            --sample-tokens 80 | tee loelm/checkpoints/evaluation-v2.txt
+            --sample-tokens 80 | tee loelm/checkpoints/literary-diagnostic-v2-improved.json
 
-      - name: Upload LoeLM v2 checkpoint and evaluations
+      - name: Upload candidate and complete provenance
         uses: actions/upload-artifact@v4
         with:
-          name: loelm-en-v2-checkpoint
+          name: loelm-en-v2-improved-candidate
           path: |
-            loelm/checkpoints/loelm-en-v2.pt
-            loelm/checkpoints/evaluation-baseline.txt
-            loelm/checkpoints/evaluation-v2.txt
+            loelm/checkpoints/loelm-en-v2-improved.pt
+            loelm/checkpoints/download-report.json
+            loelm/checkpoints/corpus-preparation-report.json
+            loelm/checkpoints/training-v2-improved.log
+            loelm/checkpoints/literary-diagnostic-v2-improved.json
+            loelm/data_sources_en_candidate.csv
           if-no-files-found: error
-          retention-days: 30
-
-      - name: Commit the improved checkpoint for Render deployment
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          sed -i 's/loelm-en-first.pt/loelm-en-v2.pt/' loelm/inference.py
-          git add loelm/inference.py
-          git add -f loelm/checkpoints/loelm-en-v2.pt loelm/checkpoints/evaluation-baseline.txt loelm/checkpoints/evaluation-v2.txt
-          if git diff --cached --quiet; then
-            echo "No checkpoint changes to commit."
-          else
-            git commit -m "Train and publish LoeLM English v2 checkpoint"
-            git push origin HEAD:main
-          fi
+          retention-days: 90
