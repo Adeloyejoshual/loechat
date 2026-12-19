@@ -2,7 +2,7 @@
 
 ## Status
 
-A **partial, non-trainable seed** is now recorded in `data_sources_en_candidate.csv`: 35 individually approved Lin Says scripted-dialogue documents with matching prepared-text SHA-256 hashes. It contains only `natural_dialogue` from one source, so it does **not** satisfy the required six-category coverage or source-diversity requirements below. The source-specific approved manifest lists 36 records; `checking-in-at-a-hotel` is excluded from this seed because the locally retained prepared text does not match its manifest SHA-256. Do not use that record until the pinned source text is re-reviewed/re-prepared and its hash matches.
+A **partial, non-trainable seed** is recorded in `data_sources_en_candidate.csv`: 35 individually approved Lin Says scripted-dialogue records, all from `natural_dialogue` and one source. This does **not** satisfy the required six-category coverage or source-diversity requirements below. In the prior preparation workspace, 35 prepared-text payloads matched their manifest hashes; those ignored text files are absent from the current checkout and must be reconstructed from the pinned, already-approved subset before use. The source-specific approved manifest lists 36 records; `checking-in-at-a-hotel` is excluded because the previously retained prepared text did not match its manifest SHA-256. Do not use that record until the pinned source text is re-reviewed/re-prepared and its hash matches.
 
 The validator passing confirms row completeness and declared approvals only; it is not a corpus-balance or legal-review result. Do not start training from this partial seed. The old `data_sources.csv` and classics corpus are baseline material, not a substitute for this broader collection.
 
@@ -58,7 +58,8 @@ The candidate manifest validator checks record completeness, English-only status
 
 - Template: `loelm/data_sources_en_candidate.template.csv`.
 - Partial manifest: `loelm/data_sources_en_candidate.csv` (35 approved Lin Says records only; validation is not corpus-level readiness).
-- Local text files: ignored `loelm/data/candidate_documents/`; verify their hashes against the manifest before any further preparation.
+- Local text files: expected under ignored `loelm/data/candidate_documents/`, but absent from the current checkout; reconstruct from the pinned, already-approved subset and verify hashes before any further preparation.
 - Source attribution: `loelm/data_sources_en_candidate.lin_says.ATTRIBUTION.md`.
-- Validator: `python -m loelm.validate_english_manifest --manifest loelm/data_sources_en_candidate.csv`.
+- Row validator: `python -m loelm.validate_english_manifest --manifest loelm/data_sources_en_candidate.csv`.
+- Structural readiness check (requires actual local files): `python loelm/check_candidate_readiness.py --manifest loelm/data_sources_en_candidate.csv --documents-dir loelm/data/candidate_documents` (nonzero exit while categories, source diversity, files, or hashes are incomplete).
 - Current status: **BLOCKED for training**. The partial manifest has one category and one source, lacks the other five required categories, and lacks reviewed contemporary instruction/QA data. OpenStax, SENSUS, Taskmaster, and EmpatheticDialogues remain pending human rights/suitability review or document-level queueing. Core evaluation files already meet the 30-case pilot target (30 language-quality, 30 multi-turn conversation, 30 factuality, 30 safety); they still need independent human content/coverage review before being treated as validated tests. No candidate was trained; preserve v2.

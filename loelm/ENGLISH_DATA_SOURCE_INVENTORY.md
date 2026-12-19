@@ -1,6 +1,6 @@
 # English training-data source inventory
 
-**Current decision: a partial, non-trainable candidate manifest now contains 35 individually approved Lin Says scripted-dialogue records whose prepared-text hashes match. It is a one-source, one-category supplement—not the balanced corpus. One approved row is omitted pending a prepared-text hash discrepancy. OpenStax/SENSUS queues remain pending; Taskmaster and EmpatheticDialogues are discovery leads only. No training has started.**
+**Current decision: the partial, non-trainable candidate manifest contains 35 individually approved Lin Says scripted-dialogue records. It is a one-source, one-category supplement—not the balanced corpus. Their prepared text is absent from the current checkout; reconstruct and re-verify it before use. One approved row is omitted pending a prepared-text hash discrepancy. OpenStax/SENSUS queues remain pending; Taskmaster and EmpatheticDialogues are discovery leads only. No training has started.**
 
 | Source | Potential role | Evidence and pinned version | Current disposition |
 | --- | --- | --- | --- |
