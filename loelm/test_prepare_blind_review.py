@@ -1,3 +1,4 @@
+import csv
 import json
 import tempfile
 import unittest
@@ -22,18 +23,23 @@ class BlindReviewTests(unittest.TestCase):
                     ],
                 }), encoding="utf-8")
                 reports.append(path)
-            batch_path, key_path = root / "review.jsonl", root / "private" / "key.json"
+            batch_path, key_path = root / "batches" / "review.csv", root / "private" / "key.json"
             summary = make_blind_batch(reports, batch_path, key_path, seed=31)
-            batch = [json.loads(line) for line in batch_path.read_text().splitlines()]
+            with batch_path.open("r", newline="", encoding="utf-8") as handle:
+                batch = list(csv.DictReader(handle))
             key = json.loads(key_path.read_text())
             self.assertEqual(summary["review_items"], 4)
             self.assertEqual(len(batch), 4)
             self.assertEqual(len(key["mapping"]), 4)
             self.assertFalse(any("model-alpha" in line or "model-beta" in line
                                  for line in batch_path.read_text().splitlines()))
-            self.assertTrue(all(row["ratings"]["coherence"] is None for row in batch))
+            self.assertTrue(all(row["coherence_context_retention"] == "" for row in batch))
             self.assertEqual({item["model"] for item in key["mapping"].values()},
                              {"model-alpha.pt", "model-beta.pt"})
+            import os
+            if os.name == "posix":
+                self.assertEqual(key_path.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(key_path.parent.stat().st_mode & 0o777, 0o700)
 
     def test_rejects_mismatched_case_sets_and_collocated_outputs(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -44,10 +50,12 @@ class BlindReviewTests(unittest.TestCase):
             second.write_text(json.dumps({"checkpoint": "two", "results": [
                 {"task": "greeting", "prompt": "Hello", "response": "Hi!"}]}))
             with self.assertRaises(ValueError):
-                make_blind_batch([first, second], root / "review.jsonl", root / "key.json")
+                make_blind_batch([first, second], root / "batches" / "review.csv", root / "private" / "key.json")
             shared_path = root / "shared.json"
             with self.assertRaises(ValueError):
                 make_blind_batch([first, first], shared_path, shared_path)
+            with self.assertRaisesRegex(ValueError, "separate directory trees"):
+                make_blind_batch([first, first], root / "batch.csv", root / "key.json")
 
 
 if __name__ == "__main__":

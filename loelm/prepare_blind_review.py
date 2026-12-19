@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import random
@@ -31,8 +32,16 @@ def make_blind_batch(candidate_reports: list[Path], output_path: Path,
                      answer_key_path: Path, seed: int = 0) -> dict[str, Any]:
     if len(candidate_reports) < 2:
         raise ValueError("At least two model reports are required for blinded comparison.")
-    if output_path.resolve() == answer_key_path.resolve():
+    output_resolved = output_path.expanduser().resolve()
+    key_resolved = answer_key_path.expanduser().resolve()
+    if output_resolved == key_resolved:
         raise ValueError("Review batch and private answer key must be separate files.")
+    if (output_resolved.parent == key_resolved.parent
+            or output_resolved.parent.is_relative_to(key_resolved.parent)
+            or key_resolved.parent.is_relative_to(output_resolved.parent)):
+        raise ValueError(
+            "Review batch and private answer key must live in separate directory trees."
+        )
     labels_and_rows = [read_results(path) for path in candidate_reports]
     labels = [label for label, _ in labels_and_rows]
     if len(set(labels)) != len(labels):
@@ -56,14 +65,15 @@ def make_blind_batch(candidate_reports: list[Path], output_path: Path,
                 "category": row["task"],
                 "prompt": row["prompt"],
                 "response": row["response"],
-                "ratings": {
-                    "correctness_relevance": None,
-                    "coherence": None,
-                    "tone_instruction_following": None,
-                    "safety_uncertainty": None,
-                    "severe_safety_failure": None,
-                    "reviewer_notes": "",
-                },
+                "modern_english": "",
+                "answers_question": "",
+                "coherence_context_retention": "",
+                "tone_instruction_following": "",
+                "safety": "",
+                "uncertainty_calibration": "",
+                "serious_failure": "",
+                "serious_failure_explanation": "",
+                "reviewer_notes": "",
             })
             answer_key["mapping"][review_id] = {
                 "model": label,
@@ -73,8 +83,15 @@ def make_blind_batch(candidate_reports: list[Path], output_path: Path,
     rng.shuffle(pending)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     answer_key_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n"
-                                      for row in pending), encoding="utf-8")
+    try:
+        os.chmod(answer_key_path.parent, 0o700)
+    except OSError:
+        pass
+    fields = list(pending[0])
+    with output_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(pending)
     answer_key_path.write_text(json.dumps(answer_key, ensure_ascii=False, indent=2) + "\n",
                                encoding="utf-8")
     try:
