@@ -11,7 +11,8 @@ export async function generateWithLoeLM(prompt) {
 
   let response;
   try {
-    response = await fetch(\`\${modelUrl.replace(/\/+$/, "")}/generate\`, {
+    const endpoint = modelUrl.replace(/\/+$/, "") + "/generate";
+    response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-LoeLM-API-Key": apiKey },
       body: JSON.stringify({ prompt, max_new_tokens: 80, temperature: 0.8, top_k: 40 }),
@@ -32,6 +33,9 @@ export async function generateWithLoeLM(prompt) {
     error.status = response.status === 401 ? 502 : (response.status >= 500 ? 503 : 502);
     throw error;
   }
-  return { text: data.text.trim(), model: data.model || "LoeLM",
-    generatedTokens: Number(data.generated_tokens) || 0 };
+  return {
+    text: data.text.trim(),
+    model: data.model || "LoeLM",
+    generatedTokens: Number(data.generated_tokens) || 0
+  };
 }
