@@ -10,9 +10,13 @@
 - The data is described as two-speaker, empathetic/open-domain conversation with situation and emotion metadata. Its scope may complement, but does not replace, general assistant/instruction and programming-help data.
 - The dataset files were not fetched or inspected; no utterance text, record hashes, or local queue entries were created. The earlier EmpatheticDialogues implementation repository has no clear repository-level license metadata; this review relies on the dedicated ParlAI task documentation, pinned above.
 
-## Human review required before acquisition
+## File-level screening queue (metadata only)
 
-Before creating any record-level queue or downloading text, inspect the pinned task's provenance and original paper/methodology; verify the CC BY 4.0 grant and attribution details for the actual released records; check contributor consent/terms, privacy, sensitive emotional disclosures, safety, and any third-party material. Pin the exact release artifacts, hash them, define an appropriately small and balanced subset, and exclude evaluation data. Any prepared documents must pass the existing validator and human rights review. No blanket approval follows from the task README.
+`source_review_queues/empathetic_dialogues_file_review.csv` records the archive URL stated in the dataset documentation. Its content hash, exact release identity, and rights have not been verified; all human-review fields are blank and the item is pending/not acquired. Review the archive's relation to the pinned task docs and rights/provenance questions before authorizing any download. This does not approve the archive or any dialogue records for training.
+
+## Human review required before inclusion
+
+Before creating a record-level queue, inspect the pinned task's provenance and original paper/methodology; verify the CC BY 4.0 grant and attribution details for the actual released records; check contributor consent/terms, privacy, sensitive emotional disclosures, safety, and any third-party material. If the archive is approved for acquisition, pin and hash that exact release, define a small balanced subset, inspect individual records, and exclude evaluation data. Any prepared documents must pass the existing validator and human rights review. No blanket approval follows from the task README.
 
 ## Fit
 

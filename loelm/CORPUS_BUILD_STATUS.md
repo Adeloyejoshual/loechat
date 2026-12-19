@@ -15,7 +15,7 @@ The existing four core evaluation files already meet the plan's initial count ta
 ## Rights-review blockers / next actions
 
 1. Complete human document-level rights, attribution, suitability, and intended-use review for relevant existing queues—especially the 12 OpenStax chapters and the 24 SENSUS metadata records. Keep every unresolved item excluded.
-2. Decide whether to proceed with separately queueing records from Taskmaster TM-1/TM-2/TM-3 and EmpatheticDialogues after review of their dataset-specific documentation, provenance, contributor terms, privacy/safety, and record-level material. Their source-level CC BY 4.0 statements are not approval to acquire or train on records.
+2. Review the metadata-only Taskmaster TM-2 file queue (`source_review_queues/taskmaster_tm2_file_review.csv`) and EmpatheticDialogues archive queue (`source_review_queues/empathetic_dialogues_file_review.csv`). Their dataset-level CC BY 4.0 statements do not approve acquisition or training. If you authorize an exact release for inspection, the subsequent record-level review remains required.
 3. Find and review further individually identified sources to cover general English, education, science/technology, history/general knowledge, and question-answer content. Use source/document caps and compute category token shares before tokenizer training.
 4. Resolve or exclude the one Lin Says hash discrepancy. Rebuild exact prepared documents, validate hashes and attribution, then prepare document-disjoint splits and a reproducible corpus SHA-256.
 5. Have at least two independent reviewers assess and freeze the 30-per-category evaluation pilots before they are treated as validated tests. Keep v2 and its weights unchanged.
