@@ -6,7 +6,7 @@
 
 The original approved Lin Says source-specific manifest has 36 records. `checking-in-at-a-hotel` is not included in the partial candidate because the prepared aggregate retained in the workspace produces SHA-256 `8c96b9fdb5da571e676b57d54cf54e480a876104d5fe57aca00a7b318f1c2920`, while the approved manifest expects `ec80d9bfa23f9d29ee70331c156a72d5e4f05ebf61403e37c5f73d8750b0b8a1`. Do not use or alter the row until the discrepancy can be resolved from the pinned approved source record and the prepared text is regenerated to match its manifest. No additional source data was fetched to try to resolve it.
 
-The manifest validator passes for the 35 rows, but checks declared fields, not dataset-level balance, adequacy, or legal conclusions. **Training is blocked.** The corpus specification requires coverage across all six categories and source diversity. The current candidate has no general-English, education, science/technology, history/general-knowledge, or question-answer documents. It also lacks reviewed real multi-turn and instruction-following data; Lin Says is scripted.
+The manifest validator passes for the 35 rows, but checks declared fields, not dataset-level balance, adequacy, or legal conclusions. `merge_english_manifests.py` is available to package already-prepared, hash-verified source manifests after clearance; it performs no acquisition. **Training is blocked.** The corpus specification requires coverage across all six categories and source diversity. The current candidate has no general-English, education, science/technology, history/general-knowledge, or question-answer documents. It also lacks reviewed real multi-turn and instruction-following data; Lin Says is scripted.
 
 ## Evaluation-set status
 
