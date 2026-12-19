@@ -10,6 +10,7 @@ large-scale pretraining or production serving.
 from __future__ import annotations
 
 import argparse
+import math
 import random
 import time
 from pathlib import Path
@@ -43,6 +44,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--attention-heads", type=int, default=4)
     parser.add_argument("--layers", type=int, default=2)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
+    parser.add_argument("--weight-decay", type=float, default=0.01)
+    parser.add_argument("--warmup-steps", type=int, default=0)
+    parser.add_argument("--cosine-lr", action="store_true",
+                        help="Decay learning rate with a cosine schedule to min-lr-ratio * learning-rate.")
+    parser.add_argument("--min-lr-ratio", type=float, default=0.1)
     parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--eval-interval", type=int, default=50)
     parser.add_argument("--eval-batches", type=int, default=10)
@@ -152,6 +158,54 @@ def estimate_loss(
     return results
 
 
+def build_optimizer(
+    model: LoeLM,
+    *,
+    learning_rate: float,
+    weight_decay: float,
+) -> torch.optim.AdamW:
+    """Apply weight decay only to matrix weights, not biases or LayerNorm parameters."""
+    decay_params = []
+    no_decay_params = []
+    seen: set[int] = set()
+    for name, parameter in model.named_parameters():
+        if not parameter.requires_grad or id(parameter) in seen:
+            continue
+        seen.add(id(parameter))
+        if parameter.ndim >= 2 and not name.endswith("bias"):
+            decay_params.append(parameter)
+        else:
+            no_decay_params.append(parameter)
+    groups = [
+        {"params": decay_params, "weight_decay": weight_decay},
+        {"params": no_decay_params, "weight_decay": 0.0},
+    ]
+    return torch.optim.AdamW(groups, lr=learning_rate, betas=(0.9, 0.95))
+
+
+def get_scheduled_lr(
+    step: int,
+    total_steps: int,
+    base_lr: float,
+    *,
+    warmup_steps: int = 0,
+    cosine_lr: bool = False,
+    min_lr_ratio: float = 0.1,
+) -> float:
+    """Compute step learning rate (1-indexed step) with optional linear warmup and cosine decay."""
+    if warmup_steps > 0 and step <= warmup_steps:
+        return base_lr * (step / warmup_steps)
+    if not cosine_lr:
+        return base_lr
+    if total_steps <= warmup_steps:
+        return base_lr
+    progress = (step - warmup_steps) / max(1, total_steps - warmup_steps)
+    progress = min(1.0, max(0.0, progress))
+    cosine = 0.5 * (1.0 + math.cos(math.pi * progress))
+    min_lr = base_lr * min_lr_ratio
+    return min_lr + (base_lr - min_lr) * cosine
+
+
 def train(args: argparse.Namespace) -> Path:
     if args.steps <= 0:
         raise ValueError("--steps must be greater than zero.")
@@ -163,6 +217,16 @@ def train(args: argparse.Namespace) -> Path:
         raise ValueError("--learning-rate must be greater than zero.")
     if args.eval_interval <= 0 or args.eval_batches <= 0:
         raise ValueError("--eval-interval and --eval-batches must be positive.")
+    weight_decay = getattr(args, "weight_decay", 0.01)
+    warmup_steps = getattr(args, "warmup_steps", 0)
+    cosine_lr = getattr(args, "cosine_lr", False)
+    min_lr_ratio = getattr(args, "min_lr_ratio", 0.1)
+    if weight_decay < 0:
+        raise ValueError("--weight-decay cannot be negative.")
+    if warmup_steps < 0:
+        raise ValueError("--warmup-steps cannot be negative.")
+    if not 0.0 <= min_lr_ratio <= 1.0:
+        raise ValueError("--min-lr-ratio must be in [0, 1].")
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -208,10 +272,10 @@ def train(args: argparse.Namespace) -> Path:
             raise ValueError("--init-checkpoint tokenizer does not match the requested tokenizer.")
         prior_steps = int(initial_checkpoint.get("training_steps", 0))
     model = model.to(device)
-    optimizer = torch.optim.AdamW(
-        model.parameters(),
-        lr=args.learning_rate,
-        weight_decay=0.01,
+    optimizer = build_optimizer(
+        model,
+        learning_rate=args.learning_rate,
+        weight_decay=weight_decay,
     )
 
     parameter_count = model.count_parameters()
@@ -246,6 +310,16 @@ def train(args: argparse.Namespace) -> Path:
     total_steps = prior_steps + args.steps
     for step in range(1, args.steps + 1):
         global_step = prior_steps + step
+        current_lr = get_scheduled_lr(
+            step,
+            args.steps,
+            args.learning_rate,
+            warmup_steps=warmup_steps,
+            cosine_lr=cosine_lr,
+            min_lr_ratio=min_lr_ratio,
+        )
+        for group in optimizer.param_groups:
+            group["lr"] = current_lr
         model.train()
         inputs, targets = get_batch(
             train_data,

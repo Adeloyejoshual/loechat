@@ -28,6 +28,30 @@ class LoeLMBPETokenizerTests(unittest.TestCase):
             self.assertEqual(restored.encode(text), tokenizer.encode(text))
             self.assertEqual(report["vocab_size"], tokenizer.vocab_size)
 
+    def test_split_digits_keeps_each_digit_separate_and_round_trips(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "train.txt"
+            tokenizer_path = root / "tokenizer-digits.json"
+            corpus.write_text(
+                "Calculate 47 + 85 = 132. Café 1234567890! " * 80,
+                encoding="utf-8",
+            )
+            report = train_bpe_tokenizer(
+                corpus, tokenizer_path, vocab_size=512, split_digits=True
+            )
+            self.assertTrue(report["split_digits"])
+            tokenizer = LoeLMBPETokenizer.from_file(tokenizer_path)
+            text = "Answer: 9801. Café, 47 + 85 = 132!"
+            tokens = tokenizer.encode(text)
+            self.assertEqual(tokenizer.decode(tokens), text)
+            # Every digit must decode as a single digit character token.
+            digit_tokens = [
+                tokenizer.decode([tid])
+                for tid in tokenizer.encode("9801")
+            ]
+            self.assertEqual(digit_tokens, ["9", "8", "0", "1"])
+
     def test_rejects_too_small_vocabulary_and_empty_input(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

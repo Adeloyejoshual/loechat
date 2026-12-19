@@ -69,7 +69,8 @@ class LoeLMBPETokenizer:
 
 
 def train_bpe_tokenizer(corpus_path: Path, output_path: Path,
-                        vocab_size: int = 2048, min_frequency: int = 2) -> dict[str, Any]:
+                        vocab_size: int = 2048, min_frequency: int = 2,
+                        split_digits: bool = False) -> dict[str, Any]:
     if not corpus_path.is_file():
         raise FileNotFoundError(f"Tokenizer training corpus was not found: {corpus_path}")
     if vocab_size < 300:
@@ -80,7 +81,13 @@ def train_bpe_tokenizer(corpus_path: Path, output_path: Path,
         raise ValueError("Tokenizer training corpus is empty.")
 
     tokenizer = Tokenizer(models.BPE(unk_token=None))
-    tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    if split_digits:
+        tokenizer.pre_tokenizer = pre_tokenizers.Sequence([
+            pre_tokenizers.Digits(individual_digits=True),
+            pre_tokenizers.ByteLevel(add_prefix_space=False),
+        ])
+    else:
+        tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
     tokenizer.decoder = decoders.ByteLevel()
     trainer = trainers.BpeTrainer(
         vocab_size=vocab_size,
@@ -93,13 +100,14 @@ def train_bpe_tokenizer(corpus_path: Path, output_path: Path,
     result = LoeLMBPETokenizer(tokenizer)
     result.save(output_path)
 
-    sample = "LoeLM learns from its own approved corpus: Café, naïve, résumé."
+    sample = "LoeLM learns from its own approved corpus: Café, naïve, résumé. 47 + 85 = 132."
     encoded = result.encode(sample)
     if result.decode(encoded) != sample:
         raise RuntimeError("New BPE tokenizer failed its Unicode round-trip check.")
     return {
         "tokenizer": str(output_path),
         "vocab_size": result.vocab_size,
+        "split_digits": split_digits,
         "pad_token_id": result.pad_token_id,
         "bos_token_id": result.bos_token_id,
         "eos_token_id": result.eos_token_id,

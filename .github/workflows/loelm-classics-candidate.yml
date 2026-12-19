@@ -9,7 +9,7 @@ permissions:
 jobs:
   train-and-evaluate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -41,29 +41,36 @@ jobs:
             --corpus-root loelm/data/source/multilingual-classics-markdown-9b46e42725b2a7409d057eed93498682a3801099 \
             --output-dir loelm/data/classics
 
-      - name: Train LoeLM BPE vocabulary from training split only
+      - name: Train digit-split BPE vocabulary from training split only
         run: |
           python -m loelm.train_tokenizer \
             --data loelm/data/classics/training.txt \
-            --output loelm/data/classics/tokenizer.json \
+            --output loelm/data/classics/tokenizer-digits.json \
             --vocab-size 2048 \
-            --min-frequency 2 | tee loelm/checkpoints/tokenizer.log
+            --min-frequency 2 \
+            --split-digits | tee loelm/checkpoints/tokenizer.log
 
-      - name: Train candidate from random initialization
+      - name: Pretrain 1.07M-parameter base model from random initialization
         run: |
           set -o pipefail
           python -m loelm.train \
             --data loelm/data/classics/training.txt \
-            --tokenizer loelm/data/classics/tokenizer.json \
-            --output loelm/checkpoints/loelm-en-bpe-candidate.pt \
+            --tokenizer loelm/data/classics/tokenizer-digits.json \
+            --output loelm/checkpoints/loelm-en-bpe-digits-base.pt \
             --device cpu \
-            --steps 3000 \
-            --batch-size 4 \
+            --steps 1500 \
+            --batch-size 8 \
             --sequence-length 128 \
-            --embedding-dimension 96 \
+            --embedding-dimension 128 \
             --attention-heads 4 \
-            --layers 3 \
-            --eval-interval 150 \
+            --layers 4 \
+            --learning-rate 1e-3 \
+            --warmup-steps 100 \
+            --cosine-lr \
+            --min-lr-ratio 0.1 \
+            --weight-decay 0.05 \
+            --dropout 0.1 \
+            --eval-interval 250 \
             --eval-batches 20 \
             --seed 51 | tee loelm/checkpoints/training.log
 
@@ -72,59 +79,173 @@ jobs:
           set -o pipefail
           python -m loelm.evaluate \
             --data loelm/data/classics/test.txt \
-            --checkpoint loelm/checkpoints/loelm-en-bpe-candidate.pt \
+            --checkpoint loelm/checkpoints/loelm-en-bpe-digits-base.pt \
             --device cpu \
             --full-data \
             --sample-prompt "Anne said" \
             --sample-tokens 80 | tee loelm/checkpoints/evaluation.json
 
-      - name: Generate first-party instruction pilot data
+      - name: Generate worked-first arithmetic and expanded dialogue dataset
         run: |
           python -m loelm.create_instruction_data \
-            --output-dir loelm/data/instructions \
+            --output-dir loelm/data/instructions-v3 \
+            --arithmetic-format worked_first \
+            --dialogue-set expanded \
             --seed 8102 | tee loelm/checkpoints/instruction-data.log
 
-      - name: Fine-tune only on assistant answer tokens
+      - name: Stage 1 balanced SFT
         run: |
           set -o pipefail
           python -m loelm.finetune \
-            --base-checkpoint loelm/checkpoints/loelm-en-bpe-candidate.pt \
-            --train-data loelm/data/instructions/train.jsonl \
-            --validation-data loelm/data/instructions/validation.jsonl \
-            --output loelm/checkpoints/loelm-en-instruction-pilot.pt \
+            --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-base.pt \
+            --train-data loelm/data/instructions-v3/train.jsonl \
+            --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --output loelm/checkpoints/loelm-en-bpe-digits-sft-v1.pt \
             --device cpu \
             --steps 3000 \
             --batch-size 16 \
             --sequence-length 128 \
-            --learning-rate 0.0001 \
-            --conversation-fraction 0.125 \
+            --learning-rate 1e-3 \
+            --warmup-steps 150 \
+            --cosine-lr \
+            --min-lr-ratio 0.05 \
+            --weight-decay 0.01 \
+            --dropout 0.05 \
+            --conversation-fraction 0.375 \
+            --conversation-val-weight 0.5 \
+            --balance-operations \
+            --equal-example-weight \
+            --eval-interval 250 \
+            --eval-batches 20 \
+            --seed 8104 | tee loelm/checkpoints/sft-v1.log
+
+      - name: Stage 2 exact arithmetic continuation (dropout 0)
+        run: |
+          set -o pipefail
+          python -m loelm.finetune \
+            --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v1.pt \
+            --train-data loelm/data/instructions-v3/train.jsonl \
+            --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --output loelm/checkpoints/loelm-en-bpe-digits-sft-v2.pt \
+            --device cpu \
+            --steps 2500 \
+            --batch-size 16 \
+            --sequence-length 128 \
+            --learning-rate 8e-4 \
+            --warmup-steps 100 \
+            --cosine-lr \
+            --min-lr-ratio 0.05 \
+            --weight-decay 0.01 \
+            --dropout 0.0 \
+            --conversation-fraction 0.10 \
+            --conversation-val-weight 0.25 \
+            --balance-operations \
+            --equal-example-weight \
+            --eval-interval 250 \
+            --eval-batches 20 \
+            --seed 8201 | tee loelm/checkpoints/sft-v2.log
+
+      - name: Stage 3 operation-weighted arithmetic refinement
+        run: |
+          set -o pipefail
+          python -m loelm.finetune \
+            --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v2.pt \
+            --train-data loelm/data/instructions-v3/train.jsonl \
+            --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --output loelm/checkpoints/loelm-en-bpe-digits-sft-v4-arith.pt \
+            --device cpu \
+            --steps 2500 \
+            --batch-size 16 \
+            --sequence-length 128 \
+            --learning-rate 3.5e-4 \
+            --warmup-steps 100 \
+            --cosine-lr \
+            --min-lr-ratio 0.05 \
+            --weight-decay 0.01 \
+            --dropout 0.0 \
+            --conversation-fraction 0.0 \
+            --conversation-val-weight 0.0 \
+            --operation-weights "+:1,-:1,*:3,/:4" \
+            --eval-interval 250 \
+            --eval-batches 20 \
+            --seed 8401 | tee loelm/checkpoints/sft-v4-arith.log
+
+      - name: Stage 4 joint conversation and arithmetic recovery
+        run: |
+          set -o pipefail
+          python -m loelm.finetune \
+            --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v4-arith.pt \
+            --train-data loelm/data/instructions-v3/train.jsonl \
+            --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --output loelm/checkpoints/loelm-en-bpe-digits-sft-v5-joint.pt \
+            --device cpu \
+            --steps 2000 \
+            --batch-size 16 \
+            --sequence-length 128 \
+            --learning-rate 2e-4 \
+            --warmup-steps 80 \
+            --cosine-lr \
+            --min-lr-ratio 0.05 \
+            --weight-decay 0.01 \
+            --dropout 0.0 \
+            --conversation-fraction 0.50 \
+            --conversation-val-weight 0.35 \
+            --operation-weights "+:1,-:1,*:1.5,/:5" \
             --eval-interval 200 \
             --eval-batches 20 \
-            --seed 8104 | tee loelm/checkpoints/instruction-training.log
+            --seed 8501 | tee loelm/checkpoints/sft-v5-joint.log
 
-      - name: Evaluate arithmetic and held-out chat examples
+      - name: Stage 5 joint final polish
+        run: |
+          set -o pipefail
+          python -m loelm.finetune \
+            --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v5-joint.pt \
+            --train-data loelm/data/instructions-v3/train.jsonl \
+            --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --output loelm/checkpoints/loelm-en-bpe-digits-sft-v6-best.pt \
+            --save-last loelm/checkpoints/loelm-en-bpe-digits-sft-v6-last.pt \
+            --device cpu \
+            --steps 1500 \
+            --batch-size 16 \
+            --sequence-length 128 \
+            --learning-rate 1e-4 \
+            --warmup-steps 50 \
+            --cosine-lr \
+            --min-lr-ratio 0.05 \
+            --weight-decay 0.01 \
+            --dropout 0.0 \
+            --conversation-fraction 0.45 \
+            --conversation-val-weight 0.20 \
+            --operation-weights "+:1,-:1,*:2,/:5" \
+            --eval-interval 250 \
+            --eval-batches 20 \
+            --seed 8601 | tee loelm/checkpoints/sft-v6.log
+
+      - name: Evaluate full held-out arithmetic and conversation test set
         run: |
           set -o pipefail
           python -m loelm.evaluate_instruction \
-            --checkpoint loelm/checkpoints/loelm-en-instruction-pilot.pt \
-            --data loelm/data/instructions/test.jsonl \
+            --checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v6-last.pt \
+            --data loelm/data/instructions-v3/test.jsonl \
+            --max-new-tokens 120 \
             --device cpu | tee loelm/checkpoints/instruction-evaluation.json
 
       - name: Upload candidate weights, tokenizer, and reports
         uses: actions/upload-artifact@v4
         with:
-          name: loelm-english-bpe-candidate
+          name: loelm-english-bpe-digits-candidate
           path: |
-            loelm/checkpoints/loelm-en-bpe-candidate.pt
-            loelm/checkpoints/loelm-en-instruction-pilot.pt
+            loelm/checkpoints/loelm-en-bpe-digits-base.pt
+            loelm/checkpoints/loelm-en-bpe-digits-sft-v4-arith.pt
+            loelm/checkpoints/loelm-en-bpe-digits-sft-v6-last.pt
             loelm/checkpoints/tokenizer.log
             loelm/checkpoints/training.log
             loelm/checkpoints/evaluation.json
             loelm/checkpoints/instruction-data.log
-            loelm/checkpoints/instruction-training.log
+            loelm/checkpoints/sft-*.log
             loelm/checkpoints/instruction-evaluation.json
-            loelm/data/classics/tokenizer.json
+            loelm/data/classics/tokenizer-digits.json
             loelm/data/classics/corpus_report.json
-            loelm/data/instructions/dataset_report.json
+            loelm/data/instructions-v3/dataset_report.json
           if-no-files-found: error
           retention-days: 30

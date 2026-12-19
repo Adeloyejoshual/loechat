@@ -189,13 +189,18 @@ facts with independent fact-level validation/test splits plus a small first-part
 chat seed set; `finetune.py` masks prompt tokens and trains only on assistant
 responses. Read `EXPERIMENT_REPORT.md` for
 licensing caveats and measured results. The manual
-`LoeLM English BPE and instruction pilot` workflow runs the tokenizer, base
-model, fine-tuning, and held-out evaluations and uploads temporary artifacts.
-The unbalanced exhaustive fine-tune scored only 0.82% exact results on held-out
-arithmetic and failed simple conversation prompts. Reserving 12.5% of batches
-for conversation examples made greetings somewhat more relevant but awkward or
-contradictory, and lowered arithmetic accuracy to 0.50%. Neither checkpoint is
-a usable assistant; do not deploy either.
+`LoeLM English BPE and instruction pilot` workflow runs the digit-split BPE
+tokenizer (`--split-digits`), 1.07M-parameter base model with warmup/cosine LR,
+`worked_first` arithmetic + `expanded` dialogue dataset, multi-stage fine-tuning
+(`--operation-weights`, `--dropout 0.0`, `--save-last`), and full held-out
+evaluations, uploading temporary artifacts. Earlier merged-BPE `answer_first`
+pilots scored 0.50%–0.82% exact arithmetic; the upgraded `sft-v6-last` candidate
+reached **77.97%** (`2,672/3,427`) exact arithmetic (`+` 100.00%, `-` 99.60%,
+`*` 91.16%, `/` 30.49%) and **21/40 (52.5%)** on the tightened conversation
+rubric (proxy only; manual inspection finds ~12/40 clean coherent replies and
+100% zero arithmetic leakage). See `EXPERIMENT_REPORT.md` for full details.
+Open-ended chat still requires much more modern text, dialogue data, and model
+capacity; do not deploy this research prototype as a general assistant.
 
 To inspect a short generation sample:
 

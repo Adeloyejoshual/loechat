@@ -20,9 +20,9 @@ CHECKPOINT_PATH = Path(os.getenv("LOELM_CHECKPOINT_PATH", str(BASE_DIR / "checkp
 
 class GenerateRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=12000)
-    max_new_tokens: int = Field(default=80, ge=1, le=120)
-    temperature: float = Field(default=0.8, gt=0.0, le=2.0)
-    top_k: int = Field(default=40, ge=1, le=100000)
+    max_new_tokens: int = Field(default=120, ge=1, le=200)
+    temperature: float = Field(default=0.2, ge=0.0, le=2.0)
+    top_k: int = Field(default=10, ge=1, le=100000)
 
 class GenerateResponse(BaseModel):
     success: bool
@@ -72,8 +72,10 @@ def generate(request: GenerateRequest):
     input_tensor = torch.tensor([prompt_ids], dtype=torch.long)
     try:
         with torch.inference_mode():
+            effective_temp = 1.0 if request.temperature == 0.0 else request.temperature
+            effective_top_k = 1 if request.temperature == 0.0 else request.top_k
             output = model.generate(input_tensor, max_new_tokens=request.max_new_tokens,
-                temperature=request.temperature, top_k=request.top_k,
+                temperature=effective_temp, top_k=effective_top_k,
                 eos_token_id=tokenizer.eos_token_id)
         new_token_ids = output[0, len(prompt_ids):].tolist()
         generated_text = tokenizer.decode(new_token_ids).strip()

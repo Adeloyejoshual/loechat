@@ -26,6 +26,73 @@ class InstructionFineTuneTests(unittest.TestCase):
         self.assertEqual(sum(row["task"] == "conversation" for row in batch), 2)
         self.assertEqual(len(batch), 8)
 
+    def test_operation_balanced_sampler_and_equal_example_weight(self):
+        rows = (
+            [{"task": "arithmetic", "operation": "+", "prompt": f"+{i}", "response": "123456"} for i in range(40)]
+            + [{"task": "arithmetic", "operation": "-", "prompt": f"-{i}", "response": "123456"} for i in range(5)]
+            + [{"task": "arithmetic", "operation": "*", "prompt": f"*{i}", "response": "123456"} for i in range(40)]
+            + [{"task": "arithmetic", "operation": "/", "prompt": f"/{i}", "response": "123456"} for i in range(40)]
+            + [{"task": "conversation", "prompt": "Hi", "response": "Hey"}]
+        )
+        batch = sample_training_batch(
+            rows, 12, random.Random(9), 0.33, balance_operations=True
+        )
+        self.assertEqual(sum(r["task"] == "conversation" for r in batch), 4)
+        for op in ("+", "-", "*", "/"):
+            self.assertEqual(sum(r.get("operation") == op for r in batch), 2)
+
+        tokenizer = LoeLMTokenizer()
+        pair = [
+            {"prompt": "Hi", "response": "Hey"},
+            {"prompt": "Calc", "response": "This is a much longer answer string."},
+        ]
+        x, y, mask = collate_examples(
+            pair, tokenizer, 128, torch.device("cpu"),
+            dynamic_padding=True, equal_example_weight=True,
+        )
+        self.assertLess(x.shape[1], 128)
+        self.assertAlmostEqual(float(mask[0].sum().item()), 1.0, places=5)
+        self.assertAlmostEqual(float(mask[1].sum().item()), 1.0, places=5)
+
+    def test_parse_operation_weights_and_save_last(self):
+        from finetune import parse_operation_weights
+        self.assertEqual(
+            parse_operation_weights("+:1,-:1,*:3,/:4"),
+            {"+": 1.0, "-": 1.0, "*": 3.0, "/": 4.0},
+        )
+        with self.assertRaises(ValueError):
+            parse_operation_weights("+:0")
+        with self.assertRaises(ValueError):
+            parse_operation_weights("invalid")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            base_path = root / "base.pt"
+            train_path = root / "train.jsonl"
+            validation_path = root / "validation.jsonl"
+            best_path = root / "best.pt"
+            last_path = root / "last.pt"
+            base_model = LoeLM(LoeLMConfig(
+                max_sequence_length=32, embedding_dimension=8,
+                attention_heads=2, transformer_layers=1, dropout=0.0,
+            ))
+            base_model.save_checkpoint(str(base_path))
+            examples = [
+                {"prompt": "What is 2 + 3?", "response": "Answer: 5.", "operation": "+", "task": "arithmetic"},
+                {"prompt": "Hi", "response": "Hello!", "task": "conversation"},
+            ]
+            for path in (train_path, validation_path):
+                path.write_text("\n".join(json.dumps(row) for row in examples) + "\n", encoding="utf-8")
+            args = Namespace(
+                base_checkpoint=base_path, train_data=train_path,
+                validation_data=validation_path, output=best_path,
+                save_last=last_path, steps=1, batch_size=2, sequence_length=16,
+                learning_rate=1e-4, eval_interval=1, eval_batches=1,
+                seed=2, device="cpu", operation_weights="+:1,*:2",
+            )
+            train(args)
+            self.assertTrue(best_path.is_file())
+            self.assertTrue(last_path.is_file())
+
     def test_loss_mask_excludes_prompt_and_includes_answer_and_eos(self):
         tokenizer = LoeLMTokenizer()
         x, y, mask = encode_instruction("What is 2 + 3?", "2 + 3 = 5.", tokenizer, 64)

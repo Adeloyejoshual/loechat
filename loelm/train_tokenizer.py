@@ -19,10 +19,20 @@ def main() -> None:
                         help="Destination tokenizer JSON file.")
     parser.add_argument("--vocab-size", type=int, default=2048)
     parser.add_argument("--min-frequency", type=int, default=2)
+    parser.add_argument(
+        "--split-digits",
+        action="store_true",
+        help="Split every ASCII digit 0-9 into an individual token for consistent arithmetic.",
+    )
     args = parser.parse_args()
     try:
-        report = train_bpe_tokenizer(args.data, args.output,
-                                     args.vocab_size, args.min_frequency)
+        report = train_bpe_tokenizer(
+            args.data,
+            args.output,
+            args.vocab_size,
+            args.min_frequency,
+            split_digits=args.split_digits,
+        )
     except (OSError, ValueError, RuntimeError) as error:
         raise SystemExit(f"LoeLM tokenizer training error: {error}") from error
     print(json.dumps(report, ensure_ascii=False, indent=2))
