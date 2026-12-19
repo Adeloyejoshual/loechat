@@ -35,53 +35,20 @@ app.get("/api", (req, res) => {
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/conversations", conversationRoutes);
-app.use("/api/ai", aiRoutes);
 
 app.get("/api/ai/status", (req, res) => {
   res.json({
     success: true,
-    configured: Boolean(process.env.AI_MODEL_URL),
+    configured: Boolean(process.env.AI_MODEL_URL && process.env.AI_MODEL_API_KEY),
     model: process.env.AI_MODEL || null,
-    status: process.env.AI_MODEL_URL
+    status: process.env.AI_MODEL_URL && process.env.AI_MODEL_API_KEY
       ? "configuration_present"
       : "not_configured"
   });
 });
 
-// AI generation remains separate from message storage until LoeLM is connected.
-app.post("/api/chat", (req, res) => {
-  const { message } = req.body || {};
-
-  if (typeof message !== "string" || !message.trim()) {
-    return res.status(400).json({
-      success: false,
-      error: "INVALID_MESSAGE",
-      message: "Please enter a valid message."
-    });
-  }
-
-  if (message.length > 12000) {
-    return res.status(413).json({
-      success: false,
-      error: "MESSAGE_TOO_LONG",
-      message: "Message is too long."
-    });
-  }
-
-  if (!process.env.AI_MODEL_URL) {
-    return res.status(503).json({
-      success: false,
-      error: "AI_MODEL_NOT_CONFIGURED",
-      message: "The LoeChat AI model has not been connected yet."
-    });
-  }
-
-  return res.status(501).json({
-    success: false,
-    error: "MODEL_CONNECTION_PENDING",
-    message: "AI model integration is not implemented yet."
-  });
-});
+// Authenticated chat requests are handled by the LoeLM-backed route.
+app.use("/api/ai", aiRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({
