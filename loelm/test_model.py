@@ -27,6 +27,20 @@ class LoeLMModelTests(unittest.TestCase):
         self.assertEqual(tuple(output["logits"].shape), (2, 8, 259))
         self.assertIsNone(output["loss"])
 
+    def test_masked_loss_only_selects_answer_targets(self):
+        input_ids = torch.tensor([[257, 65, 66, 67]])
+        target_ids = torch.tensor([[65, 66, 67, 258]])
+        mask = torch.tensor([[False, False, True, True]])
+        output = self.model(input_ids, target_ids, loss_mask=mask)
+        self.assertIsNotNone(output["loss"])
+        output["loss"].backward()
+
+    def test_loss_mask_requires_a_valid_selected_target(self):
+        input_ids = torch.tensor([[257, 65]])
+        targets = torch.tensor([[65, 258]])
+        with self.assertRaises(ValueError):
+            self.model(input_ids, targets, loss_mask=torch.zeros_like(targets, dtype=torch.bool))
+
     def test_training_loss_and_backward(self):
         input_ids = torch.randint(0, self.config.vocab_size, (2, 8))
         target_ids = torch.randint(0, self.config.vocab_size, (2, 8))

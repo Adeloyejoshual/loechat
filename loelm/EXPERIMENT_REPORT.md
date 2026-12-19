@@ -37,7 +37,13 @@ To reduce the byte tokenizer's context waste, a byte-level BPE vocabulary was tr
 
 On the full held-out book, this tokenizer/model scored loss 5.0405 and perplexity 154.55 over 193,509 BPE targets. These numbers are **not comparable** to byte-token perplexity because the token vocabularies differ. A sample began “Anne said, Sour to the ks / An’ he we am the sea”; it is still incoherent and does not reason or reliably answer chat questions. This is a tokenizer-efficiency experiment, not a capability milestone.
 
-The exact run is reproducible with the `LoeLM English BPE candidate` workflow. Its model checkpoint bundles the tokenizer definition so inference/evaluation use matching IDs.
+The exact run is reproducible with the `LoeLM English BPE and instruction pilot` workflow. Its model checkpoint bundles the tokenizer definition so inference/evaluation use matching IDs.
+
+## First-party instruction-tuning pilot
+
+To test the next stage without external APIs, a deterministic generator creates 3,200 elementary arithmetic prompts with short worked checks, 20 first-party conversational examples, 400 validation questions, and a separate 400-question arithmetic test set plus four held-out conversational prompts. The supervised fine-tuner masks prompt tokens so loss is applied only to assistant responses. It warm-started the 3,000-step BPE model and trained for 1,000 additional steps; assistant-target validation loss fell from 5.59 to 0.84.
+
+That low validation loss did **not** translate to generalization. On 400 unseen arithmetic questions, exact-result accuracy was only **0.75%**; generated calculations often changed the operands. On all four held-out chat prompts, it replied with arithmetic fragments rather than greetings or useful answers. This checkpoint is a failed capability candidate and must not be used for chat. The experiment demonstrates why a lower training/validation loss alone is not evidence of correct reasoning. The synthetic generator is deliberately narrow and cannot replace a broad, independently authored instruction corpus or more capable architecture.
 
 ## Reproduce
 

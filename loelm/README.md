@@ -184,12 +184,15 @@ python -m loelm.train \
 
 `prepare_classics.py` builds a provenance report, training corpus, and whole-book
 held-out test set from the pinned multilingual-classics-markdown collection.
-Read `EXPERIMENT_REPORT.md` for licensing caveats and results. The manual
-`LoeLM English BPE candidate` GitHub Actions workflow trains a local BPE
-vocabulary and a randomly initialized research model, evaluates every token in
-the held-out work, and uploads the tokenizer, checkpoint, and reports as a
-temporary artifact. The BPE run is still incoherent and must not be promoted or
-deployed based on token compression or literary perplexity alone.
+`create_instruction_data.py` generates a small first-party arithmetic/chat
+pilot with independent validation and test splits; `finetune.py` masks prompt
+tokens and trains only on assistant responses. Read `EXPERIMENT_REPORT.md` for
+licensing caveats and measured results. The manual
+`LoeLM English BPE and instruction pilot` workflow runs the tokenizer, base
+model, fine-tuning, and held-out evaluations and uploads temporary artifacts.
+The current fine-tuned pilot scored only 0.75% exact results on arithmetic and
+failed simple held-out conversation prompts. It is not a usable assistant and
+must not be deployed.
 
 To inspect a short generation sample:
 

@@ -192,8 +192,9 @@ class LoeLM(nn.Module):
         self,
         input_ids: torch.Tensor,
         target_ids: torch.Tensor | None = None,
+        loss_mask: torch.Tensor | None = None,
     ) -> dict[str, torch.Tensor | None]:
-        """Return vocabulary logits and optional next-token training loss."""
+        """Return logits and optional next-token loss, optionally masked to answer tokens."""
         if input_ids.ndim != 2:
             raise ValueError("input_ids must have shape [batch, sequence_length]")
         if input_ids.dtype not in (torch.int32, torch.int64):
@@ -237,11 +238,34 @@ class LoeLM(nn.Module):
             ):
                 raise ValueError("target_ids contains an ID outside the vocabulary")
 
-            loss = F.cross_entropy(
-                logits.reshape(-1, self.config.vocab_size),
-                target_ids.reshape(-1),
-                ignore_index=self.config.pad_token_id,
-            )
+            if loss_mask is None:
+                loss = F.cross_entropy(
+                    logits.reshape(-1, self.config.vocab_size),
+                    target_ids.reshape(-1),
+                    ignore_index=self.config.pad_token_id,
+                )
+            else:
+                if loss_mask.shape != target_ids.shape:
+                    raise ValueError("loss_mask must have the same shape as target_ids")
+                if loss_mask.dtype not in (torch.bool, torch.float16, torch.float32, torch.float64):
+                    raise TypeError("loss_mask must be boolean or floating point")
+                weights = loss_mask.to(device=logits.device, dtype=logits.dtype)
+                if torch.any(weights < 0) or not torch.isfinite(weights).all():
+                    raise ValueError("loss_mask weights must be finite and non-negative")
+                weights = weights * target_ids.ne(self.config.pad_token_id)
+                denominator = weights.sum()
+                if denominator <= 0:
+                    raise ValueError("loss_mask must select at least one non-padding target")
+                per_token_loss = F.cross_entropy(
+                    logits.reshape(-1, self.config.vocab_size),
+                    target_ids.reshape(-1),
+                    ignore_index=self.config.pad_token_id,
+                    reduction="none",
+                ).reshape_as(target_ids)
+                loss = (per_token_loss * weights).sum() / denominator
+
+        elif loss_mask is not None:
+            raise ValueError("loss_mask requires target_ids")
 
         return {"logits": logits, "loss": loss}
 

@@ -1,4 +1,4 @@
-name: LoeLM English BPE candidate
+name: LoeLM English BPE and instruction pilot
 
 on:
   workflow_dispatch:
@@ -78,16 +78,55 @@ jobs:
             --sample-prompt "Anne said" \
             --sample-tokens 80 | tee loelm/checkpoints/evaluation.json
 
+      - name: Generate first-party instruction pilot data
+        run: |
+          python -m loelm.create_instruction_data \
+            --output-dir loelm/data/instructions \
+            --train-count 3200 \
+            --validation-count 400 \
+            --test-count 400 \
+            --seed 8102 | tee loelm/checkpoints/instruction-data.log
+
+      - name: Fine-tune only on assistant answer tokens
+        run: |
+          set -o pipefail
+          python -m loelm.finetune \
+            --base-checkpoint loelm/checkpoints/loelm-en-bpe-candidate.pt \
+            --train-data loelm/data/instructions/train.jsonl \
+            --validation-data loelm/data/instructions/validation.jsonl \
+            --output loelm/checkpoints/loelm-en-instruction-pilot.pt \
+            --device cpu \
+            --steps 1000 \
+            --batch-size 16 \
+            --sequence-length 128 \
+            --learning-rate 0.0001 \
+            --eval-interval 100 \
+            --eval-batches 10 \
+            --seed 8103 | tee loelm/checkpoints/instruction-training.log
+
+      - name: Evaluate arithmetic and held-out chat examples
+        run: |
+          set -o pipefail
+          python -m loelm.evaluate_instruction \
+            --checkpoint loelm/checkpoints/loelm-en-instruction-pilot.pt \
+            --data loelm/data/instructions/test.jsonl \
+            --device cpu | tee loelm/checkpoints/instruction-evaluation.json
+
       - name: Upload candidate weights, tokenizer, and reports
         uses: actions/upload-artifact@v4
         with:
           name: loelm-english-bpe-candidate
           path: |
             loelm/checkpoints/loelm-en-bpe-candidate.pt
+            loelm/checkpoints/loelm-en-instruction-pilot.pt
             loelm/checkpoints/tokenizer.log
             loelm/checkpoints/training.log
             loelm/checkpoints/evaluation.json
+            loelm/checkpoints/instruction-data.log
+            loelm/checkpoints/instruction-training.log
+            loelm/checkpoints/instruction-evaluation.json
             loelm/data/classics/tokenizer.json
             loelm/data/classics/corpus_report.json
+            loelm/data/instructions/dataset_report.json
           if-no-files-found: error
           retention-days: 30
