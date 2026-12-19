@@ -1,10 +1,14 @@
 import csv
+import base64
 import hashlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from prepare_openstax import MANIFEST_FIELDS, prepare_openstax
+from prepare_openstax import fetch_github_file, prepare_openstax
 from validate_english_manifest import validate_english_manifest
 
 
@@ -49,6 +53,23 @@ def write_queue(path, rows):
 
 
 class OpenStaxPreparerTests(unittest.TestCase):
+    def test_github_fetch_uses_pinned_api_blob_and_decodes_wrapped_base64(self):
+        raw = b"<xml/>"
+        encoded = base64.b64encode(raw).decode("ascii")
+        payload = json.dumps({"encoding": "base64", "content": encoded[:4] + "\n" + encoded[4:]}).encode()
+        with patch("prepare_openstax.urllib.request.urlopen", return_value=io.BytesIO(payload)) as opener:
+            url = f"https://github.com/openstax/minibook/blob/{REVISION}/modules/m49334/index.cnxml"
+            self.assertEqual(fetch_github_file(url), raw)
+            requested = opener.call_args.args[0].full_url
+            self.assertIn("api.github.com/repos/openstax/minibook/contents/modules/m49334/index.cnxml", requested)
+            self.assertIn(f"ref={REVISION}", requested)
+
+    def test_github_fetch_rejects_non_openstax_url(self):
+        with patch("prepare_openstax.urllib.request.urlopen") as opener:
+            with self.assertRaisesRegex(ValueError, "outside the pinned OpenStax"):
+                fetch_github_file("https://github.com/other/repo/blob/" + REVISION + "/x/y/z")
+            opener.assert_not_called()
+
     def test_pending_queue_refuses_before_fetch(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

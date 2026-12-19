@@ -9,7 +9,7 @@
 - This repository is an OpenStax example minibook bundle, not the full canonical textbook release. Its `README.md` says it is generated from OpenStax source material.
 - The Precalculus 2e collection metadata explicitly sets language `en` and license URL to Creative Commons Attribution 4.0 (CC BY 4.0). The individual module files include stable document IDs/titles. The repository API reports CC-BY-4.0 for the bundle, but rights still need review at chapter and embedded-content level.
 - The checked-in text is educational math exposition, not general everyday English or conversation. It could be one capped education slice, not a broad English corpus.
-- 12 instructional module records (omitting the Preface and empty section-introduction shells) are listed in `loelm/source_review_queues/openstax_precalculus_review.csv` with pinned source URLs and per-file SHA-256. This queue contains metadata only; module text was not saved in the workspace or used for training.
+- 12 instructional module records (omitting the Preface and empty section-introduction shells) are listed in `loelm/source_review_queues/openstax_precalculus_review.csv` with pinned source URLs, per-file SHA-256, and pinned Git tree byte sizes. This queue contains metadata only; module text was not saved in the workspace or used for training.
 
 ## Human review required
 
