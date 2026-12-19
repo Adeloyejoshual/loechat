@@ -1,0 +1,12 @@
+{
+  "tokens_evaluated": 70334,
+  "loss": 2.708729574345212,
+  "perplexity": 15.0101940610391,
+  "device": "cpu",
+  "checkpoint": "loelm/checkpoints/loelm-en-first.pt",
+  "validation_split": "last 10% of the supplied text"
+}
+
+--- Generated sample (quality is not guaranteed) ---
+Helloruind
+t t. weenort.Hhat tnag wiighh han wcen Thom, cpl s k s; ouzise ket honn t 
