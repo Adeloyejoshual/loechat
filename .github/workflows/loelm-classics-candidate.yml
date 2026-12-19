@@ -1,0 +1,82 @@
+name: LoeLM English classics candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train-and-evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: loelm/requirements.txt
+
+      - name: Install LoeLM dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r loelm/requirements.txt
+
+      - name: Fetch pinned CC0 classics source
+        run: |
+          set -euo pipefail
+          mkdir -p loelm/data/source
+          curl --fail --location --retry 3 \
+            https://codeload.github.com/tideswellgroup/multilingual-classics-markdown/zip/9b46e42725b2a7409d057eed93498682a3801099 \
+            --output loelm/data/source/corpus.zip
+          unzip -q loelm/data/source/corpus.zip -d loelm/data/source
+
+      - name: Prepare reproducible train and held-out test corpora
+        run: |
+          python -m loelm.prepare_classics \
+            --corpus-root loelm/data/source/multilingual-classics-markdown-9b46e42725b2a7409d057eed93498682a3801099 \
+            --output-dir loelm/data/classics
+
+      - name: Train candidate from random initialization
+        run: |
+          set -o pipefail
+          python -m loelm.train \
+            --data loelm/data/classics/training.txt \
+            --output loelm/checkpoints/loelm-en-classics-candidate.pt \
+            --device cpu \
+            --steps 2000 \
+            --batch-size 4 \
+            --sequence-length 128 \
+            --embedding-dimension 96 \
+            --attention-heads 4 \
+            --layers 3 \
+            --eval-interval 100 \
+            --eval-batches 10 \
+            --seed 43 | tee loelm/checkpoints/training.log
+
+      - name: Evaluate all tokens in the separate held-out book
+        run: |
+          set -o pipefail
+          python -m loelm.evaluate \
+            --data loelm/data/classics/test.txt \
+            --checkpoint loelm/checkpoints/loelm-en-classics-candidate.pt \
+            --device cpu \
+            --full-data \
+            --sample-prompt "Anne said" \
+            --sample-tokens 100 | tee loelm/checkpoints/evaluation.json
+
+      - name: Upload reproducible candidate and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: loelm-english-classics-candidate
+          path: |
+            loelm/checkpoints/loelm-en-classics-candidate.pt
+            loelm/checkpoints/training.log
+            loelm/checkpoints/evaluation.json
+            loelm/data/classics/corpus_report.json
+          if-no-files-found: error
+          retention-days: 30

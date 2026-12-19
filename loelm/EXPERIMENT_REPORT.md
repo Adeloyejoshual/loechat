@@ -1,0 +1,36 @@
+# English classics candidate experiment
+
+**Status: research candidate only; not a professional assistant and not deployed.**
+
+## Data and rights notes
+
+The corpus is a pinned snapshot of [`tideswellgroup/multilingual-classics-markdown`](https://github.com/tideswellgroup/multilingual-classics-markdown), revision `9b46e42725b2a7409d057eed93498682a3801099`. The repository dedicates its contributed collection to CC0 1.0 and identifies the included works as public domain in the United States. Its own license notes that CC0 cannot waive rights to underlying works that it does not hold. Verify each work and edition for every target jurisdiction before commercial use or redistribution; this experiment's provenance is not legal clearance.
+
+`loelm.prepare_classics` preserves the selected work, author, locale, publication year, source path, and split in `corpus_report.json`. It uses modern English locale books and holds out the complete *Anne of Green Gables* text from training. The corpus is literary and historically dated, not a representative or instruction-following dataset.
+
+## Run configuration
+
+- Initialized from random weights; this was **not** a continuation of the prior 500-step checkpoint.
+- Training corpus: 13 English books, 2,514,029 UTF-8 byte tokens for training and 279,337 for the trainer's internal chronological validation split.
+- Separate test set: the held-out complete *Anne of Green Gables* book, 573,459 next-token targets after normalization.
+- Model: 96-dimensional embeddings, 4 attention heads, 3 Transformer layers, 128-token context; 372,864 trainable parameters.
+- CPU, seed 43, batch size 4, 2,000 optimizer steps; best validation-loss checkpoint selected.
+
+The old local baseline checkpoint had 124,864 parameters and metadata for a 500-step run, but its original training text is unavailable. It is therefore a useful reference on the held-out work, not a controlled comparison: both training data and model size differ.
+
+## Results
+
+Scoring every target token in the held-out book (not just the trainer's validation section):
+
+| Checkpoint | Parameters | Loss | Perplexity |
+| --- | ---: | ---: | ---: |
+| Previous local checkpoint | 124,864 | 2.8661 | 17.57 |
+| New candidate | 372,864 | 2.3673 | 10.67 |
+
+The candidate improves next-token prediction on this held-out literary work. That does **not** establish better conversational ability, factuality, safety, or generalization. A 100-token sample prompted with “Anne said” remained garbled. The model is not suitable for production chat and should not replace the current deployment.
+
+## Reproduce
+
+The `loelm-classics-candidate.yml` GitHub Actions workflow fetches the pinned source snapshot, builds the train/test split, trains the candidate, evaluates the full separate test text, and uploads a 30-day workflow artifact containing the checkpoint and reports. The checkpoint is intentionally not committed to Git; local data and model outputs are ignored by `.gitignore`.
+
+For a professional assistant, this is only a small baseline. The next quality gates are a much larger, diverse, legally reviewed modern-English corpus; instruction/dialogue data with an explicit licensing audit; repeatable held-out conversational and safety evaluations; and substantially more training compute. Do not promote a candidate based on literary perplexity alone.

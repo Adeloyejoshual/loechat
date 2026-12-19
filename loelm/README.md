@@ -147,11 +147,23 @@ python -m loelm.evaluate --data loelm/data/training.txt --checkpoint loelm/check
 ```
 
 The report includes held-out next-token loss, perplexity, and the number of
-target tokens scored. Lower validation loss/perplexity can indicate better
-next-token prediction on that dataset, but these numbers do not prove that
-LoeLM is a helpful assistant or that it generalizes to unfamiliar topics.
-Use a separate, representative test corpus that was not used for training
-when making a stronger quality assessment.
+target tokens scored. By default, it evaluates the final 10% of the input; pass
+`--full-data` when the input is a separate, dedicated test corpus to score every
+token in it. Lower validation loss/perplexity can indicate better next-token
+prediction on that dataset, but these numbers do not prove that LoeLM is a
+helpful assistant or that it generalizes to unfamiliar topics. Use a separate,
+representative test corpus that was not used for training when making a
+stronger quality assessment.
+
+## Reproducible English candidate experiment
+
+`prepare_classics.py` builds a provenance report, training corpus, and whole-book
+held-out test set from the pinned multilingual-classics-markdown collection.
+Read `EXPERIMENT_REPORT.md` for licensing caveats and results. The manual
+`LoeLM English classics candidate` GitHub Actions workflow retrains the small
+research candidate and uploads its checkpoint and evaluation as a temporary
+workflow artifact. It is not a professional assistant and must not be promoted
+or deployed based on literary perplexity alone.
 
 To inspect a short generation sample:
 

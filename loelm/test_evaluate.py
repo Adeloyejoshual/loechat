@@ -1,8 +1,10 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 import torch
 
-from evaluate import evaluate_tokens
+from evaluate import evaluate_checkpoint, evaluate_tokens
 from model import LoeLM, LoeLMConfig
 
 
@@ -30,6 +32,18 @@ class LoeLMEvaluationTests(unittest.TestCase):
         tokens = torch.arange(20, dtype=torch.long)
         metrics = evaluate_tokens(self.model, tokens, torch.device("cpu"))
         self.assertEqual(metrics["tokens_evaluated"], 19)
+
+    def test_full_data_scores_entire_dedicated_holdout_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data_path = Path(directory) / "heldout.txt"
+            checkpoint_path = Path(directory) / "model.pt"
+            data_path.write_text("Held out text", encoding="utf-8")
+            self.model.save_checkpoint(str(checkpoint_path))
+            metrics, _ = evaluate_checkpoint(
+                data_path, checkpoint_path, torch.device("cpu"), full_data=True
+            )
+            self.assertEqual(metrics["tokens_evaluated"], len("Held out text") + 1)
+            self.assertIn("full supplied corpus", metrics["evaluation_split"])
 
     def test_rejects_too_short_token_stream(self):
         with self.assertRaises(ValueError):

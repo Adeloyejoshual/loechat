@@ -76,6 +76,8 @@ def evaluate_checkpoint(
     data_path: Path,
     checkpoint_path: Path,
     device: torch.device,
+    *,
+    full_data: bool = False,
 ) -> tuple[dict, LoeLM]:
     if not data_path.is_file():
         raise FileNotFoundError(f"Evaluation text file was not found: {data_path}")
@@ -89,15 +91,18 @@ def evaluate_checkpoint(
     tokenizer = LoeLMTokenizer()
     tokens = torch.tensor(tokenizer.encode_training_text(text), dtype=torch.long)
     split_at = int(tokens.numel() * 0.9)
-    validation_tokens = tokens[split_at:]
-    if validation_tokens.numel() < 2:
-        raise ValueError("Corpus is too small to create a held-out validation segment.")
+    evaluation_tokens = tokens if full_data else tokens[split_at:]
+    if evaluation_tokens.numel() < 2:
+        raise ValueError("Corpus is too small to create the requested evaluation segment.")
 
     model = LoeLM.from_checkpoint(str(checkpoint_path), map_location=device).to(device)
-    metrics = evaluate_tokens(model, validation_tokens, device)
+    metrics = evaluate_tokens(model, evaluation_tokens, device)
     metrics["device"] = str(device)
     metrics["checkpoint"] = str(checkpoint_path)
-    metrics["validation_split"] = "last 10% of the supplied text"
+    metrics["evaluation_split"] = (
+        "full supplied corpus (dedicated held-out evaluation set)"
+        if full_data else "last 10% of the supplied text"
+    )
     return metrics, model
 
 
@@ -108,6 +113,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--data", type=Path, required=True, help="UTF-8 evaluation corpus.")
     parser.add_argument("--checkpoint", type=Path, required=True, help="Trained LoeLM checkpoint.")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument(
+        "--full-data", action="store_true",
+        help="Score every token in a separate held-out corpus instead of its final 10%%.",
+    )
     parser.add_argument(
         "--sample-prompt",
         default="",
@@ -123,7 +132,9 @@ def main() -> None:
         raise SystemExit("--sample-tokens cannot be negative.")
     try:
         device = choose_device(args.device)
-        metrics, model = evaluate_checkpoint(args.data, args.checkpoint, device)
+        metrics, model = evaluate_checkpoint(
+            args.data, args.checkpoint, device, full_data=args.full_data
+        )
         print(json.dumps(metrics, ensure_ascii=False, indent=2))
 
         if args.sample_prompt:
