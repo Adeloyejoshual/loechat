@@ -7,6 +7,7 @@ import fs from "node:fs";
 import healthRoutes from "./backend/routes/health.js";
 import authRoutes from "./backend/routes/auth.js";
 import conversationRoutes from "./backend/routes/conversations.js";
+import aiRoutes from "./backend/routes/ai.js";
 import errorHandler from "./backend/middleware/errorHandler.js";
 
 dotenv.config();
@@ -34,6 +35,7 @@ app.get("/api", (req, res) => {
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/conversations", conversationRoutes);
+app.use("/api/ai", aiRoutes);
 
 app.get("/api/ai/status", (req, res) => {
   res.json({
