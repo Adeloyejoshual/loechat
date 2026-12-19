@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   train:
@@ -35,13 +35,22 @@ jobs:
             --input loelm/data/raw/en \
             --output loelm/data/training.txt
 
-      - name: Train LoeLM from randomly initialized weights
+      - name: Evaluate the existing baseline on the same corpus
+        run: |
+          python -m loelm.evaluate \
+            --data loelm/data/training.txt \
+            --checkpoint loelm/checkpoints/loelm-en-first.pt \
+            --device cpu \
+            --sample-prompt "Hello" \
+            --sample-tokens 80 | tee loelm/checkpoints/evaluation-baseline.txt
+
+      - name: Train LoeLM v2 from randomly initialized weights
         run: |
           python -m loelm.train \
             --data loelm/data/training.txt \
-            --output loelm/checkpoints/loelm-en-first.pt \
+            --output loelm/checkpoints/loelm-en-v2.pt \
             --device cpu \
-            --steps 500 \
+            --steps 5000 \
             --batch-size 4 \
             --sequence-length 128 \
             --embedding-dimension 64 \
@@ -54,17 +63,32 @@ jobs:
         run: |
           python -m loelm.evaluate \
             --data loelm/data/training.txt \
-            --checkpoint loelm/checkpoints/loelm-en-first.pt \
+            --checkpoint loelm/checkpoints/loelm-en-v2.pt \
             --device cpu \
             --sample-prompt "Hello" \
-            --sample-tokens 80 | tee loelm/checkpoints/evaluation.txt
+            --sample-tokens 80 | tee loelm/checkpoints/evaluation-v2.txt
 
-      - name: Upload LoeLM checkpoint and evaluation
+      - name: Upload LoeLM v2 checkpoint and evaluations
         uses: actions/upload-artifact@v4
         with:
-          name: loelm-en-first-checkpoint
+          name: loelm-en-v2-checkpoint
           path: |
-            loelm/checkpoints/loelm-en-first.pt
-            loelm/checkpoints/evaluation.txt
+            loelm/checkpoints/loelm-en-v2.pt
+            loelm/checkpoints/evaluation-baseline.txt
+            loelm/checkpoints/evaluation-v2.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Commit the improved checkpoint for Render deployment
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sed -i 's/loelm-en-first.pt/loelm-en-v2.pt/' loelm/inference.py
+          git add loelm/inference.py
+          git add -f loelm/checkpoints/loelm-en-v2.pt loelm/checkpoints/evaluation-baseline.txt loelm/checkpoints/evaluation-v2.txt
+          if git diff --cached --quiet; then
+            echo "No checkpoint changes to commit."
+          else
+            git commit -m "Train and publish LoeLM English v2 checkpoint"
+            git push origin HEAD:main
+          fi

@@ -1,0 +1,14 @@
+{
+  "tokens_evaluated": 252484,
+  "loss": 2.6427200946424705,
+  "perplexity": 14.051372736077441,
+  "device": "cpu",
+  "checkpoint": "loelm/checkpoints/loelm-en-first.pt",
+  "validation_split": "last 10% of the supplied text"
+}
+
+--- Generated sample (quality is not guaranteed) ---
+Hellofs arr Meore, af f tnipsolne pochon
+bred Eporsegarr. lofwhasces f,
+
+d biari Gour
