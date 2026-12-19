@@ -137,6 +137,15 @@ class LoeLMTrainingPipelineTests(unittest.TestCase):
             self.assertEqual(saved["initial_checkpoint_sha256"], first_hash)
             self.assertEqual(hashlib.sha256(first_checkpoint.read_bytes()).hexdigest(), first_hash)
 
+    def test_lr_schedule_warmup_and_cosine_decay(self):
+        from train import get_scheduled_lr
+        self.assertAlmostEqual(get_scheduled_lr(5, 100, 1e-3, warmup_steps=10, cosine_lr=True), 5e-4)
+        self.assertAlmostEqual(get_scheduled_lr(10, 100, 1e-3, warmup_steps=10, cosine_lr=True), 1e-3)
+        self.assertAlmostEqual(
+            get_scheduled_lr(100, 100, 1e-3, warmup_steps=10, cosine_lr=True, min_lr_ratio=0.1),
+            1e-4,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
