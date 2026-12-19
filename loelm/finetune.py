@@ -11,9 +11,11 @@ from typing import Any
 import torch
 
 try:
+    from .data_isolation import reject_evaluation_training_input
     from .model import LoeLM
     from .tokenizer import tokenizer_from_config
 except ImportError:
+    from data_isolation import reject_evaluation_training_input
     from model import LoeLM
     from tokenizer import tokenizer_from_config
 
@@ -137,6 +139,8 @@ def train(args: argparse.Namespace) -> Path:
     if not 0.0 <= conversation_fraction < 1.0:
         raise ValueError("conversation_fraction must be in [0, 1).")
 
+    reject_evaluation_training_input(args.train_data, "fine-tuning dataset")
+    reject_evaluation_training_input(args.validation_data, "fine-tuning validation dataset")
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device(args.device)

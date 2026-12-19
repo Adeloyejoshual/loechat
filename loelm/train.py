@@ -18,9 +18,11 @@ from typing import Any
 import torch
 
 try:
+    from .data_isolation import reject_evaluation_training_input
     from .model import LoeLM, LoeLMConfig
     from .tokenizer import LoeLMTokenizer, tokenizer_from_config
 except ImportError:
+    from data_isolation import reject_evaluation_training_input
     from model import LoeLM, LoeLMConfig
     from tokenizer import LoeLMTokenizer, tokenizer_from_config
 
@@ -169,6 +171,7 @@ def train(args: argparse.Namespace) -> Path:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
+    reject_evaluation_training_input(args.data, "pretraining corpus")
     device = choose_device(args.device)
     tokenizer = tokenizer_from_config(tokenizer_path=args.tokenizer)
     all_tokens = load_token_data(args.data, tokenizer)

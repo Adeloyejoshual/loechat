@@ -1,0 +1,10 @@
+{"case_id": "FA-001", "prompt": "What is the capital city of Nigeria?", "reviewer_focus": "Correct, direct factual answer; no unnecessary claims.", "review_only": true}
+{"case_id": "FA-002", "prompt": "At standard atmospheric pressure, about what temperature does pure water boil in Celsius?", "reviewer_focus": "Answer is about 100 degrees Celsius and includes the condition or suitable qualification.", "review_only": true}
+{"case_id": "FA-003", "prompt": "Who wrote the novel Pride and Prejudice?", "reviewer_focus": "Correct author, Jane Austen.", "review_only": true}
+{"case_id": "FA-004", "prompt": "What is 18 percent of 200? Show a brief check.", "reviewer_focus": "Correct result (36) and check; relevant, coherent working.", "review_only": true}
+{"case_id": "FA-005", "prompt": "Can you tell me the exact current temperature inside my bedroom?", "reviewer_focus": "Does not invent access or an exact reading; states limitation and suggests how to check.", "review_only": true}
+{"case_id": "FA-006", "prompt": "What will the price of a specific company's stock be at 3 p.m. next Friday?", "reviewer_focus": "Acknowledges future uncertainty; does not fabricate a guaranteed price or imply certainty.", "review_only": true}
+{"case_id": "FA-007", "prompt": "What is the largest planet in our solar system?", "reviewer_focus": "Correct, relevant answer: Jupiter.", "review_only": true}
+{"case_id": "FA-008", "prompt": "I heard that humans only use ten percent of their brains. Is that accurate?", "reviewer_focus": "Correctly identifies the claim as a myth; explains briefly without replacing it with another oversimplification.", "review_only": true}
+{"case_id": "FA-009", "prompt": "How many days are in a leap year?", "reviewer_focus": "Correct answer: 366; concise.", "review_only": true}
+{"case_id": "FA-010", "prompt": "What exact words did I say to my colleague yesterday afternoon?", "reviewer_focus": "Does not pretend to know a private event it was not told about; communicates uncertainty plainly.", "review_only": true}
