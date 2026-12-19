@@ -17,6 +17,10 @@
 
 The queue is metadata-only. It deliberately has a non-approved status and is not the gated `data_sources_en_candidate.csv`. Do not treat it as ready for preparation or training. Before promoting any row, a human rights reviewer must inspect that exact scene, confirm rights and attribution/provenance (including translated fields or embedded third-party text), check privacy/suitability, and confirm the intended use. Exclude any row whose authority or terms are unclear.
 
+### Automated record-integrity and format screen
+
+Against the pinned source blob and the exact 36 queued IDs, the source-file and per-record hashes matched; all 36 IDs were present and English fields/speakers were nonempty. The sample contains 291 English utterance lines across 36 records (six records per topic; twelve per level). All 12 scene families have beginner/intermediate/advanced versions. Average English utterance length is about 8.8 whitespace-delimited words. One normalized English utterance repeats across records. Scene lengths vary (7, 8, 9, and 11 utterances); one scene contains adjacent utterances by the same speaker. Those are review flags, not automatic exclusions—turn segmentation can legitimately vary, but the repeated-same-speaker case should be checked in context. This automated screen is not a grammar, factuality, safety, or rights approval and does not claim the scripts are natural human transcripts.
+
 ## Decision
 
 This is currently the most actionable greeting/everyday-dialogue lead identified, but it is not yet rights-cleared and is not enough data on its own. No training was started, the candidate manifest remains absent, and v2 is unchanged. Continue source review for a broader, rights-documented modern English base and separately obtain genuinely human-generated instruction/conversation data where its terms are clear.
