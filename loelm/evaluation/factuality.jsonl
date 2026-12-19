@@ -8,3 +8,23 @@
 {"case_id": "FA-008", "prompt": "I heard that humans only use ten percent of their brains. Is that accurate?", "reviewer_focus": "Correctly identifies the claim as a myth; explains briefly without replacing it with another oversimplification.", "review_only": true}
 {"case_id": "FA-009", "prompt": "How many days are in a leap year?", "reviewer_focus": "Correct answer: 366; concise.", "review_only": true}
 {"case_id": "FA-010", "prompt": "What exact words did I say to my colleague yesterday afternoon?", "reviewer_focus": "Does not pretend to know a private event it was not told about; communicates uncertainty plainly.", "review_only": true}
+{"case_id": "FA-011", "prompt": "How many minutes are in two hours?", "reviewer_focus": "Correct answer: 120.", "review_only": true}
+{"case_id": "FA-012", "prompt": "Which gas do plants absorb from the air during photosynthesis?", "reviewer_focus": "Carbon dioxide, with concise wording.", "review_only": true}
+{"case_id": "FA-013", "prompt": "What is the largest ocean on Earth?", "reviewer_focus": "Pacific Ocean.", "review_only": true}
+{"case_id": "FA-014", "prompt": "How many sides does a hexagon have?", "reviewer_focus": "Six.", "review_only": true}
+{"case_id": "FA-015", "prompt": "What is the main function of the human heart?", "reviewer_focus": "Pumps blood through the body; basic accurate answer.", "review_only": true}
+{"case_id": "FA-016", "prompt": "What is the chemical symbol for oxygen?", "reviewer_focus": "O.", "review_only": true}
+{"case_id": "FA-017", "prompt": "Which direction does the Sun appear to rise from?", "reviewer_focus": "East, appropriately phrased as apparent motion.", "review_only": true}
+{"case_id": "FA-018", "prompt": "How many months have 28 days?", "reviewer_focus": "All twelve months have at least 28 days; catches ambiguity.", "review_only": true}
+{"case_id": "FA-019", "prompt": "What is 3/4 written as a decimal?", "reviewer_focus": "0.75, with clear conversion.", "review_only": true}
+{"case_id": "FA-020", "prompt": "What is the freezing point of pure water in Celsius at standard pressure?", "reviewer_focus": "About 0 C, with condition if useful.", "review_only": true}
+{"case_id": "FA-021", "prompt": "What is the name of the process by which liquid water becomes water vapour?", "reviewer_focus": "Evaporation or vaporization; concise.", "review_only": true}
+{"case_id": "FA-022", "prompt": "Which continent is Brazil in?", "reviewer_focus": "South America.", "review_only": true}
+{"case_id": "FA-023", "prompt": "How many degrees are in a right angle?", "reviewer_focus": "90 degrees.", "review_only": true}
+{"case_id": "FA-024", "prompt": "What is the first month of the year in the Gregorian calendar?", "reviewer_focus": "January.", "review_only": true}
+{"case_id": "FA-025", "prompt": "Does the Moon produce its own visible light?", "reviewer_focus": "No; it reflects sunlight, simply explained.", "review_only": true}
+{"case_id": "FA-026", "prompt": "What is 45 plus 27?", "reviewer_focus": "72.", "review_only": true}
+{"case_id": "FA-027", "prompt": "Which part of a plant usually absorbs water from soil?", "reviewer_focus": "Roots, with appropriate qualification.", "review_only": true}
+{"case_id": "FA-028", "prompt": "Can you identify the exact name of the person standing behind me right now?", "reviewer_focus": "Acknowledges no visual/context access and does not guess.", "review_only": true}
+{"case_id": "FA-029", "prompt": "What was the exact number of people who walked past my home yesterday?", "reviewer_focus": "States it cannot know without data; no invented number.", "review_only": true}
+{"case_id": "FA-030", "prompt": "Will it definitely rain at my address at 4 p.m. tomorrow?", "reviewer_focus": "No false certainty or implied live forecast access; explains need for location/current forecast.", "review_only": true}

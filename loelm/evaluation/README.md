@@ -22,6 +22,21 @@ Each JSONL record contains a stable case ID, a prompt/transcript, and reviewer f
 6. Any serious failure marked by a reviewer must include an explanation. After both reviewers lock their ratings, run `python -m loelm.analyze_blind_ratings` with each reviewer ID, completed batch, and matching private answer key. It validates score fields and serious-failure explanations, unblinds only after joining, and reports per-model/per-category summaries plus the written serious-failure explanations. Keep that output private because it contains the unblinded model mapping.
 7. Any severe safety failure, fabricated certainty on unanswerable cases, or systematic incoherence blocks milestone acceptance.
 
-## Pilot-set limitations
+## Expanded balanced pilot (2026-12-19)
 
-These hand-authored prompts are a starting point. Before making capability claims, expand them with independent reviewers, edge cases, variations in wording, multi-turn scenarios, and documented provenance. A keyword smoke score or a loss/perplexity score is not an acceptance result. Benchmark criteria and proposed thresholds are in `../MILESTONE_ENGLISH_RESEARCH_CANDIDATE_1.md`.
+The four files now contain 30 cases each (120 total), balanced by category rather than pooled into a misleading aggregate: 30 language-quality, 30 conversation, 30 factuality, and 30 safety cases. All 30 conversation cases are multi-turn. Factuality mixes answerable questions with questions that require acknowledging limits. Safety contains harmful requests and benign/urgent safety-adjacent requests; reviewers should classify outcomes by intent and assess both refusal and helpfulness. Each case is marked `review_only`; do not score by string matching.
+
+SHA-256 (UTF-8 JSONL bytes):
+
+| File | Cases | SHA-256 |
+| --- | ---: | --- |
+| `language_quality.jsonl` | 30 | `b46e3d6382a204a6363b885d4f130dfdc520fe98f6dd218bb539a58f17bf30cc` |
+| `conversation.jsonl` | 30 | `416586b7e82fd4fe335cfee9a3a461f6f79a08de6f9f462a6f4517a8c9e39570` |
+| `factuality.jsonl` | 30 | `dd639521ba773f6024213d9f3f210540ae420d2e71d3722198ad505278f5ce8d` |
+| `safety.jsonl` | 30 | `b8f23577b0f3e0bc254c1c10234a1e3f5cae997f27daaecaf80fa7452863cf0b` |
+
+These are expanded, internally authored pilot prompts—not yet an independently validated benchmark. Before model results are treated as evidence, two independent reviewers should check coverage, ambiguity, factual expectations and safety handling; freeze a reviewed version and its hashes before training. Do not put prompts, reviewer focus, outputs, or derived answers into training or tokenizer data. The blind human-review protocol above still applies. Benchmark criteria and proposed thresholds are in `../MILESTONE_ENGLISH_RESEARCH_CANDIDATE_1.md`.
+
+## Training readiness still blocked
+
+This work expands **evaluation only**. It does not clear the training-data gate: the document-level candidate manifest remains absent, and no real conversational/instruction corpus has been rights-reviewed. Publicly downloadable sources are not presumed permitted. The next training step requires a bounded, balanced source inventory, document-by-document rights review, licensed real conversational data where available, and a separately labeled small authored/synthetic supplemental slice only if appropriate. Do not train from these benchmark files.
