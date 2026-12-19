@@ -1,0 +1,20 @@
+# Educational-text source review: OpenStax Precalculus 2e snapshot
+
+**Status: candidate educational source; 12 chapters queued for human review, none approved for training.**
+
+## Repository evidence inspected
+
+- Repository: <https://github.com/openstax/minibook>
+- Pinned revision: `eb76b0c595fc7b94bd2dda67eef04f81e4abdcdb`, branch `osbooks-college-algebra-bundle`.
+- This repository is an OpenStax example minibook bundle, not the full canonical textbook release. Its `README.md` says it is generated from OpenStax source material.
+- The Precalculus 2e collection metadata explicitly sets language `en` and license URL to Creative Commons Attribution 4.0 (CC BY 4.0). The individual module files include stable document IDs/titles. The repository API reports CC-BY-4.0 for the bundle, but rights still need review at chapter and embedded-content level.
+- The checked-in text is educational math exposition, not general everyday English or conversation. It could be one capped education slice, not a broad English corpus.
+- 12 instructional module records (omitting the Preface and empty section-introduction shells) are listed in `loelm/source_review_queues/openstax_precalculus_review.csv` with pinned source URLs and per-file SHA-256. This queue contains metadata only; module text was not saved in the workspace or used for training.
+
+## Human review required
+
+For each module row, verify the exact document and collection license scope, author/copyright and attribution statement, whether text excerpts or embedded items have separate rights, applicability to model training and any eventual checkpoint distribution, and English/readability/suitability. Preserve attribution and CC BY 4.0 notices as required. Mark approval only after a human reviewer has completed and recorded the review. If third-party content cannot be separated or cleared, exclude that document.
+
+## Dataset status
+
+This provides a second possible source category alongside the Lin Says scripted dialogue review queue (education vs. conversation). It does not solve the broader collection requirement: no general-English/history/technology coverage is approved, the conversation queue remains pending, and the candidate manifest is still absent. No training was started; v2 remains unchanged.
