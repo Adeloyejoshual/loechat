@@ -17,6 +17,18 @@
 
 The queue is metadata-only. It deliberately has a non-approved status and is not the gated `data_sources_en_candidate.csv`. Do not treat it as ready for preparation or training. Before promoting any row, a human rights reviewer must inspect that exact scene, confirm rights and attribution/provenance (including translated fields or embedded third-party text), check privacy/suitability, and confirm the intended use. Exclude any row whose authority or terms are unclear.
 
+A fail-closed exporter is available as `loelm.prepare_lin_says_dialogue`. It refuses to write anything unless every queued row has `rights_review_status=approved`, reviewer/date/notes, an exact reviewed licence, permitted-use declaration, attribution decision, and matching record/source-file SHA-256. After a human has completed all 36 reviews and the pinned JSONL file is available locally, run:
+
+```sh
+python -m loelm.prepare_lin_says_dialogue \
+  --source-jsonl /path/to/pinned/data/scenes.jsonl \
+  --review-queue loelm/source_review_queues/lin_says_dialogue_pilot.csv \
+  --output-dir loelm/data/raw/en/lin_says \
+  --manifest loelm/data_sources_en_candidate.lin_says.csv
+```
+
+The result is only a supplemental dialogue slice, not a complete corpus and not a reason to dispatch training by itself. Preserve attribution and do not use the generated files until the wider corpus and frozen-test review gates are also satisfied.
+
 ### Automated record-integrity and format screen
 
 Against the pinned source blob and the exact 36 queued IDs, the source-file and per-record hashes matched; all 36 IDs were present and English fields/speakers were nonempty. The sample contains 291 English utterance lines across 36 records (six records per topic; twelve per level). All 12 scene families have beginner/intermediate/advanced versions. Average English utterance length is about 8.8 whitespace-delimited words. One normalized English utterance repeats across records. Scene lengths vary (7, 8, 9, and 11 utterances); one scene contains adjacent utterances by the same speaker. Those are review flags, not automatic exclusions—turn segmentation can legitimately vary, but the repeated-same-speaker case should be checked in context. This automated screen is not a grammar, factuality, safety, or rights approval and does not claim the scripts are natural human transcripts.
