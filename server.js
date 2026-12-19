@@ -37,13 +37,22 @@ app.use("/api/auth", authRoutes);
 app.use("/api/conversations", conversationRoutes);
 
 app.get("/api/ai/status", (req, res) => {
+  const provider = (process.env.AI_MODEL_PROVIDER || "loelm").trim().toLowerCase();
+  const configured = provider === "chat-completions"
+    ? Boolean(
+        process.env.AI_CHAT_COMPLETIONS_URL &&
+        process.env.AI_MODEL_API_KEY &&
+        process.env.AI_MODEL
+      )
+    : provider === "loelm" && Boolean(
+        process.env.AI_MODEL_URL && process.env.AI_MODEL_API_KEY
+      );
   res.json({
     success: true,
-    configured: Boolean(process.env.AI_MODEL_URL && process.env.AI_MODEL_API_KEY),
-    model: process.env.AI_MODEL || null,
-    status: process.env.AI_MODEL_URL && process.env.AI_MODEL_API_KEY
-      ? "configuration_present"
-      : "not_configured"
+    provider,
+    configured,
+    model: process.env.AI_MODEL || (provider === "loelm" ? "LoeLM" : null),
+    status: configured ? "configuration_present" : "not_configured"
   });
 });
 

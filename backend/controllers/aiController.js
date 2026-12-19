@@ -9,7 +9,7 @@ function validUuid(value) {
   return typeof value === "string" && UUID_PATTERN.test(value);
 }
 
-function buildPrompt(history, currentMessage) {
+function buildModelContext(history, currentMessage) {
   const safeHistory = Array.isArray(history)
     ? history
         .filter(item =>
@@ -18,15 +18,15 @@ function buildPrompt(history, currentMessage) {
           typeof item.content === "string"
         )
         .slice(-6)
-        .map(item =>
-          (item.role === "user" ? "User: " : "Assistant: ") +
-          item.content.slice(0, 700)
-        )
+        .map(item => ({ role: item.role, content: item.content.slice(0, 700) }))
     : [];
 
-  safeHistory.push("User: " + currentMessage);
-  safeHistory.push("Assistant:");
-  return safeHistory.join("\n").slice(-MAX_MODEL_INPUT_LENGTH);
+  const messages = [...safeHistory, { role: "user", content: currentMessage }];
+  const prompt = [
+    ...messages.map(item => `${item.role === "user" ? "User" : "Assistant"}: ${item.content}`),
+    "Assistant:"
+  ].join("\n").slice(-MAX_MODEL_INPUT_LENGTH);
+  return { prompt, messages };
 }
 
 export async function generateChatResponse(req, res, next) {
@@ -58,7 +58,9 @@ export async function generateChatResponse(req, res, next) {
   }
 
   try {
-    const generated = await generateWithLoeLM(buildPrompt(req.body?.history, content));
+    const generated = await generateWithLoeLM(
+      buildModelContext(req.body?.history, content)
+    );
     const assistantText = generated.text ||
       "LoeLM did not generate any text. This early model is still being trained.";
 
