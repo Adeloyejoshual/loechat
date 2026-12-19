@@ -114,19 +114,22 @@ or confidential customer information.
 From the repository root:
 
 ```bash
-python -m loelm.train --data loelm/data/training.txt --device cpu --steps 200
+python -m loelm.train --data loelm/data/training.txt --data-manifest loelm/data/corpus_report.json --device cpu --steps 200
 ```
 
 For a smaller first test, reduce the context and model dimensions:
 
 ```bash
-python -m loelm.train --data loelm/data/training.txt --device cpu --steps 20 --sequence-length 32 --embedding-dimension 32 --attention-heads 4 --layers 1 --batch-size 2
+python -m loelm.train --data loelm/data/training.txt --data-manifest loelm/data/corpus_report.json --device cpu --steps 20 --sequence-length 32 --embedding-dimension 32 --attention-heads 4 --layers 1 --batch-size 2
 ```
 
 The script reports training and validation loss at each evaluation interval
 and saves the checkpoint with the lowest observed validation loss to
-`loelm/checkpoints/loelm-small.pt` by default. The checkpoint records the best
-step and validation loss. To continue a compatible model from its weights, pass
+`loelm/checkpoints/loelm-small.pt` by default. Always provide `--data-manifest`;
+the checkpoint records hashes for the corpus, source manifest, optional
+initial checkpoint, code revision when available, learning rate, run settings,
+best validation loss, and best checkpoint step. Training refuses to overwrite
+an existing checkpoint; choose a new filename for each candidate. To continue a compatible model from its weights, pass
 `--init-checkpoint path/to/model.pt`; this warm-starts the model with a fresh
 optimizer and counts the requested `--steps` as additional training steps. The
 starting checkpoint is evaluated too, so continued training never discards it
@@ -174,6 +177,7 @@ python -m loelm.train_tokenizer \
 
 python -m loelm.train \
   --data loelm/data/training.txt \
+  --data-manifest loelm/data/corpus_report.json \
   --tokenizer loelm/checkpoints/tokenizer.json \
   --output loelm/checkpoints/loelm-bpe.pt \
   --device cpu --steps 3000 \

@@ -5,6 +5,7 @@ import WelcomeScreen from "../components/WelcomeScreen.jsx";
 import MessageList from "../components/MessageList.jsx";
 import ChatComposer from "../components/ChatComposer.jsx";
 import AuthModal from "../components/AuthModal.jsx";
+import SourceReviewWorkspace from "../components/SourceReviewWorkspace.jsx";
 import { getCurrentUser, loginUser, logoutUser, registerUser, TOKEN_KEY } from "../services/authService.js";
 
 const API_BASE = "/api";
@@ -48,6 +49,7 @@ export default function HomePage() {
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [view, setView] = useState("chat");
 
   useEffect(() => {
     let active = true;
@@ -124,6 +126,7 @@ export default function HomePage() {
   }
 
   async function logout() {
+    setView("chat");
     try {
       await logoutUser();
     } catch {
@@ -140,6 +143,7 @@ export default function HomePage() {
   }
 
   async function startNewChat() {
+    setView("chat");
     setError("");
     setInput("");
     setSidebarOpen(false);
@@ -171,6 +175,7 @@ export default function HomePage() {
 
   async function openConversation(conversationId) {
     if (!user || loading) return;
+    setView("chat");
 
     setHistoryLoading(true);
     setError("");
@@ -282,6 +287,12 @@ export default function HomePage() {
     }
   }
 
+  function openSourceReview() {
+    setError("");
+    setView("source-review");
+    setSidebarOpen(false);
+  }
+
   function openAuth(mode = "login") {
     setAuthMode(mode);
     setAuthError("");
@@ -297,8 +308,10 @@ export default function HomePage() {
         conversations={conversations}
         activeConversationId={activeConversationId}
         historyLoading={historyLoading}
+        sourceReviewActive={view === "source-review"}
         onClose={() => setSidebarOpen(false)}
         onNewChat={startNewChat}
+        onOpenSourceReview={openSourceReview}
         onOpenConversation={openConversation}
         onArchiveConversation={archiveConversation}
         onLogout={logout}
@@ -307,6 +320,7 @@ export default function HomePage() {
       <main className="main-panel">
         <TopBar
           user={user}
+          pageTitle={view === "source-review" ? "Training data review" : "LoeChat AI"}
           onOpenMenu={() => setSidebarOpen(true)}
           onSignIn={() => openAuth("login")}
           onLogout={logout}
@@ -314,22 +328,38 @@ export default function HomePage() {
 
         {authSuccess && <div className="auth-toast" role="status">{authSuccess}</div>}
 
-        <section className="chat-area">
-          {messages.length === 1 && messages[0].id === "welcome" ? (
-            <WelcomeScreen onChooseSuggestion={setInput} />
-          ) : (
-            <MessageList messages={messages} loading={loading} />
-          )}
-        </section>
+        {view === "source-review" ? (
+          <SourceReviewWorkspace user={user} onBack={() => setView("chat")} />
+        ) : (
+          <>
+            {messages.length === 1 && messages[0].id === "welcome" && (
+              <button className="home-review-banner" type="button" onClick={openSourceReview}>
+                <span className="home-review-icon" aria-hidden="true">▤</span>
+                <span className="home-review-copy">
+                  <strong>Review OpenStax chapters</strong>
+                  <small>Help review source rights · No sign-in required</small>
+                </span>
+                <span className="home-review-arrow" aria-hidden="true">→</span>
+              </button>
+            )}
+            <section className="chat-area">
+              {messages.length === 1 && messages[0].id === "welcome" ? (
+                <WelcomeScreen onChooseSuggestion={setInput} />
+              ) : (
+                <MessageList messages={messages} loading={loading} />
+              )}
+            </section>
 
-        <ChatComposer
-          input={input}
-          onInputChange={setInput}
-          onSubmit={sendMessage}
-          loading={loading}
-          user={user}
-          error={error}
-        />
+            <ChatComposer
+              input={input}
+              onInputChange={setInput}
+              onSubmit={sendMessage}
+              loading={loading}
+              user={user}
+              error={error}
+            />
+          </>
+        )}
       </main>
 
       {showAuth && (

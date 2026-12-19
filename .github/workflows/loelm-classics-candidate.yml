@@ -1,13 +1,20 @@
-name: LoeLM English BPE and instruction pilot
+name: Archived LoeLM classics pilot (explicit research-only gate)
 
 on:
   workflow_dispatch:
+    inputs:
+      run_legacy_classics_pilot:
+        description: "This narrow literary/synthetic pilot failed real-prompt evaluation. Do not run it as a capability experiment."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   train-and-evaluate:
+    if: ${{ inputs.run_legacy_classics_pilot }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -55,6 +62,7 @@ jobs:
           set -o pipefail
           python -m loelm.train \
             --data loelm/data/classics/training.txt \
+            --data-manifest loelm/data/classics/corpus_report.json \
             --tokenizer loelm/data/classics/tokenizer-digits.json \
             --output loelm/checkpoints/loelm-en-bpe-digits-base.pt \
             --device cpu \
@@ -100,6 +108,7 @@ jobs:
             --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-base.pt \
             --train-data loelm/data/instructions-v3/train.jsonl \
             --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --data-manifest loelm/data/instructions-v3/dataset_report.json \
             --output loelm/checkpoints/loelm-en-bpe-digits-sft-v1.pt \
             --device cpu \
             --steps 3000 \
@@ -126,6 +135,7 @@ jobs:
             --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v1.pt \
             --train-data loelm/data/instructions-v3/train.jsonl \
             --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --data-manifest loelm/data/instructions-v3/dataset_report.json \
             --output loelm/checkpoints/loelm-en-bpe-digits-sft-v2.pt \
             --device cpu \
             --steps 2500 \
@@ -152,6 +162,7 @@ jobs:
             --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v2.pt \
             --train-data loelm/data/instructions-v3/train.jsonl \
             --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --data-manifest loelm/data/instructions-v3/dataset_report.json \
             --output loelm/checkpoints/loelm-en-bpe-digits-sft-v4-arith.pt \
             --device cpu \
             --steps 2500 \
@@ -177,6 +188,7 @@ jobs:
             --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v4-arith.pt \
             --train-data loelm/data/instructions-v3/train.jsonl \
             --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --data-manifest loelm/data/instructions-v3/dataset_report.json \
             --output loelm/checkpoints/loelm-en-bpe-digits-sft-v5-joint.pt \
             --device cpu \
             --steps 2000 \
@@ -202,6 +214,7 @@ jobs:
             --base-checkpoint loelm/checkpoints/loelm-en-bpe-digits-sft-v5-joint.pt \
             --train-data loelm/data/instructions-v3/train.jsonl \
             --validation-data loelm/data/instructions-v3/validation.jsonl \
+            --data-manifest loelm/data/instructions-v3/dataset_report.json \
             --output loelm/checkpoints/loelm-en-bpe-digits-sft-v6-best.pt \
             --save-last loelm/checkpoints/loelm-en-bpe-digits-sft-v6-last.pt \
             --device cpu \

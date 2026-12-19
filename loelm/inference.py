@@ -15,8 +15,9 @@ except ImportError:
     from model import LoeLM
     from tokenizer import tokenizer_from_checkpoint
 
-BASE_DIR = Path(__file__).resolve().parent
-CHECKPOINT_PATH = Path(os.getenv("LOELM_CHECKPOINT_PATH", str(BASE_DIR / "checkpoints" / "loelm-en-first.pt"))).expanduser()
+_checkpoint_setting = os.getenv("LOELM_CHECKPOINT_PATH", "").strip()
+# No checkpoint is implicitly approved: explicitly select one for research use.
+CHECKPOINT_PATH = Path(_checkpoint_setting).expanduser() if _checkpoint_setting else None
 
 class GenerateRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=12000)
@@ -35,6 +36,11 @@ async def lifespan(app: FastAPI):
     api_key = os.getenv("LOELM_API_KEY", "").strip()
     if len(api_key) < 32:
         raise RuntimeError("LOELM_API_KEY must be configured with at least 32 characters.")
+    if CHECKPOINT_PATH is None:
+        raise RuntimeError(
+            "LOELM_CHECKPOINT_PATH must explicitly select a research checkpoint; "
+            "no LoeLM checkpoint has passed the conversation-quality deployment gate."
+        )
     if not CHECKPOINT_PATH.is_file():
         raise RuntimeError(f"LoeLM checkpoint not found at: {CHECKPOINT_PATH}")
     torch.set_num_threads(max(1, int(os.getenv("LOELM_TORCH_THREADS", "2"))))
@@ -57,7 +63,8 @@ def verify_api_key(x_loelm_api_key: str | None = Header(default=None, alias="X-L
 def health():
     model_loaded = getattr(app.state, "model", None) is not None
     return {"success": model_loaded, "service": "LoeLM Inference API", "model": "LoeLM",
-            "checkpoint": CHECKPOINT_PATH.name, "status": "ready" if model_loaded else "loading"}
+            "checkpoint": CHECKPOINT_PATH.name if CHECKPOINT_PATH else None,
+            "status": "ready" if model_loaded else "loading"}
 
 @app.post("/generate", response_model=GenerateResponse, dependencies=[Depends(verify_api_key)])
 def generate(request: GenerateRequest):

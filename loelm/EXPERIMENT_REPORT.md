@@ -100,6 +100,8 @@ Automated rubric checks are proxy metrics, not human judgment. Inspecting all 40
 
 **Therefore, `sft-v6-last` is a strong algorithmic milestone for from-scratch two-digit arithmetic, NOT a reliable general-purpose assistant, and must not replace a production chat service.**
 
+See `loelm/evaluation/PRELIMINARY_FAILURE_ANALYSIS.md` for a provisional, explicitly non-human output audit of the two tracked byte-token checkpoints across the four separate review categories.
+
 ## Reproduce
 
 The `loelm-classics-candidate.yml` GitHub Actions workflow fetches the pinned source snapshot, trains the digit-split BPE tokenizer, builds the `worked_first` + `expanded` dataset, runs the multi-stage training curriculum, evaluates the full held-out book and all `3,427` arithmetic facts + `40` chat prompts, and uploads a 30-day workflow artifact containing the checkpoints and reports. Checkpoints and data are intentionally not committed to Git (`.gitignore`).
@@ -159,3 +161,57 @@ Following the prioritized plan (~70% modern English pretraining & data quality, 
 2. **`"Step 1:"` cross-task trigger collision:** Adding `division-v1` in Stage 2 drove `B3` `no_arith_leak` down from `98%` to `64%` — teaching prompts like `"How do I take better notes?"` triggered `"Step 1: Find a number that multiplied by 1..."`. Division/math curricula need an explicit task/domain cue or separate capacity budget rather than colliding with `"Step 1:"` prose teaching.
 3. **Training-step & capacity ceiling:** `sft-v6-last` achieved `77.97%` full arithmetic after `14,500` cumulative steps but catastrophically forgot English prose (`ppl 20,952`) and leaked arithmetic on `26%` of unseen `B3` prompts. Conversely, the modern `ctx=256` runs preserved `36×` lower English perplexity (`578` vs `20,952`) and `0%` arithmetic leakage (`modern-chat`) with only `2,500–4,300` steps, but remained severely undertrained for multi-task arithmetic + knowledge + open-ended chat in 1.09M parameters (and suffered repetition loops under greedy decoding).
 4. **Reproducible next step:** Run `.github/workflows/loelm-modern-candidate.yml` (and scale on GPU) with a much larger modern prose corpus (optionally adding audited HF `databricks/databricks-dolly-15k` CC BY-SA 3.0 and `OpenAssistant/oasst1` Apache-2.0), strip markdown bullet checklists, expand unique first-party QA far past 452 examples, decouple `"Step 1:"` math triggers from prose teaching, and scale capacity (`256d/6L/8H`) before re-evaluating all four benchmarks with human review.
+
+---
+
+For a professional assistant, this is only a small baseline. The next quality gates are a much larger, diverse, legally reviewed modern-English corpus; instruction/dialogue data with an explicit licensing audit; repeatable held-out conversational and safety evaluations; and substantially more training compute. Do not promote a candidate based on literary perplexity alone.
+
+---
+
+# LoeLM English BPE size experiment
+
+**Status:** exploratory research result, not a capable general-purpose assistant.
+
+## Data and reproducibility
+
+Prepared a clean paragraph-level train/test split from the pinned CC0 collection `tideswellgroup/multilingual-classics-markdown` at revision `9b46e42725b2a7409d057eed93498682a3801099`. Preparation retained 11,696 training paragraphs from 13 books (2,752,829 characters; 2,793,364 bytes) and reserved a separate 1,824-paragraph test split from one held-out book (558,488 characters). It removed 125 duplicate training paragraphs and 3 test duplicates. The source metadata notes that the collection's CC0 declaration does not waive rights it may not hold, and the rights of underlying editions must be checked per jurisdiction.
+
+A 2,048-entry BPE tokenizer was trained on the training text only (minimum frequency 2). A sample of 67 UTF-8 bytes encoded to 38 tokens (0.567 tokens per byte). The corpus is small and consists of classic literature, not modern conversational or instructional text; it does not meet the intended diversity/scale for assistant training.
+
+## Controlled size comparison
+
+Both models were initialized from scratch and trained on the same corpus/tokenizer, CPU, 4,000 steps, batch size 4, sequence length 128, evaluation every 200 steps (20 batches), and seed 61.
+
+| Model | Parameters | Best validation loss | Best step | Final train loss | Final validation loss |
+|---|---:|---:|---:|---:|---:|
+| Small control (96 dim, 4 heads, 3 layers) | 544,608 | 4.8845 | 3,800 | 4.6954 | 4.8876 |
+| Larger (128 dim, 8 heads, 4 layers) | 1,071,872 | 4.7794 | 4,000 | 4.7106 | 4.7794 |
+
+The larger configuration has lower reported validation loss in this one run, but the difference is modest and this is not an isolated-seed result. Neither run shows obvious late-step train/validation divergence; evaluation is a noisy sampled estimate. Checkpoints are generated artifacts and are intentionally not tracked in Git.
+
+## Real-prompt smoke test
+
+Ran the 20 first-party prompts in `real_prompt_benchmark.jsonl` with greedy decoding (`top_k=1`, maximum 50 new tokens). Both checkpoints passed **0/20** simple automatic checks (0%). Outputs included repeated fragments and malformed words; neither demonstrates coherent assistant behavior. The checks are intentionally rudimentary, and this score is not a comprehensive human evaluation, but the generated examples confirm that these models are not suitable for deployment or professional use.
+
+## Interpretation and next experiment
+
+A modest loss improvement from doubling parameter count does not establish improved reasoning or conversational quality. The immediate bottleneck is the narrow, literary-only dataset and absence of relevant instruction/dialogue examples. Next work should curate a substantially larger and more varied English corpus with defensible rights/provenance, keep a truly held-out validation/test set, expand the prompt benchmark with human-reviewed criteria, and compare multiple seeds before making capability claims. Do not treat longer training or parameter count alone as progress.
+
+## Reproduction
+
+The pinned source revision and preparation/tokenizer commands are recorded in `.github/workflows/loelm-classics-candidate.yml`. Training uses `python -m loelm.train` with the dimensions, seed, steps, and evaluation arguments listed above. Local files are under ignored `loelm/data/` and `loelm/checkpoints/` directories.
+## Latest candidate workflow run (2026-12-19)
+
+The `loelm-classics-candidate.yml` workflow steps were executed locally in order using the current 13-book train / one-book held-out corpus. This avoids treating an unavailable GitHub Actions run as if it had run; the workflow itself was not dispatched on GitHub. The regenerated tokenizer retained a 2,048-entry vocabulary and encoded the 67-byte sample in 38 tokens. The scratch 544,608-parameter model trained for 3,000 steps (seed 51); best sampled validation loss was **4.9973** at step 3,000. Full held-out-book evaluation measured loss **5.0017**, perplexity **148.66** across 193,533 BPE targets. A generated literary continuation contained malformed, repetitive text.
+
+The workflow's first-party synthetic instruction stage used 27,433 training examples and 3,425 validation examples. After 3,000 fine-tuning steps (seed 8104), assistant-target validation loss reached **0.7006**, but exact arithmetic accuracy was only **31/3,427 (0.90%)** on held-out facts. Lower answer-target loss did not translate into reliable performance.
+
+I also ran the separate 20-prompt real-prompt benchmark on the actual saved checkpoints. The base checkpoint passed **0/20** automatic smoke checks. The instruction checkpoint passed **4/20**: greeting **2/2**, general conversation **1/2**, definition **1/1**, and **0** on uncertainty, arithmetic, word problems, logic, and the remaining tasks. The greeting outputs were mixed: “I'm ready to help. What would you like to work on?” was appropriate, while “Hello! What would you like to hear from you like to work on?” was malformed. The emotional-support prompt received only “Yes.” These keyword checks are not a meaningful human conversation evaluation, but they clearly do not meet a deployment threshold. Neither checkpoint should be deployed.
+
+BPE loading was additionally exercised end-to-end in a new unit test: a locally trained tokenizer is embedded in a complete LoeLM checkpoint, restored with `LoeLM.from_checkpoint` and `tokenizer_from_checkpoint`, and used for forward logits and generation. This verifies checkpoint/tokenizer compatibility, not generation quality.
+
+For future reproducibility, pretraining/fine-tuning checkpoints now record raw data and source-manifest SHA-256 hashes, code revision when available, learning rate, complete run settings, initial/base checkpoint hash, best validation loss, and best checkpoint step. Training entry points refuse to overwrite an existing checkpoint. The legacy classics pilot workflow is disabled by default, and the English v2 improvement workflow is gated on dataset/test readiness, warm-starts from v2 to a separate `loelm-en-v2-improved.pt`, and uploads artifacts without changing inference or pushing to `main`. The improved-English source manifest does not yet exist, so do not dispatch that workflow.
+
+The incoming `main` v2 checkpoint was also run against the same 20-prompt smoke set before integrating it: it passed **0/20**, including **0/2** greetings and **0/2** general-conversation prompts. Representative generations repeated “and the the the…” fragments. Its lower literary-text perplexity therefore does not establish conversation ability. It must not be treated as deployment-ready.
+
+Four independent human-review pilot sets (language quality, conversation, factuality, safety; 10 prompts each) were added under `loelm/evaluation/` and marked review-only. The training entry points reject paths inside this frozen evaluation directory. The `loelm-en-first` and `loelm-en-v2` checkpoint outputs were run on these sets, then combined into two shuffled 80-item reviewer batches under ignored `loelm/reviewer_batches/reviewer-1.csv` and `reviewer-2.csv`. Matching answer-key mappings are in the separate ignored `loelm/private_review_keys/` directory (POSIX directory/file modes 0700/0600). `loelm.analyze_blind_ratings` is ready to validate and analyze returned submissions only after ratings are locked. **No human ratings have been collected yet**, and ten cases per category are only a pilot, not enough to pass the milestone. Do not expose the private answer keys to reviewers before their ratings are locked.

@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,7 +9,7 @@ from download_data import collect_sources, read_manifest, validate_row, download
 
 COLUMNS = [
     "dataset_name", "source_url", "language_code", "source_encoding", "license",
-    "attribution_required", "permitted_use", "date_acquired", "file_name", "notes",
+    "attribution_required", "permitted_use", "date_acquired", "file_name", "content_sha256", "notes",
 ]
 
 
@@ -91,6 +92,26 @@ class DownloadDataTests(unittest.TestCase):
             self.assertTrue((output / "en" / "sample.txt").exists())
             self.assertFalse((output / "fr" / "fr_sample.txt").exists())
             download.assert_called_once()
+
+    def test_verifies_expected_content_sha256_before_saving(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest, output = root / "sources.csv", root / "data"
+            expected = b"Reviewed content."
+            self.write_manifest(manifest, [self.make_row(
+                content_sha256=hashlib.sha256(expected).hexdigest(),
+            )])
+            with patch("download_data.download_text", return_value=expected):
+                report = collect_sources(manifest, output, 100, 1000)
+            self.assertEqual(report["files_downloaded"], 1)
+            self.assertEqual(report["files"][0]["sha256"], hashlib.sha256(expected).hexdigest())
+
+            mismatch_output = root / "mismatch"
+            with patch("download_data.download_text", return_value=b"Changed content."):
+                mismatch = collect_sources(manifest, mismatch_output, 100, 1000)
+            self.assertEqual(mismatch["files_downloaded"], 0)
+            self.assertIn("SHA-256 mismatch", mismatch["failures"][0]["error"])
+            self.assertFalse((mismatch_output / "en" / "sample.txt").exists())
 
     def test_rejects_duplicate_output_names(self):
         with tempfile.TemporaryDirectory() as temporary:

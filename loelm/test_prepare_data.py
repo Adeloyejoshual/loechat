@@ -37,9 +37,27 @@ class PrepareDataTests(unittest.TestCase):
 
             summary = prepare_corpus([first, second], output)
 
-            self.assertEqual(output.read_text(encoding="utf-8"), "Alpha\n\nBeta\n\nGamma\n")
+            prepared = output.read_text(encoding="utf-8")
+            self.assertIn("Alpha\n\nBeta", prepared)
+            self.assertIn("Gamma", prepared)
+            self.assertEqual(prepared.count("<|document id="), 2)
             self.assertEqual(summary["duplicate_paragraphs_removed"], 1)
             self.assertEqual(summary["paragraphs_kept"], 3)
+            self.assertEqual(summary["documents_kept"], 2)
+            self.assertEqual(len(summary["output_sha256"]), 64)
+
+    def test_deduplicates_normalized_documents_and_keeps_document_boundary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, duplicate = root / "first.txt", root / "duplicate.txt"
+            output = root / "corpus.txt"
+            first.write_text("A complete document.\n\nSecond paragraph.", encoding="utf-8")
+            duplicate.write_text("  A complete document.  \n\nSecond paragraph.  ", encoding="utf-8")
+            summary = prepare_corpus([first, duplicate], output)
+            text = output.read_text(encoding="utf-8")
+            self.assertEqual(summary["documents_kept"], 1)
+            self.assertEqual(summary["duplicate_documents_removed"], 1)
+            self.assertEqual(text.count("<|document id="), 1)
 
     def test_does_not_overwrite_an_input_file(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -62,7 +80,10 @@ class PrepareDataTests(unittest.TestCase):
             summary = prepare_corpus([root], output)
 
             self.assertEqual(summary["input_files"], 2)
-            self.assertEqual(output.read_text(encoding="utf-8"), "First\n\nSecond\n")
+            prepared = output.read_text(encoding="utf-8")
+            self.assertIn("First", prepared)
+            self.assertIn("Second", prepared)
+            self.assertEqual(prepared.count("<|document id="), 2)
 
     def test_enforces_total_input_byte_limit(self):
         with tempfile.TemporaryDirectory() as directory:

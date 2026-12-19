@@ -81,6 +81,7 @@ jobs:
           python -m loelm.train \
             --data loelm/data/modern/pretrain_train.txt \
             --validation-data loelm/data/modern/pretrain_val.txt \
+            --data-manifest loelm/data/modern/manifest.json \
             --tokenizer loelm/data/modern/tokenizer-modern-digits.json \
             --output loelm/checkpoints/loelm-en-modern-base.pt \
             --steps "${{ inputs.pretrain_steps }}" \
@@ -143,6 +144,7 @@ jobs:
             --base-checkpoint loelm/checkpoints/loelm-en-modern-base.pt \
             --train-data loelm/data/modern_sft_v1/train.jsonl \
             --validation-data loelm/data/modern_sft_v1/val.jsonl \
+            --data-manifest loelm/data/modern/manifest.json \
             --output loelm/checkpoints/loelm-en-modern-sft.pt \
             --save-last loelm/checkpoints/loelm-en-modern-sft-last.pt \
             --steps "${{ inputs.sft_steps }}" \
@@ -164,6 +166,7 @@ jobs:
             --base-checkpoint loelm/checkpoints/loelm-en-modern-sft-last.pt \
             --train-data loelm/data/modern_sft_div/train.jsonl \
             --validation-data loelm/data/modern_sft_div/val.jsonl \
+            --data-manifest loelm/data/division-v1/manifest.json \
             --output loelm/checkpoints/loelm-en-modern-div.pt \
             --save-last loelm/checkpoints/loelm-en-modern-div-last.pt \
             --steps "${{ inputs.div_steps }}" \

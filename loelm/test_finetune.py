@@ -1,3 +1,4 @@
+import hashlib
 import json
 import random
 import tempfile
@@ -69,6 +70,8 @@ class InstructionFineTuneTests(unittest.TestCase):
             base_path = root / "base.pt"
             train_path = root / "train.jsonl"
             validation_path = root / "validation.jsonl"
+            manifest_path = root / "manifest.json"
+            manifest_path.write_text('{"source": "unit-test"}\n', encoding="utf-8")
             best_path = root / "best.pt"
             last_path = root / "last.pt"
             base_model = LoeLM(LoeLMConfig(
@@ -84,10 +87,10 @@ class InstructionFineTuneTests(unittest.TestCase):
                 path.write_text("\n".join(json.dumps(row) for row in examples) + "\n", encoding="utf-8")
             args = Namespace(
                 base_checkpoint=base_path, train_data=train_path,
-                validation_data=validation_path, output=best_path,
-                save_last=last_path, steps=1, batch_size=2, sequence_length=16,
-                learning_rate=1e-4, eval_interval=1, eval_batches=1,
-                seed=2, device="cpu", operation_weights="+:1,*:2",
+                validation_data=validation_path, data_manifest=manifest_path,
+                output=best_path, save_last=last_path, steps=1, batch_size=2,
+                sequence_length=16, learning_rate=1e-4, eval_interval=1,
+                eval_batches=1, seed=2, device="cpu", operation_weights="+:1,*:2",
             )
             train(args)
             self.assertTrue(best_path.is_file())
@@ -123,6 +126,8 @@ class InstructionFineTuneTests(unittest.TestCase):
             train_path = root / "train.jsonl"
             validation_path = root / "validation.jsonl"
             output_path = root / "sft.pt"
+            manifest_path = root / "dataset-report.json"
+            manifest_path.write_text('{"source":"curated test examples"}', encoding="utf-8")
             base_model = LoeLM(LoeLMConfig(
                 max_sequence_length=32, embedding_dimension=8,
                 attention_heads=2, transformer_layers=1, dropout=0.0,
@@ -135,6 +140,7 @@ class InstructionFineTuneTests(unittest.TestCase):
             args = Namespace(
                 base_checkpoint=base_path, train_data=train_path,
                 validation_data=validation_path, output=output_path,
+                data_manifest=manifest_path,
                 steps=1, batch_size=1, sequence_length=16,
                 learning_rate=1e-4, eval_interval=1, eval_batches=1,
                 seed=2, device="cpu",
@@ -144,7 +150,14 @@ class InstructionFineTuneTests(unittest.TestCase):
             restored = LoeLM.from_checkpoint(str(output_path))
             self.assertEqual(saved["fine_tune_task"],
                              "instruction-response loss masking; only assistant tokens scored")
+            self.assertEqual(saved["training_data_sha256"], hashlib.sha256(train_path.read_bytes()).hexdigest())
+            self.assertEqual(saved["validation_data_sha256"], hashlib.sha256(validation_path.read_bytes()).hexdigest())
+            self.assertEqual(saved["data_manifest_sha256"], hashlib.sha256(manifest_path.read_bytes()).hexdigest())
+            self.assertEqual(saved["learning_rate"], 1e-4)
+            self.assertEqual(saved["best_checkpoint_step"], saved["best_step"])
             self.assertEqual(restored.config.vocab_size, base_model.config.vocab_size)
+            with self.assertRaises(FileExistsError):
+                train(args)
 
 
 if __name__ == "__main__":
