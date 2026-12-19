@@ -1,0 +1,201 @@
+name: LoeLM modern English candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      pretrain_steps:
+        description: "Modern English pretraining steps (ctx=256, bs=8)"
+        default: "2000"
+        required: false
+      sft_steps:
+        description: "Balanced modern dialogue + arithmetic SFT steps"
+        default: "1600"
+        required: false
+      div_steps:
+        description: "Division curriculum refinement steps"
+        default: "1200"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  train-and-evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyTorch (CPU) and tokenizers
+        run: |
+          python -m pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install tokenizers
+
+      - name: Run unit tests
+        run: python -m unittest discover -s loelm -p "test_*.py" -v
+
+      - name: Fetch pinned classics corpus (CC0-1.0)
+        run: |
+          mkdir -p loelm/data/source
+          curl --fail --location --silent --show-error --retry 3 \
+            "https://codeload.github.com/tideswellgroup/multilingual-classics-markdown/zip/9b46e42725b2a7409d057eed93498682a3801099" \
+            --output loelm/data/source/corpus.zip
+          python -m loelm.prepare_classics \
+            --archive loelm/data/source/corpus.zip \
+            --output-dir loelm/data/classics
+
+      - name: Build pinned modern English corpus (CC0 / CC-BY-4.0 / CC-BY-3.0)
+        run: |
+          python -m loelm.prepare_modern_corpus --download
+
+      - name: Build legacy instructions-v3 (for frozen eval & non-arith pool)
+        run: |
+          python -m loelm.create_instruction_data \
+            --output-dir loelm/data/instructions-v3 \
+            --arithmetic-format worked_first \
+            --conversation-set expanded \
+            --seed 42
+
+      - name: Build modern dialogue-v1 and division-v1 curriculum
+        run: |
+          python -m loelm.prepare_dialogue_data
+          python -m loelm.create_division_curriculum
+
+      - name: Train digit-split BPE tokenizer (vocab=2048) on modern train split only
+        run: |
+          python -m loelm.train_tokenizer \
+            --data loelm/data/modern/pretrain_train.txt \
+            --output loelm/data/modern/tokenizer-modern-digits.json \
+            --vocab-size 2048 \
+            --split-digits
+
+      - name: Pretrain LoeLM modern base (4L/4H/128d, ctx=256)
+        run: |
+          python -m loelm.train \
+            --data loelm/data/modern/pretrain_train.txt \
+            --validation-data loelm/data/modern/pretrain_val.txt \
+            --tokenizer loelm/data/modern/tokenizer-modern-digits.json \
+            --output loelm/checkpoints/loelm-en-modern-base.pt \
+            --steps "${{ inputs.pretrain_steps }}" \
+            --batch-size 8 \
+            --sequence-length 256 \
+            --embedding-dimension 128 \
+            --attention-heads 4 \
+            --layers 4 \
+            --dropout 0.1 \
+            --learning-rate 1e-3 \
+            --weight-decay 0.05 \
+            --warmup-steps 100 \
+            --cosine-lr \
+            --eval-interval 250 \
+            --eval-batches 15 \
+            --seed 42 \
+            --device cpu
+
+      - name: Assemble balanced SFT mixes (dialogue-first + division curriculum)
+        run: |
+          python - <<'EOF'
+          import json, random
+          from pathlib import Path
+          from loelm.finetune import read_jsonl
+
+          rng = random.Random(42)
+          d_tr = read_jsonl(Path("loelm/data/dialogue-v1/train.jsonl"))
+          d_va = read_jsonl(Path("loelm/data/dialogue-v1/val.jsonl"))
+          v_tr = read_jsonl(Path("loelm/data/division-v1/train.jsonl"))
+          v_va = read_jsonl(Path("loelm/data/division-v1/val.jsonl"))
+          v3_tr = [r for r in read_jsonl(Path("loelm/data/instructions-v3/train.jsonl")) if r.get("task") != "conversation"]
+          v3_va_all = read_jsonl(Path("loelm/data/instructions-v3/validation.jsonl"))
+          v3_va_arith = [r for r in v3_va_all if r.get("task") != "conversation"]
+          v3_va_conv = [r for r in v3_va_all if r.get("task") == "conversation"]
+
+          out = Path("loelm/data/modern_sft_v1")
+          out.mkdir(parents=True, exist_ok=True)
+          rng.shuffle(d_va); rng.shuffle(v3_va_arith)
+          with (out / "train.jsonl").open("w", encoding="utf-8") as f:
+              for r in d_tr + v_tr + v3_tr:
+                  f.write(json.dumps(r, ensure_ascii=False) + "\n")
+          with (out / "val.jsonl").open("w", encoding="utf-8") as f:
+              for r in d_va[:200] + v3_va_conv + v_va + v3_va_arith[:200]:
+                  f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+          out_div = Path("loelm/data/modern_sft_div")
+          out_div.mkdir(parents=True, exist_ok=True)
+          rng.shuffle(v3_tr)
+          with (out_div / "train.jsonl").open("w", encoding="utf-8") as f:
+              for r in d_tr + v_tr + v3_tr[:1200]:
+                  f.write(json.dumps(r, ensure_ascii=False) + "\n")
+          with (out_div / "val.jsonl").open("w", encoding="utf-8") as f:
+              for r in d_va[:150] + v3_va_conv + v_va:
+                  f.write(json.dumps(r, ensure_ascii=False) + "\n")
+          EOF
+
+      - name: Stage 1 SFT (dialogue-first, non-arithmetic-dominant)
+        run: |
+          python -m loelm.finetune \
+            --base-checkpoint loelm/checkpoints/loelm-en-modern-base.pt \
+            --train-data loelm/data/modern_sft_v1/train.jsonl \
+            --validation-data loelm/data/modern_sft_v1/val.jsonl \
+            --output loelm/checkpoints/loelm-en-modern-sft.pt \
+            --save-last loelm/checkpoints/loelm-en-modern-sft-last.pt \
+            --steps "${{ inputs.sft_steps }}" \
+            --batch-size 8 \
+            --sequence-length 256 \
+            --conversation-fraction 0.70 \
+            --learning-rate 6e-4 \
+            --weight-decay 0.02 \
+            --warmup-steps 80 \
+            --cosine-lr \
+            --eval-interval 200 \
+            --eval-batches 15 \
+            --seed 42 \
+            --device cpu
+
+      - name: Stage 2 SFT (division curriculum + dialogue retention)
+        run: |
+          python -m loelm.finetune \
+            --base-checkpoint loelm/checkpoints/loelm-en-modern-sft-last.pt \
+            --train-data loelm/data/modern_sft_div/train.jsonl \
+            --validation-data loelm/data/modern_sft_div/val.jsonl \
+            --output loelm/checkpoints/loelm-en-modern-div.pt \
+            --save-last loelm/checkpoints/loelm-en-modern-div-last.pt \
+            --steps "${{ inputs.div_steps }}" \
+            --batch-size 8 \
+            --sequence-length 256 \
+            --conversation-fraction 0.45 \
+            --learning-rate 4e-4 \
+            --weight-decay 0.02 \
+            --warmup-steps 60 \
+            --cosine-lr \
+            --eval-interval 200 \
+            --eval-batches 15 \
+            --seed 43 \
+            --device cpu
+
+      - name: Run all 4 independent benchmarks
+        run: |
+          python -m loelm.evaluate_benchmarks \
+            --checkpoint loelm/checkpoints/loelm-en-modern-sft-last.pt \
+            --output loelm/checkpoints/eval-modern-sft-last.json
+          python -m loelm.evaluate_benchmarks \
+            --checkpoint loelm/checkpoints/loelm-en-modern-div-last.pt \
+            --output loelm/checkpoints/eval-modern-div-last.json
+
+      - name: Upload candidate checkpoints and benchmark reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: loelm-modern-candidate
+          retention-days: 30
+          path: |
+            loelm/checkpoints/loelm-en-modern-*.pt
+            loelm/checkpoints/eval-modern-*.json
+            loelm/data/modern/manifest.json
+            loelm/data/dialogue-v1/manifest.json
+            loelm/data/division-v1/manifest.json

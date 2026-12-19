@@ -29,6 +29,8 @@ except ImportError:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the LoeLM language model.")
     parser.add_argument("--data", type=Path, required=True, help="UTF-8 plain-text training corpus.")
+    parser.add_argument("--validation-data", type=Path,
+                        help="Optional separate document-disjoint validation corpus; skips the 90/10 internal split.")
     parser.add_argument("--tokenizer", type=Path,
                         help="Optional LoeLM-trained BPE tokenizer JSON; defaults to byte tokens.")
     parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-small.pt"))
@@ -235,8 +237,17 @@ def train(args: argparse.Namespace) -> Path:
 
     device = choose_device(args.device)
     tokenizer = tokenizer_from_config(tokenizer_path=args.tokenizer)
-    all_tokens = load_token_data(args.data, tokenizer)
-    train_data, validation_data = split_data(all_tokens, args.sequence_length)
+    validation_data_path = getattr(args, "validation_data", None)
+    if validation_data_path is not None:
+        train_data = load_token_data(args.data, tokenizer)
+        validation_data = load_token_data(validation_data_path, tokenizer)
+        if train_data.numel() <= args.sequence_length:
+            raise ValueError("Training corpus must contain more tokens than sequence_length.")
+        if validation_data.numel() <= args.sequence_length:
+            raise ValueError("Validation corpus must contain more tokens than sequence_length.")
+    else:
+        all_tokens = load_token_data(args.data, tokenizer)
+        train_data, validation_data = split_data(all_tokens, args.sequence_length)
 
     config = LoeLMConfig(
         vocab_size=tokenizer.vocab_size,

@@ -47,7 +47,11 @@ def encode_instruction(prompt: str, response: str, tokenizer: Any,
     """Make shifted LM tensors and mask out prompt tokens from the loss."""
     if sequence_length < 8:
         raise ValueError("Instruction tuning sequence_length must be at least 8.")
-    prefix_ids = tokenizer.encode(f"User: {prompt.strip()}\nAssistant:")
+    if prompt.lstrip().startswith("User:") and prompt.rstrip().endswith("Assistant:"):
+        prefix_text = prompt.strip()
+    else:
+        prefix_text = f"User: {prompt.strip()}\nAssistant:"
+    prefix_ids = tokenizer.encode(prefix_text)
     answer_ids = tokenizer.encode(response.strip())
     if not answer_ids:
         raise ValueError("Instruction response encodes to no tokens.")
