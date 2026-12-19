@@ -17,9 +17,28 @@ DEFAULT_MAX_FILES = 500
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 
 
+def strip_gutenberg_boilerplate(text: str) -> str:
+    """Remove Project Gutenberg's wrapper while retaining the actual book text."""
+    lines = text.splitlines()
+    start = next(
+        (i for i, line in enumerate(lines)
+         if "*** START OF " in line.upper() and "PROJECT GUTENBERG EBOOK" in line.upper()),
+        None,
+    )
+    end = next(
+        (i for i, line in enumerate(lines)
+         if "*** END OF " in line.upper() and "PROJECT GUTENBERG EBOOK" in line.upper()),
+        None,
+    )
+    if start is not None and end is not None and end > start:
+        return "\n".join(lines[start + 1:end])
+    return text
+
+
 def normalize_text(text: str) -> str:
-    """Normalize Unicode/newlines and tidy whitespace without rewriting words."""
+    """Remove recognized Gutenberg wrappers, normalize Unicode and tidy whitespace."""
     text = text.lstrip("\ufeff")
+    text = strip_gutenberg_boilerplate(text)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     text = unicodedata.normalize("NFC", text)
     lines = [line.strip() for line in text.split("\n")]
