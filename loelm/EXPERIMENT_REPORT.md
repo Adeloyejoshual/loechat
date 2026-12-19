@@ -58,3 +58,38 @@ Both fine-tuned checkpoints are failed capability candidates and must not be use
 The `loelm-classics-candidate.yml` GitHub Actions workflow fetches the pinned source snapshot, builds the train/test split, trains the candidate, evaluates the full separate test text, and uploads a 30-day workflow artifact containing the checkpoint and reports. The checkpoint is intentionally not committed to Git; local data and model outputs are ignored by `.gitignore`.
 
 For a professional assistant, this is only a small baseline. The next quality gates are a much larger, diverse, legally reviewed modern-English corpus; instruction/dialogue data with an explicit licensing audit; repeatable held-out conversational and safety evaluations; and substantially more training compute. Do not promote a candidate based on literary perplexity alone.
+
+---
+
+# LoeLM English BPE size experiment
+
+**Status:** exploratory research result, not a capable general-purpose assistant.
+
+## Data and reproducibility
+
+Prepared a clean paragraph-level train/test split from the pinned CC0 collection `tideswellgroup/multilingual-classics-markdown` at revision `9b46e42725b2a7409d057eed93498682a3801099`. Preparation retained 11,696 training paragraphs from 13 books (2,752,829 characters; 2,793,364 bytes) and reserved a separate 1,824-paragraph test split from one held-out book (558,488 characters). It removed 125 duplicate training paragraphs and 3 test duplicates. The source metadata notes that the collection's CC0 declaration does not waive rights it may not hold, and the rights of underlying editions must be checked per jurisdiction.
+
+A 2,048-entry BPE tokenizer was trained on the training text only (minimum frequency 2). A sample of 67 UTF-8 bytes encoded to 38 tokens (0.567 tokens per byte). The corpus is small and consists of classic literature, not modern conversational or instructional text; it does not meet the intended diversity/scale for assistant training.
+
+## Controlled size comparison
+
+Both models were initialized from scratch and trained on the same corpus/tokenizer, CPU, 4,000 steps, batch size 4, sequence length 128, evaluation every 200 steps (20 batches), and seed 61.
+
+| Model | Parameters | Best validation loss | Best step | Final train loss | Final validation loss |
+|---|---:|---:|---:|---:|---:|
+| Small control (96 dim, 4 heads, 3 layers) | 544,608 | 4.8845 | 3,800 | 4.6954 | 4.8876 |
+| Larger (128 dim, 8 heads, 4 layers) | 1,071,872 | 4.7794 | 4,000 | 4.7106 | 4.7794 |
+
+The larger configuration has lower reported validation loss in this one run, but the difference is modest and this is not an isolated-seed result. Neither run shows obvious late-step train/validation divergence; evaluation is a noisy sampled estimate. Checkpoints are generated artifacts and are intentionally not tracked in Git.
+
+## Real-prompt smoke test
+
+Ran the 20 first-party prompts in `real_prompt_benchmark.jsonl` with greedy decoding (`top_k=1`, maximum 50 new tokens). Both checkpoints passed **0/20** simple automatic checks (0%). Outputs included repeated fragments and malformed words; neither demonstrates coherent assistant behavior. The checks are intentionally rudimentary, and this score is not a comprehensive human evaluation, but the generated examples confirm that these models are not suitable for deployment or professional use.
+
+## Interpretation and next experiment
+
+A modest loss improvement from doubling parameter count does not establish improved reasoning or conversational quality. The immediate bottleneck is the narrow, literary-only dataset and absence of relevant instruction/dialogue examples. Next work should curate a substantially larger and more varied English corpus with defensible rights/provenance, keep a truly held-out validation/test set, expand the prompt benchmark with human-reviewed criteria, and compare multiple seeds before making capability claims. Do not treat longer training or parameter count alone as progress.
+
+## Reproduction
+
+The pinned source revision and preparation/tokenizer commands are recorded in `.github/workflows/loelm-classics-candidate.yml`. Training uses `python -m loelm.train` with the dimensions, seed, steps, and evaluation arguments listed above. Local files are under ignored `loelm/data/` and `loelm/checkpoints/` directories.
