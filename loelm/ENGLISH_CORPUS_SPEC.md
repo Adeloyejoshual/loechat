@@ -2,7 +2,7 @@
 
 ## Status
 
-A **partial, non-trainable seed** is recorded in `data_sources_en_candidate.csv`: 35 individually approved Lin Says scripted-dialogue records, all from `natural_dialogue` and one source. This does **not** satisfy the required six-category coverage or source-diversity requirements below. In the prior preparation workspace, 35 prepared-text payloads matched their manifest hashes; those ignored text files are absent from the current checkout and must be reconstructed from the pinned, already-approved subset before use. The source-specific approved manifest lists 36 records; `checking-in-at-a-hotel` is excluded because the previously retained prepared text did not match its manifest SHA-256. Do not use that record until the pinned source text is re-reviewed/re-prepared and its hash matches.
+The active `data_sources_en_candidate.csv` is currently header-only: no source is eligible for training. The previous 35-row Lin Says scripted-dialogue manifest is preserved in `audit_archive/data_sources_en_candidate_pre_eligibility_audit.csv`, but held out because the reviewer identity and per-document licence/content/third-party evidence are insufficient under the current fail-closed rules; its prepared text payloads are also absent from this checkout. This does not satisfy the required six-category coverage or source-diversity requirements below. See `SOURCE_ELIGIBILITY_AUDIT.md` for the audit and next steps.
 
 The validator passing confirms row completeness and declared approvals only; it is not a corpus-balance or legal-review result. Do not start training from this partial seed. The old `data_sources.csv` and classics corpus are baseline material, not a substitute for this broader collection.
 
@@ -57,7 +57,7 @@ The candidate manifest validator checks record completeness, English-only status
 ## Candidate files and current blocker
 
 - Template: `loelm/data_sources_en_candidate.template.csv`.
-- Partial manifest: `loelm/data_sources_en_candidate.csv` (35 approved Lin Says records only; validation is not corpus-level readiness).
+- Active eligible manifest: `loelm/data_sources_en_candidate.csv` (header only; 0 eligible records after source-rights audit). Prior candidate records are preserved in `loelm/audit_archive/data_sources_en_candidate_pre_eligibility_audit.csv`.
 - Local text files: expected under ignored `loelm/data/candidate_documents/`, but absent from the current checkout; reconstruct from the pinned, already-approved subset and verify hashes before any further preparation.
 - Source attribution: `loelm/data_sources_en_candidate.lin_says.ATTRIBUTION.md`.
 - Row validator: `python -m loelm.validate_english_manifest --manifest loelm/data_sources_en_candidate.csv`.

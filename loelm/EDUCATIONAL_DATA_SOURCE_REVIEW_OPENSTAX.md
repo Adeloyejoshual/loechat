@@ -30,4 +30,4 @@ python -m loelm.prepare_openstax \
 
 ## Dataset status
 
-This provides a possible education category alongside the Lin Says scripted dialogue slice. The partial candidate manifest currently has 35 Lin Says records only; it is not balanced or train-ready. No general-English, history/general-knowledge, science/technology, or question-answer category is approved. The OpenStax queue remains pending, and the conversation source queues remain pending at file-level/record-level stages. No training was started; v2 remains unchanged.
+This provides a possible education category alongside the Lin Says scripted dialogue slice. The active eligible candidate manifest is currently header-only after the fail-closed source eligibility audit; the previous 35-row Lin Says file is archived as ineligible pending evidence and text reconstruction. No general-English, history/general-knowledge, science/technology, or question-answer category is approved. The repository OpenStax queue remains pending, and the conversation source queues remain pending at file-level/record-level stages. No training was started; v2 remains unchanged.

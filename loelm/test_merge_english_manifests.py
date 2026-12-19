@@ -25,7 +25,13 @@ def row(dataset, doc_id, category, content):
         "rights_review_status": "approved",
         "rights_reviewed_by": "human-reviewer",
         "rights_reviewed_on": "2026-12-19",
-        "rights_review_notes": "Test fixture; reviewed separately.",
+        "rights_review_notes": (
+            "License verification: verified; scope=document; evidence=https://example.org/license\n"
+            "Content completeness: complete; evidence=https://example.org/doc\n"
+            "Third-party rights: none; evidence=https://example.org/doc\n"
+            "Attribution verification: verified; evidence=https://example.org/doc\n"
+            "Commercial training use: permitted; evidence=https://example.org/license"
+        ),
         "split": "train",
         "notes": "Test fixture.",
     }

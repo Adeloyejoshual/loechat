@@ -18,6 +18,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+try:
+    from .validate_english_manifest import validate_rights_evidence
+except ImportError:
+    from validate_english_manifest import validate_rights_evidence
+
 QUEUE_REQUIRED = {
     "dataset_name", "document_id", "source_category", "source_url",
     "source_revision", "source_file", "source_file_sha256", "record_sha256",
@@ -101,9 +106,12 @@ def _validate_approval(row: dict[str, str], where: str) -> None:
     if row["attribution_required"].casefold() not in {"yes", "no"}:
         raise ValueError(f"{where}: attribution_required must be yes or no after review.")
     try:
-        date.fromisoformat(row["rights_reviewed_on"])
+        reviewed_on = date.fromisoformat(row["rights_reviewed_on"])
     except ValueError as error:
         raise ValueError(f"{where}: rights_reviewed_on must be YYYY-MM-DD.") from error
+    if reviewed_on > date.today():
+        raise ValueError(f"{where}: rights_reviewed_on cannot be in the future.")
+    validate_rights_evidence({**row, "license": row["reviewed_license"]}, where)
 
 
 def _render_text(record: dict[str, Any], where: str) -> bytes:

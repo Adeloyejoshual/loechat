@@ -31,9 +31,15 @@ def row_for(content: bytes) -> dict[str, str]:
         "permitted_use": "commercial",
         "attribution_required": "yes",
         "rights_review_status": "approved",
-        "rights_reviewed_by": "Human reviewer",
+        "rights_reviewed_by": "reviewer-test",
         "rights_reviewed_on": "2026-12-19",
-        "rights_review_notes": "Test fixture only.",
+        "rights_review_notes": (
+            "License verification: verified; scope=document; evidence=https://example.org/license\n"
+            "Content completeness: complete; evidence=https://example.org/dialogue-1\n"
+            "Third-party rights: none; evidence=https://example.org/dialogue-1\n"
+            "Attribution verification: verified; evidence=https://example.org/dialogue-1\n"
+            "Commercial training use: permitted; evidence=https://example.org/license"
+        ),
         "split": "train",
         "notes": "Fixture.",
     }
