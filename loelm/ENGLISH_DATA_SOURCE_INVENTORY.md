@@ -1,10 +1,10 @@
 # English training-data source inventory
 
-**Current decision: no source in this inventory has been promoted to the candidate training manifest.** The review queues are research artifacts only; they do not imply approval. The exact candidate manifest remains intentionally absent.
+**Current decision: the Lin Says slice is human-approved for limited supplemental use and exported into a source-specific manifest. No complete corpus has been promoted to the corpus-wide candidate training manifest. The other review queues remain pending.
 
 | Source | Potential role | Evidence and pinned version | Current disposition |
 | --- | --- | --- | --- |
-| Everyday English Conversations (Lin Says) | Small scripted dialogue/greeting supplement | CC BY 4.0 declared by source; repo revision `1c4a8ddfc5ea28c7b96c9040d1192996e5b0371b`; 1,482 scenes. Queue: `source_review_queues/lin_says_dialogue_pilot.csv` (36 records, six topics × three levels). | **Pending human rights, attribution, suitability and record review.** Scripted learning scenes, not verified spontaneous human dialogue. Text not kept in workspace. |
+| Everyday English Conversations (Lin Says) | Small scripted dialogue/greeting supplement | CC BY 4.0 declared by source; repo revision `1c4a8ddfc5ea28c7b96c9040d1192996e5b0371b`; 1,482 scenes. Queue: `source_review_queues/lin_says_dialogue_pilot.csv` (36 records, six topics × three levels). | **Human-approved and exported as a bounded supplemental slice on 2026-12-19**; reviewer name not provided, no exclusions specified. Scripted learning scenes, not verified spontaneous human dialogue. Source/prepared text is stored under ignored `loelm/data/`, not committed. |
 | OpenStax Precalculus 2e minibook | Small educational math text slice | Collection XML explicitly declares English and CC BY 4.0; repo revision `eb76b0c595fc7b94bd2dda67eef04f81e4abdcdb`. Queue: `source_review_queues/openstax_precalculus_review.csv` (12 chapters). | **Pending human chapter/embedded-content rights review.** Subject-specific math; not general modern English. Text not kept in workspace. |
 | SENSUS SFT v1.1 | Small synthetic tutoring fine-tuning supplement, after broad pretraining | Training README/manifest declare CC BY 4.0; repo revision `81b7410668262fdb35f41ce1f0d471d029450287`; training file SHA-256 `901bb013950c832c471fc2f9d3eaf9c912f6084b5655d9a3a4cbd29c472509e4`. Queue: `source_review_queues/sensus_math_tutor_review.csv` (24 records, two per standard). | **Pending human review.** Synthetic grade 4/5 math tutoring only. The repository's evaluation split is excluded from training. Text not kept in workspace. |
 | Databricks Dolly 15K | Possible human-written instruction data | Repository revision `e2d664ddf06e0723d818dc56d6c522ead4bd881d`; README says CC BY-SA, but does not specify a version in inspected material; records are separately hosted and were not examined. | **Not approved.** Exact data release, terms/version, individual rows and referenced text need review. See `DIALOGUE_DATA_SOURCE_REVIEW_DOLLY.md`. |
@@ -17,7 +17,7 @@ Even if every pending row passed human review, these leads would be capped suppl
 
 ## Required progression
 
-1. Complete independent human rights/provenance/suitability review of specific queued records; record a decision, reviewer, date, exact licence, permitted use, attribution obligation, and reasons for every included or excluded document.
+1. The 36 Lin Says dialogue records have been approved by the user for a bounded supplement; export them only after verifying the pinned source hashes. Complete human rights/provenance/suitability review of the remaining queues; record a decision, reviewer, date, exact licence, permitted use, attribution obligation, and reasons for every included or excluded document.
 2. Continue sourcing a larger rights-documented general-English base and genuine human instruction/conversation sources. Do not turn source-level claims or public availability into approvals.
 3. Only after approved rows exist, acquire pinned text, verify UTF-8 text hashes, run the fail-closed converters/validator, deduplicate and report category/source token shares. Keep all evaluation files and the public SENSUS evaluation split out of training.
 4. Freeze and independently review the expanded evaluations before any candidate training dispatch. Preserve v2 as the baseline.

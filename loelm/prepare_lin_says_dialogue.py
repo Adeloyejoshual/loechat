@@ -204,7 +204,9 @@ def prepare_approved_dialogue(source_jsonl: Path, review_queue: Path,
                 f"Scripted dialogue; topic={row['topic']}; level={row['level']}; "
                 f"source_file_sha256={sha256_bytes(raw)}; "
                 f"source_record_sha256={sha256_bytes(raw_record)}; "
-                f"attribution_required={row['attribution_required']}; preserve source attribution."
+                f"Attribution: Lin Says, Everyday English Conversations, {row['source_url']}; "
+                "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). "
+                "Changes: English-only extraction and speaker-label text formatting; preserve this attribution."
             )
             manifest_rows.append({
                 "dataset_name": row["dataset_name"], "document_id": row["document_id"],

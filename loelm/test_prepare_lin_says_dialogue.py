@@ -98,6 +98,8 @@ class PrepareApprovedDialogueTests(unittest.TestCase):
             for row in rows:
                 actual = hashlib.sha256((output / row["file_name"]).read_bytes()).hexdigest()
                 self.assertEqual(row["content_sha256"], actual)
+                self.assertIn("creativecommons.org/licenses/by/4.0/", row["notes"])
+                self.assertIn("English-only extraction", row["notes"])
 
     def test_source_file_hash_mismatch_refuses_export(self):
         with tempfile.TemporaryDirectory() as temporary:
