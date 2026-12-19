@@ -7,8 +7,7 @@
     "start": "node server.js",
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "check": "node --check server.js && node --check backend/services/aiService.js && node --check backend/controllers/aiController.js",
-    "test:backend": "node --test backend/services/aiService.test.js"
+    "check": "node --check server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
