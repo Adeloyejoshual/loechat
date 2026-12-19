@@ -83,7 +83,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add loelm/checkpoints/loelm-en-v2.pt loelm/checkpoints/evaluation-baseline.txt loelm/checkpoints/evaluation-v2.txt
+          sed -i 's/loelm-en-first.pt/loelm-en-v2.pt/' loelm/inference.py
+          git add loelm/inference.py loelm/checkpoints/loelm-en-v2.pt loelm/checkpoints/evaluation-baseline.txt loelm/checkpoints/evaluation-v2.txt
           if git diff --cached --quiet; then
             echo "No checkpoint changes to commit."
           else
