@@ -2,9 +2,11 @@
 
 ## Status
 
-This is a **collection specification**, not a claim that a new corpus has been assembled. `data_sources_en_candidate.csv` must be populated with pinned, rights-reviewed document records before the candidate workflow can run. The header-only `data_sources_en_candidate.template.csv` is not a valid dataset: the validator rejects empty manifests. The old `data_sources.csv` and classics corpus are baseline material, not a substitute for this broader collection.
+A **partial, non-trainable seed** is now recorded in `data_sources_en_candidate.csv`: 35 individually approved Lin Says scripted-dialogue documents with matching prepared-text SHA-256 hashes. It contains only `natural_dialogue` from one source, so it does **not** satisfy the required six-category coverage or source-diversity requirements below. The source-specific approved manifest lists 36 records; `checking-in-at-a-hotel` is excluded from this seed because the locally retained prepared text does not match its manifest SHA-256. Do not use that record until the pinned source text is re-reviewed/re-prepared and its hash matches.
 
-No training run should start until the document inventory, rights review, and independent tests are ready. Do not change the v2 architecture during this corpus-first phase.
+The validator passing confirms row completeness and declared approvals only; it is not a corpus-balance or legal-review result. Do not start training from this partial seed. The old `data_sources.csv` and classics corpus are baseline material, not a substitute for this broader collection.
+
+No training run should start until all six coverage categories, source caps, rights review, document-disjoint splits, and independent tests are ready. Do not change the v2 architecture during this corpus-first phase.
 
 ## Coverage to collect
 
@@ -55,6 +57,8 @@ The candidate manifest validator checks record completeness, English-only status
 ## Candidate files and current blocker
 
 - Template: `loelm/data_sources_en_candidate.template.csv`.
-- Required populated manifest path: `loelm/data_sources_en_candidate.csv`.
+- Partial manifest: `loelm/data_sources_en_candidate.csv` (35 approved Lin Says records only; validation is not corpus-level readiness).
+- Local text files: ignored `loelm/data/candidate_documents/`; verify their hashes against the manifest before any further preparation.
+- Source attribution: `loelm/data_sources_en_candidate.lin_says.ATTRIBUTION.md`.
 - Validator: `python -m loelm.validate_english_manifest --manifest loelm/data_sources_en_candidate.csv`.
-- Current status: the populated candidate manifest is intentionally absent because a pinned, per-document rights-reviewed subset has not been supplied/selected. The gated v2-improvement workflow must not be dispatched until the manifest, actual downloaded text, independent tests, and human-review results are ready.
+- Current status: **BLOCKED for training**. The partial manifest has one category and one source, lacks the other five required categories, and lacks reviewed contemporary instruction/QA data. OpenStax, SENSUS, Taskmaster, and EmpatheticDialogues remain pending human rights/suitability review or document-level queueing. Core evaluation files already meet the 30-case pilot target (30 language-quality, 30 multi-turn conversation, 30 factuality, 30 safety); they still need independent human content/coverage review before being treated as validated tests. No candidate was trained; preserve v2.
