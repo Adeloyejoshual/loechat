@@ -13,7 +13,7 @@
 
 ## Human review required
 
-For each module row, verify the exact document and collection license scope, author/copyright and attribution statement, whether text excerpts or embedded items have separate rights, applicability to model training and any eventual checkpoint distribution, and English/readability/suitability. Preserve attribution and CC BY 4.0 notices as required. Mark approval only after a human reviewer has completed and recorded the review. If third-party content cannot be separated or cleared, exclude that document.
+The user said they can review this queue; no approval has been given yet. For each module row, verify the exact document and collection licence scope, author/copyright and attribution statement, whether text excerpts or embedded items have separate rights, applicability to model training and any eventual checkpoint distribution, and English/readability/suitability. Preserve attribution and CC BY 4.0 notices as required. Fill `reviewed_license`, `permitted_use`, `attribution_required`, `rights_review_status`, `rights_reviewed_by`, `rights_reviewed_on`, and `rights_review_notes` only after review. Use one of the validator's permitted-use values (`commercial`, `permission-granted`, or `public-domain`) only if the reviewer has confirmed it for the intended use. If third-party content cannot be separated or cleared, exclude that chapter and record why.
 
 ## Dataset status
 
