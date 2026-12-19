@@ -6,8 +6,10 @@ files and writes one local corpus file.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import tempfile
 import unicodedata
 from pathlib import Path
@@ -99,24 +101,59 @@ def prepare_corpus(
             "limit. Use --max-bytes to raise the limit deliberately."
         )
 
-    seen: set[str] = set()
+    seen_paragraphs: set[str] = set()
+    seen_documents: set[str] = set()
     kept: list[str] = []
     original_characters = 0
     removed_duplicates = 0
+    duplicate_documents = 0
+    document_records = []
+    kept_paragraph_count = 0
 
     for path in files:
         raw = path.read_text(encoding="utf-8-sig")
         original_characters += len(raw)
         normalized = normalize_text(raw)
+        if not normalized:
+            continue
+        pieces = normalized.split("\n\n")
+        provided_id = re.fullmatch(r"<\|document id=([A-Za-z0-9_-]+)\|>", pieces[0])
+        if provided_id:
+            document_id = provided_id.group(1)
+            normalized = "\n\n".join(pieces[1:]).strip()
+            if not normalized:
+                continue
+        else:
+            normalized = normalized.strip()
+        document_hash = hashlib.sha256(
+            " ".join(normalized.split()).casefold().encode("utf-8")
+        ).hexdigest()
+        if document_hash in seen_documents:
+            duplicate_documents += 1
+            continue
+        seen_documents.add(document_hash)
+        if not provided_id:
+            document_id = hashlib.sha256(
+                f"{path.name}\0{document_hash}".encode("utf-8")
+            ).hexdigest()[:12]
+        kept.append(f"<|document id={document_id}|>")
+        document_records.append({
+            "document_id": document_id,
+            "source_file": path.name,
+            "content_sha256": document_hash,
+            "normalized_characters": len(normalized),
+            "split": "unspecified",
+        })
         for paragraph in normalized.split("\n\n"):
             paragraph = paragraph.strip()
             if not paragraph:
                 continue
-            if paragraph in seen:
+            if paragraph in seen_paragraphs:
                 removed_duplicates += 1
                 continue
-            seen.add(paragraph)
+            seen_paragraphs.add(paragraph)
             kept.append(paragraph)
+            kept_paragraph_count += 1
 
     corpus = "\n\n".join(kept).strip()
     if not corpus:
@@ -145,9 +182,13 @@ def prepare_corpus(
         "input_bytes": total_bytes,
         "original_characters": original_characters,
         "output_characters": output_characters,
-        "paragraphs_kept": len(kept),
+        "documents_kept": len(document_records),
+        "duplicate_documents_removed": duplicate_documents,
+        "paragraphs_kept": kept_paragraph_count,
         "duplicate_paragraphs_removed": removed_duplicates,
+        "document_records": document_records,
         "output_bytes": output.stat().st_size,
+        "output_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
         "output": str(output.resolve()),
     }
 

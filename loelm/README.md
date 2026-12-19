@@ -114,18 +114,30 @@ or confidential customer information.
 From the repository root:
 
 ```bash
-python -m loelm.train --data loelm/data/training.txt --device cpu --steps 200
+python -m loelm.train --data loelm/data/training.txt --data-manifest loelm/data/corpus_report.json --device cpu --steps 200
 ```
 
 For a smaller first test, reduce the context and model dimensions:
 
 ```bash
-python -m loelm.train --data loelm/data/training.txt --device cpu --steps 20 --sequence-length 32 --embedding-dimension 32 --attention-heads 4 --layers 1 --batch-size 2
+python -m loelm.train --data loelm/data/training.txt --data-manifest loelm/data/corpus_report.json --device cpu --steps 20 --sequence-length 32 --embedding-dimension 32 --attention-heads 4 --layers 1 --batch-size 2
 ```
 
-The script reports training and validation loss and saves a checkpoint to
-`loelm/checkpoints/loelm-small.pt` by default. Checkpoints are local output
-files and are not committed to Git.
+The script reports training and validation loss at each evaluation interval
+and saves the checkpoint with the lowest observed validation loss to
+`loelm/checkpoints/loelm-small.pt` by default. Always provide `--data-manifest`;
+the checkpoint records hashes for the corpus, source manifest, optional
+initial checkpoint, code revision when available, learning rate, run settings,
+best validation loss, and best checkpoint step. Training refuses to overwrite
+an existing checkpoint; choose a new filename for each candidate. To continue a compatible model from its weights, pass
+`--init-checkpoint path/to/model.pt`; this warm-starts the model with a fresh
+optimizer and counts the requested `--steps` as additional training steps. The
+starting checkpoint is evaluated too, so continued training never discards it
+when later validation loss is worse. The model configuration can be scaled with
+`--embedding-dimension`, `--attention-heads`, and `--layers`, but increase one
+factor at a time and compare held-out results and resource use; more parameters
+or steps do not guarantee better quality. Checkpoints are local output files
+and are not committed to Git.
 
 A falling training loss is a useful basic signal, but it does not prove that
 the model can answer questions well. Compare validation loss, inspect
@@ -142,11 +154,52 @@ python -m loelm.evaluate --data loelm/data/training.txt --checkpoint loelm/check
 ```
 
 The report includes held-out next-token loss, perplexity, and the number of
-target tokens scored. Lower validation loss/perplexity can indicate better
-next-token prediction on that dataset, but these numbers do not prove that
-LoeLM is a helpful assistant or that it generalizes to unfamiliar topics.
-Use a separate, representative test corpus that was not used for training
-when making a stronger quality assessment.
+target tokens scored. By default, it evaluates the final 10% of the input; pass
+`--full-data` when the input is a separate, dedicated test corpus to score every
+token in it. Lower validation loss/perplexity can indicate better next-token
+prediction on that dataset, but these numbers do not prove that LoeLM is a
+helpful assistant or that it generalizes to unfamiliar topics. Use a separate,
+representative test corpus that was not used for training when making a
+stronger quality assessment.
+
+## Train a tokenizer from approved data
+
+The experimental byte-level BPE tokenizer is learned locally from the training
+split; it downloads no pretrained vocabulary or model weights. The checkpoint
+stores its tokenizer definition, so evaluation and inference use the exact same
+token IDs.
+
+```bash
+python -m loelm.train_tokenizer \
+  --data loelm/data/training.txt \
+  --output loelm/checkpoints/tokenizer.json \
+  --vocab-size 2048
+
+python -m loelm.train \
+  --data loelm/data/training.txt \
+  --data-manifest loelm/data/corpus_report.json \
+  --tokenizer loelm/checkpoints/tokenizer.json \
+  --output loelm/checkpoints/loelm-bpe.pt \
+  --device cpu --steps 3000 \
+  --embedding-dimension 96 --attention-heads 4 --layers 3
+```
+
+## Reproducible English candidate experiment
+
+`prepare_classics.py` builds a provenance report, training corpus, and whole-book
+held-out test set from the pinned multilingual-classics-markdown collection.
+`create_instruction_data.py` generates all supported two-digit arithmetic
+facts with independent fact-level validation/test splits plus a small first-party
+chat seed set; `finetune.py` masks prompt tokens and trains only on assistant
+responses. Read `EXPERIMENT_REPORT.md` for
+licensing caveats and measured results. The manual
+`LoeLM English BPE and instruction pilot` workflow runs the tokenizer, base
+model, fine-tuning, and held-out evaluations and uploads temporary artifacts.
+The unbalanced exhaustive fine-tune scored only 0.82% exact results on held-out
+arithmetic and failed simple conversation prompts. Reserving 12.5% of batches
+for conversation examples made greetings somewhat more relevant but awkward or
+contradictory, and lowered arithmetic accuracy to 0.50%. Neither checkpoint is
+a usable assistant; do not deploy either.
 
 To inspect a short generation sample:
 
@@ -155,4 +208,10 @@ python -m loelm.evaluate --data loelm/data/training.txt --checkpoint loelm/check
 ```
 
 A randomly initialized or barely trained checkpoint may produce meaningless
-text. Do not deploy it to users as an AI assistant.
+text. Do not deploy it to users as an AI assistant. Treat validation loss as a
+model-selection signal, not a safety or capability score. Keep a separate test
+corpus that is never used for training or checkpoint selection, review generated
+samples, and compare every candidate to the current best before promoting it.
+The inference module can load a local checkpoint, but this research prototype
+has no automatic production promotion/deployment process. Do not replace a
+serving model solely because training completed or loss decreased.

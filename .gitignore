@@ -1,4 +1,7 @@
 node_modules/
+.venv/
+__pycache__/
+*.py[cod]
 .env
 .env.*
 !.env.example
@@ -10,3 +13,5 @@ coverage/
 # LoeLM local training data and generated model files
 loelm/data/
 loelm/checkpoints/
+loelm/reviewer_batches/
+loelm/private_review_keys/

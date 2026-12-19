@@ -1,0 +1,139 @@
+name: Archived LoeLM classics pilot (explicit research-only gate)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_legacy_classics_pilot:
+        description: "This narrow literary/synthetic pilot failed real-prompt evaluation. Do not run it as a capability experiment."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  train-and-evaluate:
+    if: ${{ inputs.run_legacy_classics_pilot }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: loelm/requirements.txt
+
+      - name: Install LoeLM dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r loelm/requirements.txt
+
+      - name: Fetch pinned CC0 classics source
+        run: |
+          set -euo pipefail
+          mkdir -p loelm/data/source
+          curl --fail --location --retry 3 \
+            https://codeload.github.com/tideswellgroup/multilingual-classics-markdown/zip/9b46e42725b2a7409d057eed93498682a3801099 \
+            --output loelm/data/source/corpus.zip
+          unzip -q loelm/data/source/corpus.zip -d loelm/data/source
+
+      - name: Prepare reproducible train and held-out test corpora
+        run: |
+          python -m loelm.prepare_classics \
+            --corpus-root loelm/data/source/multilingual-classics-markdown-9b46e42725b2a7409d057eed93498682a3801099 \
+            --output-dir loelm/data/classics
+
+      - name: Train LoeLM BPE vocabulary from training split only
+        run: |
+          python -m loelm.train_tokenizer \
+            --data loelm/data/classics/training.txt \
+            --output loelm/data/classics/tokenizer.json \
+            --vocab-size 2048 \
+            --min-frequency 2 | tee loelm/checkpoints/tokenizer.log
+
+      - name: Train candidate from random initialization
+        run: |
+          set -o pipefail
+          python -m loelm.train \
+            --data loelm/data/classics/training.txt \
+            --data-manifest loelm/data/classics/corpus_report.json \
+            --tokenizer loelm/data/classics/tokenizer.json \
+            --output loelm/checkpoints/loelm-en-bpe-candidate.pt \
+            --device cpu \
+            --steps 3000 \
+            --batch-size 4 \
+            --sequence-length 128 \
+            --embedding-dimension 96 \
+            --attention-heads 4 \
+            --layers 3 \
+            --eval-interval 150 \
+            --eval-batches 20 \
+            --seed 51 | tee loelm/checkpoints/training.log
+
+      - name: Evaluate all tokens in the separate held-out book
+        run: |
+          set -o pipefail
+          python -m loelm.evaluate \
+            --data loelm/data/classics/test.txt \
+            --checkpoint loelm/checkpoints/loelm-en-bpe-candidate.pt \
+            --device cpu \
+            --full-data \
+            --sample-prompt "Anne said" \
+            --sample-tokens 80 | tee loelm/checkpoints/evaluation.json
+
+      - name: Generate first-party instruction pilot data
+        run: |
+          python -m loelm.create_instruction_data \
+            --output-dir loelm/data/instructions \
+            --seed 8102 | tee loelm/checkpoints/instruction-data.log
+
+      - name: Fine-tune only on assistant answer tokens
+        run: |
+          set -o pipefail
+          python -m loelm.finetune \
+            --base-checkpoint loelm/checkpoints/loelm-en-bpe-candidate.pt \
+            --train-data loelm/data/instructions/train.jsonl \
+            --validation-data loelm/data/instructions/validation.jsonl \
+            --data-manifest loelm/data/instructions/dataset_report.json \
+            --output loelm/checkpoints/loelm-en-instruction-pilot.pt \
+            --device cpu \
+            --steps 3000 \
+            --batch-size 16 \
+            --sequence-length 128 \
+            --learning-rate 0.0001 \
+            --conversation-fraction 0.125 \
+            --eval-interval 200 \
+            --eval-batches 20 \
+            --seed 8104 | tee loelm/checkpoints/instruction-training.log
+
+      - name: Evaluate arithmetic and held-out chat examples
+        run: |
+          set -o pipefail
+          python -m loelm.evaluate_instruction \
+            --checkpoint loelm/checkpoints/loelm-en-instruction-pilot.pt \
+            --data loelm/data/instructions/test.jsonl \
+            --device cpu | tee loelm/checkpoints/instruction-evaluation.json
+
+      - name: Upload candidate weights, tokenizer, and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: loelm-english-bpe-candidate
+          path: |
+            loelm/checkpoints/loelm-en-bpe-candidate.pt
+            loelm/checkpoints/loelm-en-instruction-pilot.pt
+            loelm/checkpoints/tokenizer.log
+            loelm/checkpoints/training.log
+            loelm/checkpoints/evaluation.json
+            loelm/checkpoints/instruction-data.log
+            loelm/checkpoints/instruction-training.log
+            loelm/checkpoints/instruction-evaluation.json
+            loelm/data/classics/tokenizer.json
+            loelm/data/classics/corpus_report.json
+            loelm/data/instructions/dataset_report.json
+          if-no-files-found: error
+          retention-days: 30

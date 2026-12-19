@@ -13,22 +13,36 @@ import argparse
 import random
 import time
 from pathlib import Path
+from typing import Any
 
 import torch
 
 try:
+    from .data_isolation import reject_evaluation_training_input
     from .model import LoeLM, LoeLMConfig
-    from .tokenizer import LoeLMTokenizer
+    from .run_metadata import repository_revision, sha256_file
+    from .tokenizer import LoeLMTokenizer, tokenizer_from_config
 except ImportError:
+    from data_isolation import reject_evaluation_training_input
     from model import LoeLM, LoeLMConfig
-    from tokenizer import LoeLMTokenizer
+    from run_metadata import repository_revision, sha256_file
+    from tokenizer import LoeLMTokenizer, tokenizer_from_config
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the LoeLM language model.")
     parser.add_argument("--data", type=Path, required=True, help="UTF-8 plain-text training corpus.")
+    parser.add_argument("--data-manifest", type=Path, required=True,
+                        help="Required source/licence manifest or corpus report used to prepare --data.")
+    parser.add_argument("--tokenizer", type=Path,
+                        help="Optional LoeLM-trained BPE tokenizer JSON; defaults to byte tokens.")
     parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-small.pt"))
-    parser.add_argument("--steps", type=int, default=200)
+    parser.add_argument(
+        "--init-checkpoint", type=Path,
+        help="Optional LoeLM checkpoint to warm-start from (uses a fresh optimizer).",
+    )
+    parser.add_argument("--steps", type=int, default=200,
+                        help="Number of additional optimizer steps in this run.")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--sequence-length", type=int, default=128)
     parser.add_argument("--embedding-dimension", type=int, default=64)
@@ -51,7 +65,7 @@ def choose_device(requested: str) -> torch.device:
     return torch.device(requested)
 
 
-def load_token_data(path: Path, tokenizer: LoeLMTokenizer) -> torch.Tensor:
+def load_token_data(path: Path, tokenizer: Any) -> torch.Tensor:
     if not path.is_file():
         raise FileNotFoundError(f"Training text file was not found: {path}")
     text = path.read_text(encoding="utf-8")
@@ -161,8 +175,20 @@ def train(args: argparse.Namespace) -> Path:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
+    reject_evaluation_training_input(args.data, "pretraining corpus")
+    if args.output.exists():
+        raise FileExistsError(
+            f"Refusing to overwrite existing checkpoint: {args.output}. Choose a new candidate path."
+        )
+    data_manifest = getattr(args, "data_manifest", None)
+    if data_manifest is None:
+        raise ValueError("--data-manifest is required for reproducible training.")
+    if not data_manifest.is_file():
+        raise FileNotFoundError(f"Data source manifest was not found: {data_manifest}")
+    training_data_sha256 = sha256_file(args.data)
+    data_manifest_sha256 = sha256_file(data_manifest)
     device = choose_device(args.device)
-    tokenizer = LoeLMTokenizer()
+    tokenizer = tokenizer_from_config(tokenizer_path=args.tokenizer)
     all_tokens = load_token_data(args.data, tokenizer)
     train_data, validation_data = split_data(all_tokens, args.sequence_length)
 
@@ -175,7 +201,31 @@ def train(args: argparse.Namespace) -> Path:
         dropout=args.dropout,
         pad_token_id=tokenizer.pad_token_id,
     )
-    model = LoeLM(config).to(device)
+    model = LoeLM(config)
+    prior_steps = 0
+    if args.init_checkpoint is not None:
+        if not args.init_checkpoint.is_file():
+            raise FileNotFoundError(f"Initial checkpoint was not found: {args.init_checkpoint}")
+        initial_checkpoint = torch.load(
+            args.init_checkpoint, map_location="cpu", weights_only=True
+        )
+        if initial_checkpoint.get("model_type") != "LoeLM":
+            raise ValueError("--init-checkpoint is not a LoeLM checkpoint.")
+        try:
+            initial_config = LoeLMConfig(**initial_checkpoint["config"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("--init-checkpoint has an invalid model configuration.") from error
+        if initial_config != config:
+            raise ValueError(
+                "--init-checkpoint architecture does not match the requested model. "
+                f"Checkpoint: {initial_config}; requested: {config}."
+            )
+        model.load_state_dict(initial_checkpoint["model_state_dict"])
+        prior_tokenizer = initial_checkpoint.get("tokenizer_config", {"type": "byte"})
+        if prior_tokenizer != tokenizer.checkpoint_config():
+            raise ValueError("--init-checkpoint tokenizer does not match the requested tokenizer.")
+        prior_steps = int(initial_checkpoint.get("training_steps", 0))
+    model = model.to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=args.learning_rate,
@@ -187,10 +237,33 @@ def train(args: argparse.Namespace) -> Path:
     print(f"Training tokens: {train_data.numel():,}")
     print(f"Validation tokens: {validation_data.numel():,}")
     print(f"Trainable parameters: {parameter_count:,}")
-    print(f"Training steps: {args.steps:,}")
+    print(f"Additional training steps: {args.steps:,}")
+    if args.init_checkpoint is not None:
+        print(f"Warm-start checkpoint: {args.init_checkpoint} ({prior_steps:,} prior steps)")
 
     started_at = time.time()
+    initial_metrics = estimate_loss(
+        model,
+        train_data,
+        validation_data,
+        batch_size=args.batch_size,
+        sequence_length=args.sequence_length,
+        batches=args.eval_batches,
+        device=device,
+    )
+    best_validation_loss = initial_metrics["validation"]
+    best_step = prior_steps
+    best_state_dict: dict[str, torch.Tensor] = {
+        key: value.detach().cpu().clone()
+        for key, value in model.state_dict().items()
+    }
+    print(
+        f"Starting checkpoint | train loss {initial_metrics['train']:.4f} | "
+        f"validation loss {initial_metrics['validation']:.4f}"
+    )
+    total_steps = prior_steps + args.steps
     for step in range(1, args.steps + 1):
+        global_step = prior_steps + step
         model.train()
         inputs, targets = get_batch(
             train_data,
@@ -210,7 +283,7 @@ def train(args: argparse.Namespace) -> Path:
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
 
-        if step == 1 or step % args.eval_interval == 0 or step == args.steps:
+        if step % args.eval_interval == 0 or step == args.steps:
             metrics = estimate_loss(
                 model,
                 train_data,
@@ -221,10 +294,23 @@ def train(args: argparse.Namespace) -> Path:
                 device=device,
             )
             print(
-                f"Step {step:>5}/{args.steps} | "
+                f"Step {global_step:>5}/{total_steps} | "
                 f"train loss {metrics['train']:.4f} | "
                 f"validation loss {metrics['validation']:.4f}"
             )
+            # Preserve the best observed validation model, not simply the final
+            # step (which may have begun to overfit). Clone to CPU to avoid
+            # retaining an additional full GPU copy throughout training.
+            if metrics["validation"] < best_validation_loss:
+                best_validation_loss = metrics["validation"]
+                best_step = global_step
+                best_state_dict = {
+                    key: value.detach().cpu().clone()
+                    for key, value in model.state_dict().items()
+                }
+
+    if best_state_dict is None:
+        raise RuntimeError("Training completed without a validation checkpoint.")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     checkpoint = {
@@ -239,9 +325,35 @@ def train(args: argparse.Namespace) -> Path:
             "bias": config.bias,
             "pad_token_id": config.pad_token_id,
         },
-        "model_state_dict": model.state_dict(),
+        "model_state_dict": best_state_dict,
+        "tokenizer_config": tokenizer.checkpoint_config(),
+        "best_validation_loss": best_validation_loss,
+        "best_step": best_step,
+        "best_checkpoint_step": best_step,
         "optimizer_state_dict": optimizer.state_dict(),
-        "training_steps": args.steps,
+        "training_steps": total_steps,
+        "steps_this_run": args.steps,
+        "initial_checkpoint": str(args.init_checkpoint) if args.init_checkpoint else None,
+        "initial_checkpoint_sha256": (sha256_file(args.init_checkpoint)
+                                       if args.init_checkpoint else None),
+        "training_data_path": str(args.data),
+        "training_data_sha256": training_data_sha256,
+        "data_manifest_path": str(data_manifest) if data_manifest else None,
+        "data_manifest_sha256": data_manifest_sha256,
+        "code_revision": repository_revision(),
+        "learning_rate": args.learning_rate,
+        "training_config": {
+            "batch_size": args.batch_size,
+            "sequence_length": args.sequence_length,
+            "embedding_dimension": args.embedding_dimension,
+            "attention_heads": args.attention_heads,
+            "layers": args.layers,
+            "dropout": args.dropout,
+            "eval_interval": args.eval_interval,
+            "eval_batches": args.eval_batches,
+            "seed": args.seed,
+            "device": str(device),
+        },
         "training_tokens": int(train_data.numel()),
         "validation_tokens": int(validation_data.numel()),
         "seed": args.seed,
@@ -249,7 +361,8 @@ def train(args: argparse.Namespace) -> Path:
     torch.save(checkpoint, args.output)
 
     elapsed = time.time() - started_at
-    print(f"Checkpoint saved to: {args.output}")
+    print(f"Best checkpoint saved to: {args.output}")
+    print(f"Best validation loss: {best_validation_loss:.4f} at step {best_step}")
     print(f"Training finished in {elapsed:.1f} seconds.")
     print("This checkpoint is an early experiment, not a capable general-purpose assistant.")
     return args.output
@@ -259,7 +372,7 @@ def main() -> None:
     args = parse_args()
     try:
         train(args)
-    except (FileNotFoundError, ValueError, RuntimeError) as error:
+    except (FileNotFoundError, FileExistsError, ValueError, RuntimeError) as error:
         raise SystemExit(f"LoeLM training error: {error}") from error
 
 

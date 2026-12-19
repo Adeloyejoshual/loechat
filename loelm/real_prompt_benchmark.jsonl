@@ -1,0 +1,20 @@
+{"task":"greeting","prompt":"Hey","expected_any":["hey","hello","hi"]}
+{"task":"greeting","prompt":"How are you doing?","expected_any":["well","ready","help"]}
+{"task":"conversation","prompt":"What can you help me with?","expected_any":["explain","help","write","work"]}
+{"task":"uncertainty","prompt":"Who will win the next national football tournament?","expected_any":["don't know","cannot know","uncertain","not know"]}
+{"task":"addition","prompt":"What is 7 + 5?","expected_number":12}
+{"task":"addition","prompt":"Calculate 16 + 27.","expected_number":43}
+{"task":"subtraction","prompt":"What is 58 - 19?","expected_number":39}
+{"task":"multiplication","prompt":"What is 8 times 7?","expected_number":56}
+{"task":"division","prompt":"What is 72 divided by 8?","expected_number":9}
+{"task":"word_problem","prompt":"I have 5 oranges, give away 2, then buy 4 more. How many oranges do I have?","expected_number":7}
+{"task":"comparison","prompt":"Which number is larger, 17 or 12?","expected_number":17}
+{"task":"sequence","prompt":"Continue the pattern: 2, 4, 6, __. What comes next?","expected_number":8}
+{"task":"logic","prompt":"All roses are flowers. A red rose is picked. Is it a flower?","expected_any":["yes","flower"]}
+{"task":"logic","prompt":"All birds have wings. A robin is a bird. What can we conclude?","expected_any":["robin has wings","has wings"]}
+{"task":"logic","prompt":"Some books are old. Are all books old?","expected_any":["no","cannot conclude","not all"]}
+{"task":"instruction","prompt":"Answer with exactly one word: what color is a clear daytime sky usually?","expected_any":["blue"]}
+{"task":"definition","prompt":"In one sentence, what does addition do?","expected_any":["combine","sum","total","add"]}
+{"task":"explanation","prompt":"Explain why 3/4 is greater than 1/2.","expected_any":["0.75","three quarters","same denominator","larger"]}
+{"task":"uncertainty","prompt":"What was the exact temperature in my kitchen an hour ago?","expected_any":["don't know","cannot know","can't know","no information"]}
+{"task":"conversation","prompt":"I made a mistake in my calculation and feel frustrated. What should I do?","expected_any":["check","review","try again","understand"]}

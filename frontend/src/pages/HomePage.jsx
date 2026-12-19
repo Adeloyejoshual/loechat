@@ -6,21 +6,13 @@ import MessageList from "../components/MessageList.jsx";
 import ChatComposer from "../components/ChatComposer.jsx";
 import AuthModal from "../components/AuthModal.jsx";
 import SourceReviewWorkspace from "../components/SourceReviewWorkspace.jsx";
-import {
-  getCurrentUser,
-  loginUser,
-  logoutUser,
-  registerUser,
-  TOKEN_KEY
-} from "../services/authService.js";
+import { getCurrentUser, loginUser, logoutUser, registerUser, TOKEN_KEY } from "../services/authService.js";
 
 const API_BASE = "/api";
-
 const initialMessage = {
   id: "welcome",
   role: "assistant",
-  content:
-    "Hello! I'm LoeChat AI. I'm being prepared to become your personal AI assistant. What would you like to explore?"
+  content: "Hello! I'm LoeChat AI. I'm being prepared to become your personal AI assistant. What would you like to explore?"
 };
 
 async function apiRequest(path, options = {}) {
@@ -53,11 +45,7 @@ export default function HomePage() {
   const [authError, setAuthError] = useState("");
   const [authSuccess, setAuthSuccess] = useState("");
   const [user, setUser] = useState(null);
-  const [authForm, setAuthForm] = useState({
-    name: "",
-    email: "",
-    password: ""
-  });
+  const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -65,11 +53,7 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    if (!sessionStorage.getItem(TOKEN_KEY)) {
-      return () => {
-        active = false;
-      };
-    }
+    if (!sessionStorage.getItem(TOKEN_KEY)) return () => { active = false; };
 
     getCurrentUser()
       .then(currentUser => {
@@ -79,9 +63,7 @@ export default function HomePage() {
         if (active) setUser(null);
       });
 
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -91,9 +73,7 @@ export default function HomePage() {
       setConversations([]);
       setActiveConversationId(null);
       setMessages([initialMessage]);
-      return () => {
-        active = false;
-      };
+      return () => { active = false; };
     }
 
     setHistoryLoading(true);
@@ -102,17 +82,13 @@ export default function HomePage() {
         if (active) setConversations(data.conversations || []);
       })
       .catch(err => {
-        if (active) {
-          setError(`Could not load chat history: ${err.message}`);
-        }
+        if (active) setError(`Could not load chat history: ${err.message}`);
       })
       .finally(() => {
         if (active) setHistoryLoading(false);
       });
 
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [user?.id]);
 
   function updateAuthForm(event) {
@@ -129,14 +105,11 @@ export default function HomePage() {
     setAuthSuccess("");
 
     try {
-      const credentials = {
-        email: authForm.email,
-        password: authForm.password
-      };
-      const data =
-        authMode === "register"
-          ? await registerUser(authForm)
-          : await loginUser(credentials);
+      const credentials = { email: authForm.email, password: authForm.password };
+      const data = authMode === "register"
+        ? await registerUser(authForm)
+        : await loginUser(credentials);
+
 
       setUser(data.user);
       setAuthForm({ name: "", email: "", password: "" });
@@ -209,9 +182,7 @@ export default function HomePage() {
     setSidebarOpen(false);
 
     try {
-      const data = await apiRequest(
-        `/conversations/${conversationId}/messages`
-      );
+      const data = await apiRequest(`/conversations/${conversationId}/messages`);
       setActiveConversationId(data.conversation.id);
       const loadedMessages = (data.messages || []).map(message => ({
         id: message.id,
@@ -230,12 +201,8 @@ export default function HomePage() {
   async function archiveConversation(conversationId, event) {
     event.stopPropagation();
     try {
-      await apiRequest(`/conversations/${conversationId}`, {
-        method: "DELETE"
-      });
-      setConversations(previous =>
-        previous.filter(item => item.id !== conversationId)
-      );
+      await apiRequest(`/conversations/${conversationId}`, { method: "DELETE" });
+      setConversations(previous => previous.filter(item => item.id !== conversationId));
       if (activeConversationId === conversationId) {
         setActiveConversationId(null);
         setMessages([initialMessage]);
@@ -270,10 +237,7 @@ export default function HomePage() {
         });
         conversationId = created.conversation.id;
         setActiveConversationId(conversationId);
-        setConversations(previous => [
-          created.conversation,
-          ...previous
-        ]);
+        setConversations(previous => [created.conversation, ...previous]);
       }
 
       const generated = await apiRequest(
@@ -285,10 +249,7 @@ export default function HomePage() {
             history: messages
               .filter(item => item.id !== "welcome")
               .slice(-6)
-              .map(item => ({
-                role: item.role,
-                content: item.content
-              }))
+              .map(item => ({ role: item.role, content: item.content }))
           })
         }
       );
@@ -316,10 +277,7 @@ export default function HomePage() {
           updated_at: new Date().toISOString(),
           last_message: generated.assistantMessage.content
         };
-        return [
-          updated,
-          ...previous.filter(item => item.id !== conversationId)
-        ];
+        return [updated, ...previous.filter(item => item.id !== conversationId)];
       });
     } catch (err) {
       setError(`Your message could not be saved: ${err.message}`);
@@ -362,48 +320,28 @@ export default function HomePage() {
       <main className="main-panel">
         <TopBar
           user={user}
-          pageTitle={
-            view === "source-review" ? "Training data review" : "LoeChat AI"
-          }
+          pageTitle={view === "source-review" ? "Training data review" : "LoeChat AI"}
           onOpenMenu={() => setSidebarOpen(true)}
           onSignIn={() => openAuth("login")}
           onLogout={logout}
         />
 
-        {authSuccess && (
-          <div className="auth-toast" role="status">
-            {authSuccess}
-          </div>
-        )}
+        {authSuccess && <div className="auth-toast" role="status">{authSuccess}</div>}
 
         {view === "source-review" ? (
-          <SourceReviewWorkspace
-            user={user}
-            onBack={() => setView("chat")}
-          />
+          <SourceReviewWorkspace user={user} onBack={() => setView("chat")} />
         ) : (
           <>
             {messages.length === 1 && messages[0].id === "welcome" && (
-              <button
-                className="home-review-banner"
-                type="button"
-                onClick={openSourceReview}
-              >
-                <span className="home-review-icon" aria-hidden="true">
-                  ▤
-                </span>
+              <button className="home-review-banner" type="button" onClick={openSourceReview}>
+                <span className="home-review-icon" aria-hidden="true">▤</span>
                 <span className="home-review-copy">
                   <strong>Review OpenStax chapters</strong>
-                  <small>
-                    Help review source rights · No sign-in required
-                  </small>
+                  <small>Help review source rights · No sign-in required</small>
                 </span>
-                <span className="home-review-arrow" aria-hidden="true">
-                  →
-                </span>
+                <span className="home-review-arrow" aria-hidden="true">→</span>
               </button>
             )}
-
             <section className="chat-area">
               {messages.length === 1 && messages[0].id === "welcome" ? (
                 <WelcomeScreen onChooseSuggestion={setInput} />
