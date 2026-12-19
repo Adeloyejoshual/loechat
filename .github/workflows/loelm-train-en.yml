@@ -35,6 +35,12 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r loelm/requirements.txt
 
+      - name: Validate document-level English rights manifest
+        run: |
+          python -m loelm.validate_english_manifest \
+            --manifest loelm/data_sources_en_candidate.csv \
+            | tee loelm/checkpoints/english-manifest-validation.json
+
       - name: Download reviewed English training text
         run: |
           python -m loelm.download_data \
@@ -87,6 +93,7 @@ jobs:
           name: loelm-en-v2-improved-candidate
           path: |
             loelm/checkpoints/loelm-en-v2-improved.pt
+            loelm/checkpoints/english-manifest-validation.json
             loelm/checkpoints/download-report.json
             loelm/checkpoints/corpus-preparation-report.json
             loelm/checkpoints/training-v2-improved.log
