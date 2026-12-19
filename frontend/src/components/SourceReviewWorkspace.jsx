@@ -1,50 +1,122 @@
 import { useEffect, useMemo, useState } from "react";
-import queueCsv from "../../../loelm/source_review_queues/openstax_precalculus_review.csv?raw";
 
-const STORAGE_PREFIX = "loechat-openstax-review-v1";
-const USE_OPTIONS = ["commercial", "permission-granted", "public-domain"];
+const STORAGE_KEY = "loechat-openstax-review-v1:shared-device";
+const PERMITTED_USES = ["commercial", "permission-granted", "public-domain"];
+const REVIEW_STATUSES = ["approved", "excluded"];
+const SOURCE_REVISION = "eb76b0c595fc7b94bd2dda67eef04f81e4abdcdb";
+const DECLARED_LICENSE = "CC BY 4.0 (collection metadata; pending human verification)";
 
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let field = "";
-  let quoted = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const character = text[index];
-    if (quoted) {
-      if (character === '"' && text[index + 1] === '"') {
-        field += '"';
-        index += 1;
-      } else if (character === '"') {
-        quoted = false;
-      } else {
-        field += character;
-      }
-    } else if (character === '"') {
-      quoted = true;
-    } else if (character === ",") {
-      row.push(field);
-      field = "";
-    } else if (character === "\n") {
-      row.push(field.replace(/\r$/, ""));
-      rows.push(row);
-      row = [];
-      field = "";
-    } else {
-      field += character;
-    }
+// Metadata only: chapter text is never bundled, fetched, or retained here.
+const CHAPTERS = [
+  {
+    document_id: "m49334",
+    title: "Introduction to Polynomial and Rational Functions",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49334/index.cnxml`,
+    record_sha256: "d821433b7053c0fb145fe34ef0ba5c667e4af7ba9bd1d4deeb6aba4da6add3c1",
+    source_size_bytes: 1807
+  },
+  {
+    document_id: "m49335",
+    title: "Complex Numbers",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49335/index.cnxml`,
+    record_sha256: "92218cbbadb2f67c958b3f0b1fe563c17e815f17c3907c7ecfd8896094522e94",
+    source_size_bytes: 105698
+  },
+  {
+    document_id: "m49337",
+    title: "Quadratic Functions",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49337/index.cnxml`,
+    record_sha256: "06ad4deeac004562846a0d8538f28e162f263cefb8d7838cea6146621bcf80fc",
+    source_size_bytes: 186124
+  },
+  {
+    document_id: "m49346",
+    title: "Power Functions and Polynomial Functions",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49346/index.cnxml`,
+    record_sha256: "25004755fc7f4649afc8126939009d0a4043e7f50245d54526bb9dc0f3d93322",
+    source_size_bytes: 162837
+  },
+  {
+    document_id: "m49347",
+    title: "Graphs of Polynomial Functions",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49347/index.cnxml`,
+    record_sha256: "6d76e4646b68282458e7b6334b7e7113069bd0f7ea629497d6da04f676bbfbf5",
+    source_size_bytes: 187720
+  },
+  {
+    document_id: "m49348",
+    title: "Dividing Polynomials",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49348/index.cnxml`,
+    record_sha256: "ebafeedea3d15463a1fb8d96a3fd403aab0c02e93cca9bda0e57e0f6ea6c9e2c",
+    source_size_bytes: 107903
+  },
+  {
+    document_id: "m49349",
+    title: "Zeros of Polynomial Functions",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49349/index.cnxml`,
+    record_sha256: "71de592d8c77aa49bd4d17511a1c50a6a7810c3ccc91ba8fc39fcd61c7cb2bc7",
+    source_size_bytes: 176664
+  },
+  {
+    document_id: "m49351",
+    title: "Rational Functions",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49351/index.cnxml`,
+    record_sha256: "e7d2454001b205158b124499f369e9e2a2df8792367b52db9ad2f5ecd26972746",
+    source_size_bytes: 218424
+  },
+  {
+    document_id: "m49352",
+    title: "Inverses and Radical Functions",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49352/index.cnxml`,
+    record_sha256: "cae1e524223bb7481b60f1f7aa1fda89f80b2335cb3dcd01179e4a47d6cbfdf1",
+    source_size_bytes: 140108
+  },
+  {
+    document_id: "m49353",
+    title: "Modeling Using Variation",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49353/index.cnxml`,
+    record_sha256: "0fe168f3d7b52c8bbc991bb0b9bcd6ca5d90ab8b8932a9997abe8291fd2e2b22",
+    source_size_bytes: 141521
+  },
+  {
+    document_id: "m49369",
+    title: "Introduction to Trigonometric Functions",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49369/index.cnxml`,
+    record_sha256: "55c5154871b1dc5cd79a1f8ff470dfb137db9e3780b54efa52d96d2f9fc3ed92",
+    source_size_bytes: 1964
+  },
+  {
+    document_id: "m49402",
+    title: "Introduction to Further Applications of Trigonometry",
+    source_url: `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/modules/m49402/index.cnxml`,
+    record_sha256: "6a9987cc9d52dbad2f5ecd2697274604a57777b2478f05b41126e0a713856e9c",
+    source_size_bytes: 1808
   }
-  if (field.length || row.length) {
-    row.push(field.replace(/\r$/, ""));
-    rows.push(row);
-  }
-  const [headers, ...records] = rows;
-  return records.filter(record => record.some(value => value.trim())).map(record =>
-    Object.fromEntries(headers.map((header, position) => [header, record[position] || ""]))
-  );
-}
+];
 
-function blankDecision(user) {
+const CSV_COLUMNS = [
+  "dataset_name",
+  "document_id",
+  "title",
+  "source_category",
+  "source_url",
+  "source_revision",
+  "source_file",
+  "record_sha256",
+  "language_code",
+  "declared_license",
+  "reviewed_license",
+  "permitted_use",
+  "attribution_required",
+  "rights_review_status",
+  "rights_reviewed_by",
+  "rights_reviewed_on",
+  "rights_review_notes",
+  "acquisition_status",
+  "source_size_bytes"
+];
+
+function createBlankReview(user) {
   return {
     reviewed_license: "",
     permitted_use: "",
@@ -56,146 +128,196 @@ function blankDecision(user) {
   };
 }
 
-function readSavedReviews(storageKey) {
+function loadReviews() {
   try {
-    const value = localStorage.getItem(storageKey);
-    return value ? JSON.parse(value) : {};
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    const parsed = saved ? JSON.parse(saved) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed
+      : {};
   } catch {
     return {};
   }
 }
 
-function csvCell(value) {
+function escapeCsv(value) {
   const text = String(value ?? "");
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-function validateReviews(queue, reviews) {
-  const pending = [];
-  for (const item of queue) {
-    const decision = reviews[item.document_id] || {};
-    const id = item.document_id;
-    if (!["approved", "excluded"].includes(decision.rights_review_status)) {
-      pending.push(`${id}: choose approve or exclude`);
+function validateReviews(reviews) {
+  const problems = [];
+
+  for (const chapter of CHAPTERS) {
+    const review = reviews[chapter.document_id] || {};
+    const id = chapter.document_id;
+
+    if (!REVIEW_STATUSES.includes(review.rights_review_status)) {
+      problems.push(`${id}: choose approve or exclude`);
     }
-    for (const field of ["reviewed_license", "attribution_required", "rights_reviewed_by", "rights_reviewed_on", "rights_review_notes"]) {
-      if (!decision[field]?.trim()) pending.push(`${id}: fill ${field}`);
+    if (!review.reviewed_license?.trim()) {
+      problems.push(`${id}: enter the exact licence verified`);
     }
-    if (decision.rights_review_status === "approved" && !USE_OPTIONS.includes(decision.permitted_use)) {
-      pending.push(`${id}: choose a permitted use`);
+    if (!review.attribution_required) {
+      problems.push(`${id}: choose whether attribution is required`);
     }
-    if (decision.rights_review_status === "excluded" && !decision.rights_review_notes?.trim()) {
-      pending.push(`${id}: explain why it is excluded`);
+    if (!review.rights_reviewed_by?.trim()) {
+      problems.push(`${id}: enter the reviewer`);
     }
-    if (decision.attribution_required && !["yes", "no"].includes(decision.attribution_required)) {
-      pending.push(`${id}: attribution must be yes or no`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(review.rights_reviewed_on || "")) {
+      problems.push(`${id}: enter the review date`);
     }
-    if (decision.rights_reviewed_on && !/^\d{4}-\d{2}-\d{2}$/.test(decision.rights_reviewed_on)) {
-      pending.push(`${id}: enter the review date as YYYY-MM-DD`);
+    if (!review.rights_review_notes?.trim()) {
+      problems.push(`${id}: add review notes`);
+    }
+    if (
+      review.rights_review_status === "approved" &&
+      !PERMITTED_USES.includes(review.permitted_use)
+    ) {
+      problems.push(`${id}: choose a verified permitted use`);
     }
   }
-  return pending;
+
+  return problems;
+}
+
+function makeExportRow(chapter, review) {
+  return {
+    dataset_name: "OpenStax Precalculus 2e (minibook snapshot)",
+    document_id: chapter.document_id,
+    title: chapter.title,
+    source_category: "education",
+    source_url: chapter.source_url,
+    source_revision: SOURCE_REVISION,
+    source_file: chapter.source_url,
+    record_sha256: chapter.record_sha256,
+    language_code: "en",
+    declared_license: DECLARED_LICENSE,
+    reviewed_license: review.reviewed_license || "",
+    permitted_use: review.permitted_use || "",
+    attribution_required: review.attribution_required || "",
+    rights_review_status: review.rights_review_status || "pending-human-review",
+    rights_reviewed_by: review.rights_reviewed_by || "",
+    rights_reviewed_on: review.rights_reviewed_on || "",
+    rights_review_notes: review.rights_review_notes || "",
+    acquisition_status: "metadata and text hash only; source text not retained",
+    source_size_bytes: chapter.source_size_bytes
+  };
 }
 
 export default function SourceReviewWorkspace({ user, onBack }) {
-  const queue = useMemo(() => parseCsv(queueCsv), []);
-  const storageKey = `${STORAGE_PREFIX}:shared-device`;
-  const [reviews, setReviews] = useState(() => readSavedReviews(storageKey));
+  const [reviews, setReviews] = useState(loadReviews);
   const [filter, setFilter] = useState("all");
   const [saveError, setSaveError] = useState("");
-  const [exportMessage, setExportMessage] = useState("");
-
-  useEffect(() => {
-    setReviews(readSavedReviews(storageKey));
-  }, [storageKey]);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(reviews));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews));
       setSaveError("");
     } catch {
-      setSaveError("Could not save on this device. Export a CSV backup before leaving this page.");
+      setSaveError("Could not save on this device. Download a CSV backup before leaving.");
     }
-  }, [reviews, storageKey]);
+  }, [reviews]);
 
   const counts = useMemo(() => {
-    const result = { pending: 0, approved: 0, excluded: 0 };
-    for (const item of queue) {
-      const status = reviews[item.document_id]?.rights_review_status || "pending-human-review";
-      if (status === "approved") result.approved += 1;
-      else if (status === "excluded") result.excluded += 1;
-      else result.pending += 1;
-    }
-    return result;
-  }, [queue, reviews]);
+    return CHAPTERS.reduce(
+      (total, chapter) => {
+        const status = reviews[chapter.document_id]?.rights_review_status;
+        if (status === "approved") total.approved += 1;
+        else if (status === "excluded") total.excluded += 1;
+        else total.pending += 1;
+        return total;
+      },
+      { pending: 0, approved: 0, excluded: 0 }
+    );
+  }, [reviews]);
 
-  const visibleRows = queue.filter(item => {
-    const status = reviews[item.document_id]?.rights_review_status || "pending-human-review";
-    return filter === "all" || (filter === "pending" ? status === "pending-human-review" : status === filter);
-  });
+  const visibleChapters = useMemo(
+    () => CHAPTERS.filter(chapter => {
+      const status = reviews[chapter.document_id]?.rights_review_status || "pending-human-review";
+      if (filter === "all") return true;
+      if (filter === "pending") return status === "pending-human-review";
+      return status === filter;
+    }),
+    [filter, reviews]
+  );
 
-  function updateDecision(documentId, field, value) {
+  function updateReview(documentId, field, value) {
     setReviews(previous => ({
       ...previous,
       [documentId]: {
-        ...blankDecision(user),
+        ...createBlankReview(user),
         ...(previous[documentId] || {}),
         [field]: value
       }
     }));
-    setExportMessage("");
+    setMessage("");
   }
 
-  function exportReviewedQueue() {
-    const problems = validateReviews(queue, reviews);
-    if (problems.length) {
-      setExportMessage(`Finish the required fields first (${problems.length} items remain).`);
+  function downloadReviewedQueue() {
+    const problems = validateReviews(reviews);
+    if (problems.length > 0) {
+      setMessage(`Complete the required review fields first (${problems.length} remaining).`);
       return;
     }
-    const headers = Object.keys(queue[0]);
-    const lines = [headers.map(csvCell).join(",")];
-    for (const item of queue) {
-      const decision = reviews[item.document_id] || {};
-      const row = {
-        ...item,
-        ...decision,
-        acquisition_status: "metadata and text hash only; source text not retained"
-      };
-      lines.push(headers.map(header => csvCell(row[header])).join(","));
-    }
-    const blob = new Blob(["\ufeff", lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+
+    const rows = CHAPTERS.map(chapter =>
+      makeExportRow(chapter, reviews[chapter.document_id] || {})
+    );
+    const csv = [
+      CSV_COLUMNS.map(escapeCsv).join(","),
+      ...rows.map(row => CSV_COLUMNS.map(column => escapeCsv(row[column])).join(","))
+    ].join("\r\n");
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
     link.download = "openstax_precalculus_reviewed.csv";
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     URL.revokeObjectURL(url);
-    setExportMessage("Review CSV downloaded. No chapter text has been fetched.");
+    setMessage("Review CSV downloaded. No chapter text has been fetched.");
   }
 
   return (
     <section className="review-workspace">
       <header className="review-page-header">
         <div>
-          <button className="review-back-button" type="button" onClick={onBack}>← Back to chat</button>
+          <button className="review-back-button" type="button" onClick={onBack}>
+            ← Back to chat
+          </button>
           <p className="review-eyebrow">LOELM · DATA RIGHTS REVIEW</p>
           <h1>OpenStax chapter review</h1>
-          <p className="review-intro">Review each pinned chapter yourself. No account is needed. Decisions are saved only in this browser until you download the completed review file.</p>
+          <p className="review-intro">
+            Review each pinned chapter yourself. No account is needed. Decisions
+            are saved only in this browser until you download the completed review
+            file.
+          </p>
         </div>
+
         <div className="review-progress-card" aria-live="polite">
-          <strong>{counts.approved + counts.excluded} / {queue.length}</strong>
+          <strong>{counts.approved + counts.excluded} / {CHAPTERS.length}</strong>
           <span>chapters decided</span>
-          <div className="review-progress-track"><span style={{ width: `${((counts.approved + counts.excluded) / queue.length) * 100}%` }} /></div>
+          <div className="review-progress-track">
+            <span style={{ width: `${((counts.approved + counts.excluded) / CHAPTERS.length) * 100}%` }} />
+          </div>
           <small>{counts.pending} pending · {counts.approved} approve · {counts.excluded} exclude</small>
         </div>
       </header>
 
       <div className="review-notice">
-        <strong>Nothing is approved by default.</strong> The collection metadata declares CC BY 4.0, but verify the exact chapter, embedded third-party material, attribution, and whether your intended training and checkpoint use are allowed. This review screen does not fetch chapter text.
+        <strong>Nothing is approved by default.</strong> The collection metadata
+        declares CC BY 4.0, but verify the exact chapter, embedded third-party
+        material, attribution, and whether your intended training and checkpoint
+        use are allowed. This review screen does not fetch chapter text.
       </div>
 
       <div className="review-toolbar">
-        <label className="review-filter-label">Show
+        <label className="review-filter-label">
+          Show
           <select value={filter} onChange={event => setFilter(event.target.value)}>
             <option value="all">All chapters</option>
             <option value="pending">Pending</option>
@@ -203,77 +325,149 @@ export default function SourceReviewWorkspace({ user, onBack }) {
             <option value="excluded">Excluded</option>
           </select>
         </label>
-        <button className="review-export-button" type="button" onClick={exportReviewedQueue}>
+        <button className="review-export-button" type="button" onClick={downloadReviewedQueue}>
           Download completed review CSV
         </button>
       </div>
-      {(saveError || exportMessage) && <p className={saveError ? "review-error" : "review-save-message"} role="status">{saveError || exportMessage}</p>}
-      <p className="review-storage-note">Autosaved in this browser on this device. Use the CSV download as a backup or to return your decisions to the research workspace.</p>
+
+      {(saveError || message) && (
+        <p className={saveError ? "review-error" : "review-save-message"} role="status">
+          {saveError || message}
+        </p>
+      )}
+      <p className="review-storage-note">
+        Autosaved in this browser on this device. Use the CSV download as a backup
+        or to return your decisions to the research workspace.
+      </p>
 
       <div className="review-card-list">
-        {visibleRows.map(item => {
-          const decision = { ...blankDecision(user), ...(reviews[item.document_id] || {}) };
-          const isApproved = decision.rights_review_status === "approved";
+        {visibleChapters.map(chapter => {
+          const review = {
+            ...createBlankReview(user),
+            ...(reviews[chapter.document_id] || {})
+          };
+          const approved = review.rights_review_status === "approved";
+          const statusClass =
+            review.rights_review_status === "approved"
+              ? "approved"
+              : review.rights_review_status === "excluded"
+                ? "excluded"
+                : "pending";
+          const statusLabel =
+            review.rights_review_status === "approved"
+              ? "Approved"
+              : review.rights_review_status === "excluded"
+                ? "Excluded"
+                : "Pending review";
+
           return (
-            <article className="review-card" key={item.document_id}>
+            <article className="review-card" key={chapter.document_id}>
               <div className="review-card-heading">
                 <div>
-                  <span className="review-document-id">{item.document_id}</span>
-                  <h2>{item.title}</h2>
-                  <p>{Number(item.source_size_bytes).toLocaleString()} bytes · English · Education</p>
+                  <span className="review-document-id">{chapter.document_id}</span>
+                  <h2>{chapter.title}</h2>
+                  <p>{chapter.source_size_bytes.toLocaleString()} bytes · English · Education</p>
                 </div>
-                <span className={`review-status-pill ${decision.rights_review_status === "approved" ? "approved" : decision.rights_review_status === "excluded" ? "excluded" : "pending"}`}>
-                  {decision.rights_review_status === "approved" ? "Approved" : decision.rights_review_status === "excluded" ? "Excluded" : "Pending review"}
-                </span>
+                <span className={`review-status-pill ${statusClass}`}>{statusLabel}</span>
               </div>
+
               <div className="review-source-details">
-                <span>Declared collection licence: {item.declared_license}</span>
-                <span>Source SHA-256: <code>{item.record_sha256}</code></span>
-                <a href={item.source_url} target="_blank" rel="noreferrer">Open pinned chapter on GitHub ↗</a>
+                <span>Declared collection licence: {DECLARED_LICENSE}</span>
+                <span>Source SHA-256: <code>{chapter.record_sha256}</code></span>
+                <a href={chapter.source_url} target="_blank" rel="noreferrer">
+                  Open pinned chapter on GitHub ↗
+                </a>
               </div>
+
               <div className="review-fields">
-                <label className="review-field review-field-wide">Your decision
-                  <select value={decision.rights_review_status} onChange={event => updateDecision(item.document_id, "rights_review_status", event.target.value)}>
+                <label className="review-field review-field-wide">
+                  Your decision
+                  <select
+                    value={review.rights_review_status}
+                    onChange={event => updateReview(chapter.document_id, "rights_review_status", event.target.value)}
+                  >
                     <option value="pending-human-review">Still pending</option>
                     <option value="approved">Approve for candidate training review</option>
                     <option value="excluded">Exclude this chapter</option>
                   </select>
                 </label>
-                <label className="review-field">Exact licence you verified
-                  <input value={decision.reviewed_license} onChange={event => updateDecision(item.document_id, "reviewed_license", event.target.value)} placeholder="e.g. exact chapter licence and version" />
+
+                <label className="review-field">
+                  Exact licence you verified
+                  <input
+                    value={review.reviewed_license}
+                    onChange={event => updateReview(chapter.document_id, "reviewed_license", event.target.value)}
+                    placeholder="Exact chapter licence and version"
+                  />
                 </label>
-                <label className="review-field">Permitted use {isApproved ? "(required)" : "(if known)"}
-                  <select value={decision.permitted_use} onChange={event => updateDecision(item.document_id, "permitted_use", event.target.value)}>
+
+                <label className="review-field">
+                  Permitted use {approved ? "(required)" : "(if known)"}
+                  <select
+                    value={review.permitted_use}
+                    onChange={event => updateReview(chapter.document_id, "permitted_use", event.target.value)}
+                  >
                     <option value="">Choose a verified use</option>
                     <option value="commercial">Commercial training use confirmed</option>
                     <option value="permission-granted">Permission granted for intended use</option>
                     <option value="public-domain">Public domain confirmed</option>
                   </select>
                 </label>
-                <label className="review-field">Attribution required?
-                  <select value={decision.attribution_required} onChange={event => updateDecision(item.document_id, "attribution_required", event.target.value)}>
+
+                <label className="review-field">
+                  Attribution required?
+                  <select
+                    value={review.attribution_required}
+                    onChange={event => updateReview(chapter.document_id, "attribution_required", event.target.value)}
+                  >
                     <option value="">Choose after review</option>
                     <option value="yes">Yes</option>
                     <option value="no">No</option>
                   </select>
                 </label>
-                <label className="review-field">Reviewer
-                  <input value={decision.rights_reviewed_by} onChange={event => updateDecision(item.document_id, "rights_reviewed_by", event.target.value)} placeholder="Your name or identifier" />
+
+                <label className="review-field">
+                  Reviewer
+                  <input
+                    value={review.rights_reviewed_by}
+                    onChange={event => updateReview(chapter.document_id, "rights_reviewed_by", event.target.value)}
+                    placeholder="Your name or identifier"
+                  />
                 </label>
-                <label className="review-field">Review date
-                  <input type="date" value={decision.rights_reviewed_on} onChange={event => updateDecision(item.document_id, "rights_reviewed_on", event.target.value)} />
+
+                <label className="review-field">
+                  Review date
+                  <input
+                    type="date"
+                    value={review.rights_reviewed_on}
+                    onChange={event => updateReview(chapter.document_id, "rights_reviewed_on", event.target.value)}
+                  />
                 </label>
-                <label className="review-field review-field-wide">Review notes and reasons
-                  <textarea value={decision.rights_review_notes} onChange={event => updateDecision(item.document_id, "rights_review_notes", event.target.value)} placeholder="What did you verify? Note exceptions, third-party material, attribution, or why excluded." rows={3} />
+
+                <label className="review-field review-field-wide">
+                  Review notes and reasons
+                  <textarea
+                    value={review.rights_review_notes}
+                    onChange={event => updateReview(chapter.document_id, "rights_review_notes", event.target.value)}
+                    placeholder="What did you verify? Note exceptions, third-party material, attribution, or why excluded."
+                    rows={3}
+                  />
                 </label>
               </div>
             </article>
           );
         })}
       </div>
+
       <div className="review-footer-actions">
-        <span>{counts.pending ? `${counts.pending} chapters still need a final decision.` : "All chapters have a decision."}</span>
-        <button className="review-export-button" type="button" onClick={exportReviewedQueue}>Download completed review CSV</button>
+        <span>
+          {counts.pending
+            ? `${counts.pending} chapters still need a final decision.`
+            : "All chapters have a decision."}
+        </span>
+        <button className="review-export-button" type="button" onClick={downloadReviewedQueue}>
+          Download completed review CSV
+        </button>
       </div>
     </section>
   );
