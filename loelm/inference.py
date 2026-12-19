@@ -16,7 +16,7 @@ except ImportError:
     from tokenizer import BOS_TOKEN_ID, EOS_TOKEN_ID, LoeLMTokenizer
 
 BASE_DIR = Path(__file__).resolve().parent
-CHECKPOINT_PATH = Path(os.getenv("LOELM_CHECKPOINT_PATH", str(BASE_DIR / "checkpoints" / "loelm-en-first.pt"))).expanduser()
+CHECKPOINT_PATH = Path(os.getenv("LOELM_CHECKPOINT_PATH", str(BASE_DIR / "checkpoints" / "loelm-en-v2.pt"))).expanduser()
 
 class GenerateRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=12000)
