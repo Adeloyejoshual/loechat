@@ -235,36 +235,45 @@ export default function HomePage() {
         setConversations(previous => [created.conversation, ...previous]);
       }
 
-      const saved = await apiRequest(
-        `/conversations/${conversationId}/messages`,
+      const generated = await apiRequest(
+        `/ai/conversations/${conversationId}`,
         {
           method: "POST",
-          body: JSON.stringify({ content: message })
+          body: JSON.stringify({
+            content: message,
+            history: messages
+              .filter(item => item.id !== "welcome")
+              .slice(-6)
+              .map(item => ({ role: item.role, content: item.content }))
+          })
         }
       );
 
       setMessages(previous => [
         ...previous.filter(item => item.id !== "welcome"),
         {
-          id: saved.message.id,
-          role: saved.message.role,
-          content: saved.message.content,
-          createdAt: saved.message.created_at
+          id: generated.userMessage.id,
+          role: generated.userMessage.role,
+          content: generated.userMessage.content,
+          createdAt: generated.userMessage.created_at
+        },
+        {
+          id: generated.assistantMessage.id,
+          role: generated.assistantMessage.role,
+          content: generated.assistantMessage.content,
+          createdAt: generated.assistantMessage.created_at
         }
       ]);
 
       setConversations(previous => {
         const updated = {
           id: conversationId,
-          title: saved.conversation.title,
+          title: generated.conversation.title,
           updated_at: new Date().toISOString(),
-          last_message: saved.message.content
+          last_message: generated.assistantMessage.content
         };
         return [updated, ...previous.filter(item => item.id !== conversationId)];
       });
-
-      // The message is safely stored. LoeLM is not connected yet, so no
-      // generated assistant response is created or saved at this stage.
     } catch (err) {
       setError(`Your message could not be saved: ${err.message}`);
       setInput(message);
