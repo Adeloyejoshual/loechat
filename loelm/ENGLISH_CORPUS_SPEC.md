@@ -27,6 +27,21 @@ For each selected document, record a stable ID, source/dataset, immutable revisi
 
 Common Corpus records are a discovery/provenance aid, not blanket clearance; verify the actual licence and permissions per document. Common Pile Project Gutenberg material needs additional caution because its maintainers warn that some licensing metadata may be inaccurate. Independently verify each underlying work, edition/translation, Project Gutenberg terms/trademark obligations, jurisdiction, and intended training use. If that verification cannot be completed, exclude it. Do not copy material from a copyrighted work into training examples without explicit permission.
 
+### Research leads are not approvals
+
+The following Common Pile source documentation is useful for finding candidate records, but none of these aggregates is pre-approved for this corpus:
+
+| Lead | Required document-level checks before considering inclusion |
+| --- | --- |
+| DOAB / OERCommons | Verify the exact work, English text, rights statement and version in the source record and text; confirm the licence grants the intended training use and satisfy attribution/share-alike conditions. |
+| PubMed Central | Check the article's own licence, not merely free-full-text status; capture article/version identifiers and required attribution. Exclude non-commercial/no-derivatives or ambiguous terms unless separately cleared. |
+| arXiv | Check the paper's individual licence and version; repository access or a non-exclusive distribution grant is not blanket training permission. Exclude unclear, NC, or ND records. |
+| Wikimedia | Verify the page's applicable project terms, revision, source/attribution history, and whether embedded text/media is independently restricted. Do not rely on an export pipeline's supplied licence label or a last-author-only export as rights evidence. |
+| Stack Exchange | Do not use aggregate exports without checking question, answer, and comment licences separately and retaining attribution; Common Pile's documented preprocessing limitation checks only question licensing. |
+| Project Gutenberg | Independently verify each work and edition/translation, applicable jurisdiction, source rights statement, and Project Gutenberg terms; metadata filters are discovery aids only. |
+
+These are triage instructions, not a source whitelist. Keep a source out of the candidate manifest until actual records have been reviewed and the text is acquired from the canonical source with its immutable version and provenance retained. The Common Pile repository documents its collection code, not blanket rights to the underlying texts.
+
 The candidate manifest validator checks record completeness, English-only status, pinned source revision, the declared approved rights status, supported training-use value, unique IDs/files, and that every listed row is a training document. This validates declarations only; it is **not legal advice or a substitute for a human rights review**.
 
 ## Preparation and split discipline
