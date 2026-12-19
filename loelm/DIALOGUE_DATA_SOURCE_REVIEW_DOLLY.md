@@ -1,6 +1,6 @@
 # Instruction-data source review: Databricks Dolly 15K
 
-**Status: promising research lead, not approved for the candidate manifest. No dataset records were downloaded or used.**
+**Status: promising research lead, not approved for the candidate manifest. No dataset records were acquired or used for training.**
 
 ## Why investigate it
 
