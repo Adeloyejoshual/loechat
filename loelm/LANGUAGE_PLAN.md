@@ -12,6 +12,7 @@ The first candidates are Jane Austen's *Pride and Prejudice* (English) and Denis
 Project Gutenberg's own terms advise non-US users to check local copyright law and explain that the site trademark is separately protected. See https://www.gutenberg.org/policy/terms_of_use and https://www.gutenberg.org/policy/license.
 
 ## Data requirements
+- Expand the English corpus only with individual sources whose text and applicable edition rights have been checked for the intended jurisdictions and uses. Prefer CC0/public-domain material or explicit training and commercial permissions; do not infer permission from a website being publicly accessible.
 - Keep source, language, encoding, licence, attribution, date and review notes in data_sources.csv.
 - Exclude private messages, credentials, customer data and confidential material.
 - Inspect downloaded text for boilerplate, OCR errors, language accuracy and duplicates.

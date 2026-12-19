@@ -123,9 +123,14 @@ For a smaller first test, reduce the context and model dimensions:
 python -m loelm.train --data loelm/data/training.txt --device cpu --steps 20 --sequence-length 32 --embedding-dimension 32 --attention-heads 4 --layers 1 --batch-size 2
 ```
 
-The script reports training and validation loss and saves a checkpoint to
-`loelm/checkpoints/loelm-small.pt` by default. Checkpoints are local output
-files and are not committed to Git.
+The script reports training and validation loss at each evaluation interval
+and saves the checkpoint with the lowest observed validation loss to
+`loelm/checkpoints/loelm-small.pt` by default. The checkpoint records the best
+step and validation loss. The model configuration can be scaled with
+`--embedding-dimension`, `--attention-heads`, and `--layers`, but increase one
+factor at a time and compare held-out results and resource use; more parameters
+or steps do not guarantee better quality. Checkpoints are local output files
+and are not committed to Git.
 
 A falling training loss is a useful basic signal, but it does not prove that
 the model can answer questions well. Compare validation loss, inspect
@@ -155,4 +160,10 @@ python -m loelm.evaluate --data loelm/data/training.txt --checkpoint loelm/check
 ```
 
 A randomly initialized or barely trained checkpoint may produce meaningless
-text. Do not deploy it to users as an AI assistant.
+text. Do not deploy it to users as an AI assistant. Treat validation loss as a
+model-selection signal, not a safety or capability score. Keep a separate test
+corpus that is never used for training or checkpoint selection, review generated
+samples, and compare every candidate to the current best before promoting it.
+The inference module can load a local checkpoint, but this research prototype
+has no automatic production promotion/deployment process. Do not replace a
+serving model solely because training completed or loss decreased.

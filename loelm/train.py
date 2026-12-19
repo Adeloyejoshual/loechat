@@ -190,6 +190,9 @@ def train(args: argparse.Namespace) -> Path:
     print(f"Training steps: {args.steps:,}")
 
     started_at = time.time()
+    best_validation_loss = float("inf")
+    best_state_dict: dict[str, torch.Tensor] | None = None
+    best_step = 0
     for step in range(1, args.steps + 1):
         model.train()
         inputs, targets = get_batch(
@@ -225,6 +228,19 @@ def train(args: argparse.Namespace) -> Path:
                 f"train loss {metrics['train']:.4f} | "
                 f"validation loss {metrics['validation']:.4f}"
             )
+            # Preserve the best observed validation model, not simply the final
+            # step (which may have begun to overfit). Clone to CPU to avoid
+            # retaining an additional full GPU copy throughout training.
+            if metrics["validation"] < best_validation_loss:
+                best_validation_loss = metrics["validation"]
+                best_step = step
+                best_state_dict = {
+                    key: value.detach().cpu().clone()
+                    for key, value in model.state_dict().items()
+                }
+
+    if best_state_dict is None:
+        raise RuntimeError("Training completed without a validation checkpoint.")
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     checkpoint = {
@@ -239,7 +255,9 @@ def train(args: argparse.Namespace) -> Path:
             "bias": config.bias,
             "pad_token_id": config.pad_token_id,
         },
-        "model_state_dict": model.state_dict(),
+        "model_state_dict": best_state_dict,
+        "best_validation_loss": best_validation_loss,
+        "best_step": best_step,
         "optimizer_state_dict": optimizer.state_dict(),
         "training_steps": args.steps,
         "training_tokens": int(train_data.numel()),
@@ -249,7 +267,8 @@ def train(args: argparse.Namespace) -> Path:
     torch.save(checkpoint, args.output)
 
     elapsed = time.time() - started_at
-    print(f"Checkpoint saved to: {args.output}")
+    print(f"Best checkpoint saved to: {args.output}")
+    print(f"Best validation loss: {best_validation_loss:.4f} at step {best_step}")
     print(f"Training finished in {elapsed:.1f} seconds.")
     print("This checkpoint is an early experiment, not a capable general-purpose assistant.")
     return args.output
