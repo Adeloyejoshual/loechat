@@ -17,7 +17,7 @@ CATEGORIES = {
 }
 REQUIRED = {
     "dataset_name", "document_id", "source_category", "source_url",
-    "source_revision", "file_name", "language_code", "source_encoding",
+    "source_revision", "file_name", "content_sha256", "language_code", "source_encoding",
     "license", "permitted_use", "attribution_required", "rights_review_status",
     "rights_reviewed_by", "rights_reviewed_on", "rights_review_notes", "split",
 }
@@ -64,6 +64,8 @@ def validate_english_manifest(path: Path) -> dict[str, Any]:
             raise ValueError(f"{where}: source_url must use HTTPS.")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.txt", row["file_name"]):
             raise ValueError(f"{where}: file_name must be a simple .txt filename.")
+        if not re.fullmatch(r"[a-fA-F0-9]{64}", row["content_sha256"]):
+            raise ValueError(f"{where}: content_sha256 must be a 64-character SHA-256 hex digest.")
         try:
             date.fromisoformat(row["rights_reviewed_on"])
         except ValueError as error:
@@ -85,7 +87,7 @@ def validate_english_manifest(path: Path) -> dict[str, Any]:
         "language": "en",
         "category_document_counts": dict(sorted(category_counts.items())),
         "rights_review_status": "approved for each listed record (self-attested manifest field)",
-        "note": "Validation checks record completeness and declared eligibility only; it is not legal review or proof that a licence permits training.",
+        "note": "Validation checks record completeness, declared eligibility, and SHA-256 format only; the downloader checks the digest against normalized UTF-8 bytes. Neither tool performs legal review or proves a licence permits training.",
     }
 
 

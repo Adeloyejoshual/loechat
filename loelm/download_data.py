@@ -238,6 +238,12 @@ def collect_sources(manifest: Path, output_dir: Path,
             data = download_text(
                 row["source_url"], max_file_bytes, row["source_encoding"], timeout, retries
             )
+            expected_sha256 = row.get("content_sha256", "").strip().lower()
+            actual_sha256 = hashlib.sha256(data).hexdigest()
+            if expected_sha256 and actual_sha256 != expected_sha256:
+                raise ValueError(
+                    f"SHA-256 mismatch for {name}: expected {expected_sha256}, got {actual_sha256}."
+                )
             if total + len(data) > max_total_bytes:
                 raise ValueError(f"Would exceed the {max_total_bytes}-byte total limit.")
             row_language = row["language_code"]
@@ -251,7 +257,7 @@ def collect_sources(manifest: Path, output_dir: Path,
         results.append({
             "dataset_name": row["dataset_name"], "language_code": row_language,
             "license": row["license"], "file": str(destination),
-            "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+            "bytes": len(data), "sha256": actual_sha256,
         })
 
     return {

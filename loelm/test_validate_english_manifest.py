@@ -7,7 +7,7 @@ from validate_english_manifest import validate_english_manifest
 
 FIELDS = [
     "dataset_name", "document_id", "source_category", "source_url", "source_revision",
-    "file_name", "language_code", "source_encoding", "license", "permitted_use",
+    "file_name", "content_sha256", "language_code", "source_encoding", "license", "permitted_use",
     "attribution_required", "rights_review_status", "rights_reviewed_by",
     "rights_reviewed_on", "rights_review_notes", "split", "notes",
 ]
@@ -21,6 +21,7 @@ def record(**overrides):
         "source_url": "https://example.org/doc.txt",
         "source_revision": "sha256:0123456789abcdef",
         "file_name": "document.txt",
+        "content_sha256": "a" * 64,
         "language_code": "en",
         "source_encoding": "utf-8",
         "license": "CC0 1.0 (document-level record)",
@@ -65,6 +66,14 @@ class EnglishManifestTests(unittest.TestCase):
             ):
                 self._write(path, [record(**override)])
                 with self.assertRaisesRegex(ValueError, expected):
+                    validate_english_manifest(path)
+
+    def test_rejects_missing_or_malformed_content_sha256(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.csv"
+            for digest in ("", "not-a-hash", "a" * 63, "g" * 64):
+                self._write(path, [record(content_sha256=digest)])
+                with self.assertRaisesRegex(ValueError, "content_sha256"):
                     validate_english_manifest(path)
 
     def test_empty_template_is_not_treated_as_a_dataset(self):
