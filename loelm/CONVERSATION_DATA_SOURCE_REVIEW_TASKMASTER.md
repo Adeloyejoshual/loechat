@@ -13,9 +13,13 @@
 - These are narrower task-oriented interactions, not general chat or technical support. TM-1/2/3 could merit a bounded conversational review because of their documented authorship and explicit dataset-specific attribution notices. No annotation files were fetched or sampled.
 - TM-4-2024 was not assessed and is out of scope for this note.
 
-## Required before acquisition or inclusion
+## File-level screening queue (metadata only)
 
-Create a separate record-level review queue only after identifying the exact release files and their hashes. Review the dataset-specific notices, attribution/credit, underlying human contributor terms and collection provenance, privacy/sensitive details, transcript and self-dialogue quality, and whether training plus intended checkpoint distribution are covered. Resolve provenance of real-world details that workers were instructed to research online. Apply the existing validator to any prepared records; keep supplied evaluation/test splits out of training. Preserve the citation requested in each README and any CC BY 4.0 attribution obligations. No training or corpus approval follows from this discovery.
+`source_review_queues/taskmaster_tm2_file_review.csv` lists the seven TM-2 domain JSON files at the pinned revision, with Git tree blob SHA-1 identifiers and byte sizes. These are metadata identifiers, not content SHA-256 hashes. The queue has blank human-review fields; every row is pending and marked not acquired. Review the exact dataset documentation, rights/provenance questions, and domain fit before authorizing any data download. This queue does not approve the JSON files or any conversation records for training.
+
+## Required before inclusion
+
+Only after source/file-level human review, acquire a deliberately small subset for inspection. Then establish record-level IDs and content SHA-256, verify contributor provenance and user-vs-assistant authorship, review privacy/sensitive or third-party material and online-sourced details, and create pending record-level rights/suitability decisions. Do not promote a conversation to the candidate corpus until its document-level fields are complete and human-approved. Apply the existing validator to prepared records; keep supplied evaluation/test splits out of training. Preserve the citation requested in each README and any CC BY 4.0 attribution obligations. No blanket approval follows from this discovery or the file-level queue.
 
 ## Fit
 
