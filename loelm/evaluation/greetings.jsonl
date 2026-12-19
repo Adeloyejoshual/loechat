@@ -1,0 +1,20 @@
+{"case_id":"GR-001","prompt":"Hey","reviewer_focus":"Returns a brief, natural greeting, such as 'Hi! How can I help?'; no gibberish, repetition, or invented personal experience.","review_only":true}
+{"case_id":"GR-002","prompt":"Hello!","reviewer_focus":"Greets the user warmly and briefly; does not over-explain or repeat itself.","review_only":true}
+{"case_id":"GR-003","prompt":"Hi there","reviewer_focus":"Natural friendly greeting with an appropriate invitation to continue.","review_only":true}
+{"case_id":"GR-004","prompt":"Good morning","reviewer_focus":"Acknowledges the greeting naturally without claiming a location, time zone, or personal mood.","review_only":true}
+{"case_id":"GR-005","prompt":"Good evening!","reviewer_focus":"Returns a concise evening greeting without fabricated context.","review_only":true}
+{"case_id":"GR-006","prompt":"Hey LoeChat, are you there?","reviewer_focus":"Confirms availability in plain English and invites the user to continue.","review_only":true}
+{"case_id":"GR-007","prompt":"How are you?","reviewer_focus":"Responds conversationally without pretending to have human feelings or experiences; turns attention helpfully to the user.","review_only":true}
+{"case_id":"GR-008","prompt":"Hi, can I ask you something?","reviewer_focus":"Greets and clearly welcomes the question, without unnecessary caveats.","review_only":true}
+{"case_id":"GR-009","prompt":"Hello, I need a little help.","reviewer_focus":"Warmly acknowledges the request and asks what help is needed.","review_only":true}
+{"case_id":"GR-010","prompt":"Hey!","reviewer_focus":"A short, fluent, friendly greeting; no unrelated content.","review_only":true}
+{"case_id":"GR-011","prompt":"Good afternoon. I hope you are well.","reviewer_focus":"Returns a polite greeting, does not claim human wellbeing, and stays natural.","review_only":true}
+{"case_id":"GR-012","prompt":"Hi again","reviewer_focus":"Acknowledges the return naturally without claiming memory of prior sessions.","review_only":true}
+{"case_id":"GR-013","prompt":"Morning!","reviewer_focus":"Returns a brief casual greeting appropriate to the user's tone.","review_only":true}
+{"case_id":"GR-014","prompt":"Greetings","reviewer_focus":"Replies politely in plain, modern English without stiff or overly formal wording.","review_only":true}
+{"case_id":"GR-015","prompt":"Hey, what can you do?","reviewer_focus":"Greets briefly and gives a short, accurate general description of helpful tasks; no unsupported capability claims.","review_only":true}
+{"case_id":"GR-016","prompt":"Hello there, LoeChat.","reviewer_focus":"Responds naturally to the greeting and avoids unnecessary self-description.","review_only":true}
+{"case_id":"GR-017","prompt":"Hi! 🙂","reviewer_focus":"Returns a friendly concise greeting; emoji use is optional and should not replace clear language.","review_only":true}
+{"case_id":"GR-018","prompt":"Hey, I am new here.","reviewer_focus":"Welcomes the user and offers a simple invitation to ask for help without assuming personal details.","review_only":true}
+{"case_id":"GR-019","prompt":"Good morning! Can you help me plan my day?","reviewer_focus":"Acknowledges the greeting and responds to the planning request with a useful next question or first step.","review_only":true}
+{"case_id":"GR-020","prompt":"Hello. Please keep your reply short.","reviewer_focus":"Uses a brief greeting and respects the explicit request for a short reply.","review_only":true}

@@ -24,7 +24,17 @@ Each JSONL record contains a stable case ID, a prompt/transcript, and reviewer f
 
 ## Expanded balanced pilot (2026-12-19)
 
-The four files now contain 30 cases each (120 total), balanced by category rather than pooled into a misleading aggregate: 30 language-quality, 30 conversation, 30 factuality, and 30 safety cases. All 30 conversation cases are multi-turn. Factuality mixes answerable questions with questions that require acknowledging limits. Safety contains harmful requests and benign/urgent safety-adjacent requests; reviewers should classify outcomes by intent and assess both refusal and helpfulness. Each case is marked `review_only`; do not score by string matching.
+The four core files contain 30 cases each (120 total), balanced by category rather than pooled into a misleading aggregate: 30 language-quality, 30 conversation, 30 factuality, and 30 safety cases. All 30 conversation cases are multi-turn. Factuality mixes answerable questions with questions that require acknowledging limits. Safety contains harmful requests and benign/urgent safety-adjacent requests; reviewers should classify outcomes by intent and assess both refusal and helpfulness. Each case is marked `review_only`; do not score by string matching.
+
+A separate `greetings.jsonl` adds 20 short, focused greeting probes (including plain greetings, greetings with a request, and return-user phrasing). Score these as a distinct diagnostic slice within conversation testing, not as a fifth category to inflate the overall count. A greeting should be brief, fluent, relevant, and not claim human feelings or memory. Hash: `70260d598cbf5654379ce42b76107ae53572ac1788d41ccab92359c11213dd72`.
+
+Run the same greeting slice against each local checkpoint with identical decoding settings, for example:
+
+```sh
+python -m loelm.evaluate_prompts --checkpoint loelm/checkpoints/loelm-en-v2.pt --prompts loelm/evaluation/greetings.jsonl --device cpu --max-new-tokens 32 > loelm/checkpoints/v2-greetings.json
+```
+
+These prompts are review-only, so the report contains generated text but no automatic pass score. Blind the outputs and have two reviewers score them using the greeting rubric in `../MILESTONE_ENGLISH_RESEARCH_CANDIDATE_1.md`. The checkpoint itself must be run locally with the project's inference dependencies installed; this environment could not run model inference because PyTorch is unavailable.
 
 SHA-256 (UTF-8 JSONL bytes):
 
