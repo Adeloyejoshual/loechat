@@ -29,7 +29,15 @@ Scoring every target token in the held-out book (not just the trainer's validati
 | Candidate after 2,000 steps | 372,864 | 2.3673 | 10.67 |
 | Continued candidate after 5,000 total steps | 372,864 | 2.0432 | 7.72 |
 
-The continued candidate lowers held-out literary loss from 2.3673 to 2.0432 (perplexity 10.67 to 7.72) after 3,000 more steps. That is an improvement on this held-out literary work, not evidence of better conversational ability, factuality, safety, or generalization. The 100-token sample prompted with “Anne said” is still garbled (for example, “Anne said gak wids on the gren!”). Training longer on this narrow corpus is likely to overfit and will not create instruction-following ability. This model is not professional or suitable for production chat and must not replace the current deployment.
+The continued candidate lowers held-out literary loss from 2.3673 to 2.0432 (perplexity 10.67 to 7.72) after 3,000 more steps. That is an improvement on this held-out literary work, not evidence of better conversational ability, factuality, safety, or generalization. The 100-token sample prompted with “Anne said” is still garbled (for example, “Anne said gak wids on the gren!”). Training longer on this narrow corpus is likely to overfit and will not create instruction-following ability. This byte-token model is not professional or suitable for production chat and must not replace the current deployment.
+
+## Locally trained BPE-tokenizer experiment
+
+To reduce the byte tokenizer's context waste, a byte-level BPE vocabulary was trained from scratch on the **training split only**, with no pretrained vocabulary. The 2,048-token vocabulary represented the training corpus in 844,125 train tokens plus 93,792 validation tokens, versus 2,514,029 and 279,337 byte tokens respectively (about 66% fewer tokens). The held-out book was not used to build the vocabulary. The matching model was initialized from scratch with 544,608 parameters and trained for 3,000 CPU steps.
+
+On the full held-out book, this tokenizer/model scored loss 5.0405 and perplexity 154.55 over 193,509 BPE targets. These numbers are **not comparable** to byte-token perplexity because the token vocabularies differ. A sample began “Anne said, Sour to the ks / An’ he we am the sea”; it is still incoherent and does not reason or reliably answer chat questions. This is a tokenizer-efficiency experiment, not a capability milestone.
+
+The exact run is reproducible with the `LoeLM English BPE candidate` workflow. Its model checkpoint bundles the tokenizer definition so inference/evaluation use matching IDs.
 
 ## Reproduce
 

@@ -4,7 +4,7 @@ The goal is to train and run LoeLM's own weights. LoeChat must not depend on a h
 
 ## Honest current state
 
-LoeLM is a research prototype, not yet a reliable assistant. Its current byte-level tokenizer, small Transformer, and roughly 373k-parameter candidate were trained for 5,000 steps on a small corpus of historical literary works. It still generates garbled text and cannot reliably answer or reason. See [`loelm/EXPERIMENT_REPORT.md`](loelm/EXPERIMENT_REPORT.md) for the measured held-out results and data provenance. More steps on that same corpus are not a path to professional capability.
+LoeLM is a research prototype, not yet a reliable assistant. A byte-token model (roughly 373k parameters, 5,000 steps) and a separate 2,048-token BPE experiment (roughly 545k parameters, 3,000 steps) have both been trained from scratch on a small corpus of historical literary works. The BPE vocabulary cuts token count on that corpus by about two-thirds, but its generated text is still incoherent and neither model can reliably answer or reason. See [`loelm/EXPERIMENT_REPORT.md`](loelm/EXPERIMENT_REPORT.md) for held-out results and data provenance. More steps on these same books are not a path to professional capability.
 
 ## Path toward a capable self-owned model
 

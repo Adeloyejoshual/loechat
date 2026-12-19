@@ -159,16 +159,37 @@ helpful assistant or that it generalizes to unfamiliar topics. Use a separate,
 representative test corpus that was not used for training when making a
 stronger quality assessment.
 
+## Train a tokenizer from approved data
+
+The experimental byte-level BPE tokenizer is learned locally from the training
+split; it downloads no pretrained vocabulary or model weights. The checkpoint
+stores its tokenizer definition, so evaluation and inference use the exact same
+token IDs.
+
+```bash
+python -m loelm.train_tokenizer \
+  --data loelm/data/training.txt \
+  --output loelm/checkpoints/tokenizer.json \
+  --vocab-size 2048
+
+python -m loelm.train \
+  --data loelm/data/training.txt \
+  --tokenizer loelm/checkpoints/tokenizer.json \
+  --output loelm/checkpoints/loelm-bpe.pt \
+  --device cpu --steps 3000 \
+  --embedding-dimension 96 --attention-heads 4 --layers 3
+```
+
 ## Reproducible English candidate experiment
 
 `prepare_classics.py` builds a provenance report, training corpus, and whole-book
 held-out test set from the pinned multilingual-classics-markdown collection.
 Read `EXPERIMENT_REPORT.md` for licensing caveats and results. The manual
-`LoeLM English classics candidate` GitHub Actions workflow trains the small
-research candidate, continues it from its best weights with a fresh optimizer,
-and uploads the resulting checkpoint and evaluation as a temporary workflow
-artifact. It is not a professional assistant and must not be promoted or
-deployed based on literary perplexity alone.
+`LoeLM English BPE candidate` GitHub Actions workflow trains a local BPE
+vocabulary and a randomly initialized research model, evaluates every token in
+the held-out work, and uploads the tokenizer, checkpoint, and reports as a
+temporary artifact. The BPE run is still incoherent and must not be promoted or
+deployed based on token compression or literary perplexity alone.
 
 To inspect a short generation sample:
 

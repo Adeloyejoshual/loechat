@@ -1,11 +1,9 @@
-"""LoeLM byte-level tokenizer.
-
-This tokenizer uses UTF-8 bytes so it can represent any language without
-borrowing a pretrained vocabulary. It is a simple foundation; a learned
-subword tokenizer can be introduced after the first training experiments.
-"""
+"""Byte-level UTF-8 tokenizer and tokenizer checkpoint compatibility helpers."""
 
 from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
 
 PAD_TOKEN_ID = 256
 BOS_TOKEN_ID = 257
@@ -56,14 +54,42 @@ class LoeLMTokenizer:
                 byte_values.append(token_id)
             elif token_id in (PAD_TOKEN_ID, BOS_TOKEN_ID, EOS_TOKEN_ID):
                 if not skip_special_tokens:
-                    raise ValueError(
-                        "Special tokens cannot be decoded as ordinary text."
-                    )
+                    raise ValueError("Special tokens cannot be decoded as ordinary text.")
             else:
                 raise ValueError(f"Unknown token ID: {token_id}")
 
         return bytes(byte_values).decode("utf-8", errors="replace")
 
     def encode_training_text(self, text: str) -> list[int]:
-        """Return a sequence marked as one training sample."""
         return self.encode(text, add_bos=True, add_eos=True)
+
+    def checkpoint_config(self) -> dict[str, str]:
+        return {"type": "byte"}
+
+
+def tokenizer_from_config(config: dict[str, Any] | None = None,
+                          tokenizer_path: Path | None = None):
+    """Restore a local tokenizer by file or checkpoint metadata; default to byte v1."""
+    if tokenizer_path is not None:
+        try:
+            from .bpe_tokenizer import LoeLMBPETokenizer
+        except ImportError:
+            from bpe_tokenizer import LoeLMBPETokenizer
+        return LoeLMBPETokenizer.from_file(tokenizer_path)
+    if config is None or config.get("type", "byte") == "byte":
+        return LoeLMTokenizer()
+    if config.get("type") == "bpe" and isinstance(config.get("serialized"), str):
+        try:
+            from .bpe_tokenizer import LoeLMBPETokenizer
+        except ImportError:
+            from bpe_tokenizer import LoeLMBPETokenizer
+        return LoeLMBPETokenizer.from_json(config["serialized"])
+    raise ValueError("Checkpoint has an unsupported or invalid tokenizer configuration.")
+
+
+def tokenizer_from_checkpoint(checkpoint_path: Path):
+    """Load the checkpoint's bundled tokenizer, retaining byte-checkpoint compatibility."""
+    import torch
+
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    return tokenizer_from_config(checkpoint.get("tokenizer_config"))

@@ -15,10 +15,10 @@ import torch
 
 try:
     from .model import LoeLM
-    from .tokenizer import LoeLMTokenizer
+    from .tokenizer import tokenizer_from_checkpoint
 except ImportError:
     from model import LoeLM
-    from tokenizer import LoeLMTokenizer
+    from tokenizer import tokenizer_from_checkpoint
 
 
 def choose_device(requested: str) -> torch.device:
@@ -88,7 +88,7 @@ def evaluate_checkpoint(
     if not text.strip():
         raise ValueError("Evaluation text file is empty.")
 
-    tokenizer = LoeLMTokenizer()
+    tokenizer = tokenizer_from_checkpoint(checkpoint_path)
     tokens = torch.tensor(tokenizer.encode_training_text(text), dtype=torch.long)
     split_at = int(tokens.numel() * 0.9)
     evaluation_tokens = tokens if full_data else tokens[split_at:]
@@ -138,7 +138,7 @@ def main() -> None:
         print(json.dumps(metrics, ensure_ascii=False, indent=2))
 
         if args.sample_prompt:
-            tokenizer = LoeLMTokenizer()
+            tokenizer = tokenizer_from_checkpoint(args.checkpoint)
             prompt_ids = tokenizer.encode(args.sample_prompt, add_bos=True)
             prompt = torch.tensor([prompt_ids], dtype=torch.long, device=device)
             generated = model.generate(

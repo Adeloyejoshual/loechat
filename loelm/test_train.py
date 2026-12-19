@@ -8,6 +8,8 @@ from pathlib import Path
 import torch
 
 from train import get_batch, split_data, train
+from bpe_tokenizer import LoeLMBPETokenizer, train_bpe_tokenizer
+from evaluate import evaluate_checkpoint
 
 
 class LoeLMTrainingPipelineTests(unittest.TestCase):
@@ -36,6 +38,33 @@ class LoeLMTrainingPipelineTests(unittest.TestCase):
         self.assertEqual(tuple(targets.shape), (4, 8))
         self.assertTrue(torch.equal(targets[:, :-1], inputs[:, 1:]))
 
+    def test_bpe_checkpoint_bundles_tokenizer_and_evaluates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / "text.txt"
+            tokenizer_path = root / "tokenizer.json"
+            checkpoint_path = root / "bpe-model.pt"
+            data.write_text("Own words, own model. Café and naïve. " * 100, encoding="utf-8")
+            train_bpe_tokenizer(data, tokenizer_path, vocab_size=512)
+            args = Namespace(
+                data=data, output=checkpoint_path, init_checkpoint=None,
+                tokenizer=tokenizer_path, steps=1, batch_size=2,
+                sequence_length=8, embedding_dimension=16, attention_heads=4,
+                layers=1, learning_rate=3e-4, dropout=0.0,
+                eval_interval=1, eval_batches=1, seed=5, device="cpu",
+            )
+            train(args)
+            saved = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+            self.assertEqual(saved["tokenizer_config"]["type"], "bpe")
+            self.assertEqual(
+                saved["config"]["vocab_size"],
+                LoeLMBPETokenizer.from_file(tokenizer_path).vocab_size,
+            )
+            metrics, _ = evaluate_checkpoint(
+                data, checkpoint_path, torch.device("cpu"), full_data=True
+            )
+            self.assertGreater(metrics["tokens_evaluated"], 0)
+
     def test_warm_start_adds_steps_and_records_initial_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -47,7 +76,7 @@ class LoeLMTrainingPipelineTests(unittest.TestCase):
             def args(output, init_checkpoint=None):
                 return Namespace(
                     data=data, output=output, init_checkpoint=init_checkpoint,
-                    steps=1, batch_size=2, sequence_length=8,
+                    tokenizer=None, steps=1, batch_size=2, sequence_length=8,
                     embedding_dimension=16, attention_heads=4, layers=1,
                     learning_rate=3e-4, dropout=0.0, eval_interval=1,
                     eval_batches=1, seed=7, device="cpu",

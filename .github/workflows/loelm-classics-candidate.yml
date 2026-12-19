@@ -1,4 +1,4 @@
-name: LoeLM English classics candidate
+name: LoeLM English BPE candidate
 
 on:
   workflow_dispatch:
@@ -41,30 +41,21 @@ jobs:
             --corpus-root loelm/data/source/multilingual-classics-markdown-9b46e42725b2a7409d057eed93498682a3801099 \
             --output-dir loelm/data/classics
 
+      - name: Train LoeLM BPE vocabulary from training split only
+        run: |
+          python -m loelm.train_tokenizer \
+            --data loelm/data/classics/training.txt \
+            --output loelm/data/classics/tokenizer.json \
+            --vocab-size 2048 \
+            --min-frequency 2 | tee loelm/checkpoints/tokenizer.log
+
       - name: Train candidate from random initialization
         run: |
           set -o pipefail
           python -m loelm.train \
             --data loelm/data/classics/training.txt \
-            --output loelm/checkpoints/loelm-en-classics-candidate.pt \
-            --device cpu \
-            --steps 2000 \
-            --batch-size 4 \
-            --sequence-length 128 \
-            --embedding-dimension 96 \
-            --attention-heads 4 \
-            --layers 3 \
-            --eval-interval 100 \
-            --eval-batches 10 \
-            --seed 43 | tee loelm/checkpoints/training.log
-
-      - name: Continue the candidate for 3,000 additional steps
-        run: |
-          set -o pipefail
-          python -m loelm.train \
-            --data loelm/data/classics/training.txt \
-            --init-checkpoint loelm/checkpoints/loelm-en-classics-candidate.pt \
-            --output loelm/checkpoints/loelm-en-classics-continued.pt \
+            --tokenizer loelm/data/classics/tokenizer.json \
+            --output loelm/checkpoints/loelm-en-bpe-candidate.pt \
             --device cpu \
             --steps 3000 \
             --batch-size 4 \
@@ -72,31 +63,31 @@ jobs:
             --embedding-dimension 96 \
             --attention-heads 4 \
             --layers 3 \
-            --eval-interval 100 \
+            --eval-interval 150 \
             --eval-batches 20 \
-            --seed 44 | tee loelm/checkpoints/continuation.log
+            --seed 51 | tee loelm/checkpoints/training.log
 
       - name: Evaluate all tokens in the separate held-out book
         run: |
           set -o pipefail
           python -m loelm.evaluate \
             --data loelm/data/classics/test.txt \
-            --checkpoint loelm/checkpoints/loelm-en-classics-continued.pt \
+            --checkpoint loelm/checkpoints/loelm-en-bpe-candidate.pt \
             --device cpu \
             --full-data \
             --sample-prompt "Anne said" \
-            --sample-tokens 100 | tee loelm/checkpoints/evaluation.json
+            --sample-tokens 80 | tee loelm/checkpoints/evaluation.json
 
-      - name: Upload reproducible candidate and reports
+      - name: Upload candidate weights, tokenizer, and reports
         uses: actions/upload-artifact@v4
         with:
-          name: loelm-english-classics-candidate
+          name: loelm-english-bpe-candidate
           path: |
-            loelm/checkpoints/loelm-en-classics-candidate.pt
-            loelm/checkpoints/loelm-en-classics-continued.pt
+            loelm/checkpoints/loelm-en-bpe-candidate.pt
+            loelm/checkpoints/tokenizer.log
             loelm/checkpoints/training.log
-            loelm/checkpoints/continuation.log
             loelm/checkpoints/evaluation.json
+            loelm/data/classics/tokenizer.json
             loelm/data/classics/corpus_report.json
           if-no-files-found: error
           retention-days: 30

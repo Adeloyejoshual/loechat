@@ -13,20 +13,23 @@ import argparse
 import random
 import time
 from pathlib import Path
+from typing import Any
 
 import torch
 
 try:
     from .model import LoeLM, LoeLMConfig
-    from .tokenizer import LoeLMTokenizer
+    from .tokenizer import LoeLMTokenizer, tokenizer_from_config
 except ImportError:
     from model import LoeLM, LoeLMConfig
-    from tokenizer import LoeLMTokenizer
+    from tokenizer import LoeLMTokenizer, tokenizer_from_config
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the LoeLM language model.")
     parser.add_argument("--data", type=Path, required=True, help="UTF-8 plain-text training corpus.")
+    parser.add_argument("--tokenizer", type=Path,
+                        help="Optional LoeLM-trained BPE tokenizer JSON; defaults to byte tokens.")
     parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-small.pt"))
     parser.add_argument(
         "--init-checkpoint", type=Path,
@@ -56,7 +59,7 @@ def choose_device(requested: str) -> torch.device:
     return torch.device(requested)
 
 
-def load_token_data(path: Path, tokenizer: LoeLMTokenizer) -> torch.Tensor:
+def load_token_data(path: Path, tokenizer: Any) -> torch.Tensor:
     if not path.is_file():
         raise FileNotFoundError(f"Training text file was not found: {path}")
     text = path.read_text(encoding="utf-8")
@@ -167,7 +170,7 @@ def train(args: argparse.Namespace) -> Path:
         torch.cuda.manual_seed_all(args.seed)
 
     device = choose_device(args.device)
-    tokenizer = LoeLMTokenizer()
+    tokenizer = tokenizer_from_config(tokenizer_path=args.tokenizer)
     all_tokens = load_token_data(args.data, tokenizer)
     train_data, validation_data = split_data(all_tokens, args.sequence_length)
 
@@ -200,6 +203,9 @@ def train(args: argparse.Namespace) -> Path:
                 f"Checkpoint: {initial_config}; requested: {config}."
             )
         model.load_state_dict(initial_checkpoint["model_state_dict"])
+        prior_tokenizer = initial_checkpoint.get("tokenizer_config", {"type": "byte"})
+        if prior_tokenizer != tokenizer.checkpoint_config():
+            raise ValueError("--init-checkpoint tokenizer does not match the requested tokenizer.")
         prior_steps = int(initial_checkpoint.get("training_steps", 0))
     model = model.to(device)
     optimizer = torch.optim.AdamW(
@@ -302,6 +308,7 @@ def train(args: argparse.Namespace) -> Path:
             "pad_token_id": config.pad_token_id,
         },
         "model_state_dict": best_state_dict,
+        "tokenizer_config": tokenizer.checkpoint_config(),
         "best_validation_loss": best_validation_loss,
         "best_step": best_step,
         "optimizer_state_dict": optimizer.state_dict(),
