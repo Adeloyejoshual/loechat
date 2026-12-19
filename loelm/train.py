@@ -28,7 +28,12 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the LoeLM language model.")
     parser.add_argument("--data", type=Path, required=True, help="UTF-8 plain-text training corpus.")
     parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-small.pt"))
-    parser.add_argument("--steps", type=int, default=200)
+    parser.add_argument(
+        "--init-checkpoint", type=Path,
+        help="Optional LoeLM checkpoint to warm-start from (uses a fresh optimizer).",
+    )
+    parser.add_argument("--steps", type=int, default=200,
+                        help="Number of additional optimizer steps in this run.")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--sequence-length", type=int, default=128)
     parser.add_argument("--embedding-dimension", type=int, default=64)
@@ -175,7 +180,28 @@ def train(args: argparse.Namespace) -> Path:
         dropout=args.dropout,
         pad_token_id=tokenizer.pad_token_id,
     )
-    model = LoeLM(config).to(device)
+    model = LoeLM(config)
+    prior_steps = 0
+    if args.init_checkpoint is not None:
+        if not args.init_checkpoint.is_file():
+            raise FileNotFoundError(f"Initial checkpoint was not found: {args.init_checkpoint}")
+        initial_checkpoint = torch.load(
+            args.init_checkpoint, map_location="cpu", weights_only=True
+        )
+        if initial_checkpoint.get("model_type") != "LoeLM":
+            raise ValueError("--init-checkpoint is not a LoeLM checkpoint.")
+        try:
+            initial_config = LoeLMConfig(**initial_checkpoint["config"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError("--init-checkpoint has an invalid model configuration.") from error
+        if initial_config != config:
+            raise ValueError(
+                "--init-checkpoint architecture does not match the requested model. "
+                f"Checkpoint: {initial_config}; requested: {config}."
+            )
+        model.load_state_dict(initial_checkpoint["model_state_dict"])
+        prior_steps = int(initial_checkpoint.get("training_steps", 0))
+    model = model.to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=args.learning_rate,
@@ -187,13 +213,33 @@ def train(args: argparse.Namespace) -> Path:
     print(f"Training tokens: {train_data.numel():,}")
     print(f"Validation tokens: {validation_data.numel():,}")
     print(f"Trainable parameters: {parameter_count:,}")
-    print(f"Training steps: {args.steps:,}")
+    print(f"Additional training steps: {args.steps:,}")
+    if args.init_checkpoint is not None:
+        print(f"Warm-start checkpoint: {args.init_checkpoint} ({prior_steps:,} prior steps)")
 
     started_at = time.time()
-    best_validation_loss = float("inf")
-    best_state_dict: dict[str, torch.Tensor] | None = None
-    best_step = 0
+    initial_metrics = estimate_loss(
+        model,
+        train_data,
+        validation_data,
+        batch_size=args.batch_size,
+        sequence_length=args.sequence_length,
+        batches=args.eval_batches,
+        device=device,
+    )
+    best_validation_loss = initial_metrics["validation"]
+    best_step = prior_steps
+    best_state_dict: dict[str, torch.Tensor] = {
+        key: value.detach().cpu().clone()
+        for key, value in model.state_dict().items()
+    }
+    print(
+        f"Starting checkpoint | train loss {initial_metrics['train']:.4f} | "
+        f"validation loss {initial_metrics['validation']:.4f}"
+    )
+    total_steps = prior_steps + args.steps
     for step in range(1, args.steps + 1):
+        global_step = prior_steps + step
         model.train()
         inputs, targets = get_batch(
             train_data,
@@ -213,7 +259,7 @@ def train(args: argparse.Namespace) -> Path:
         torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
         optimizer.step()
 
-        if step == 1 or step % args.eval_interval == 0 or step == args.steps:
+        if step % args.eval_interval == 0 or step == args.steps:
             metrics = estimate_loss(
                 model,
                 train_data,
@@ -224,7 +270,7 @@ def train(args: argparse.Namespace) -> Path:
                 device=device,
             )
             print(
-                f"Step {step:>5}/{args.steps} | "
+                f"Step {global_step:>5}/{total_steps} | "
                 f"train loss {metrics['train']:.4f} | "
                 f"validation loss {metrics['validation']:.4f}"
             )
@@ -233,7 +279,7 @@ def train(args: argparse.Namespace) -> Path:
             # retaining an additional full GPU copy throughout training.
             if metrics["validation"] < best_validation_loss:
                 best_validation_loss = metrics["validation"]
-                best_step = step
+                best_step = global_step
                 best_state_dict = {
                     key: value.detach().cpu().clone()
                     for key, value in model.state_dict().items()
@@ -259,7 +305,9 @@ def train(args: argparse.Namespace) -> Path:
         "best_validation_loss": best_validation_loss,
         "best_step": best_step,
         "optimizer_state_dict": optimizer.state_dict(),
-        "training_steps": args.steps,
+        "training_steps": total_steps,
+        "steps_this_run": args.steps,
+        "initial_checkpoint": str(args.init_checkpoint) if args.init_checkpoint else None,
         "training_tokens": int(train_data.numel()),
         "validation_tokens": int(validation_data.numel()),
         "seed": args.seed,

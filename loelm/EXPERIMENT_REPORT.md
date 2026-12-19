@@ -14,7 +14,8 @@ The corpus is a pinned snapshot of [`tideswellgroup/multilingual-classics-markdo
 - Training corpus: 13 English books, 2,514,029 UTF-8 byte tokens for training and 279,337 for the trainer's internal chronological validation split.
 - Separate test set: the held-out complete *Anne of Green Gables* book, 573,459 next-token targets after normalization.
 - Model: 96-dimensional embeddings, 4 attention heads, 3 Transformer layers, 128-token context; 372,864 trainable parameters.
-- CPU, seed 43, batch size 4, 2,000 optimizer steps; best validation-loss checkpoint selected.
+- First run: CPU, seed 43, batch size 4, 2,000 optimizer steps; best validation-loss checkpoint selected.
+- Continuation: warm-started from the 2,000-step best weights, reset AdamW optimizer state, then trained 3,000 additional steps on the same corpus (seed 44; evaluation every 100 steps over 20 batches). The start checkpoint was evaluated and retained as best if later validation loss rose.
 
 The old local baseline checkpoint had 124,864 parameters and metadata for a 500-step run, but its original training text is unavailable. It is therefore a useful reference on the held-out work, not a controlled comparison: both training data and model size differ.
 
@@ -25,9 +26,10 @@ Scoring every target token in the held-out book (not just the trainer's validati
 | Checkpoint | Parameters | Loss | Perplexity |
 | --- | ---: | ---: | ---: |
 | Previous local checkpoint | 124,864 | 2.8661 | 17.57 |
-| New candidate | 372,864 | 2.3673 | 10.67 |
+| Candidate after 2,000 steps | 372,864 | 2.3673 | 10.67 |
+| Continued candidate after 5,000 total steps | 372,864 | 2.0432 | 7.72 |
 
-The candidate improves next-token prediction on this held-out literary work. That does **not** establish better conversational ability, factuality, safety, or generalization. A 100-token sample prompted with “Anne said” remained garbled. The model is not suitable for production chat and should not replace the current deployment.
+The continued candidate lowers held-out literary loss from 2.3673 to 2.0432 (perplexity 10.67 to 7.72) after 3,000 more steps. That is an improvement on this held-out literary work, not evidence of better conversational ability, factuality, safety, or generalization. The 100-token sample prompted with “Anne said” is still garbled (for example, “Anne said gak wids on the gren!”). Training longer on this narrow corpus is likely to overfit and will not create instruction-following ability. This model is not professional or suitable for production chat and must not replace the current deployment.
 
 ## Reproduce
 

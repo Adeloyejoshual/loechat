@@ -58,12 +58,30 @@ jobs:
             --eval-batches 10 \
             --seed 43 | tee loelm/checkpoints/training.log
 
+      - name: Continue the candidate for 3,000 additional steps
+        run: |
+          set -o pipefail
+          python -m loelm.train \
+            --data loelm/data/classics/training.txt \
+            --init-checkpoint loelm/checkpoints/loelm-en-classics-candidate.pt \
+            --output loelm/checkpoints/loelm-en-classics-continued.pt \
+            --device cpu \
+            --steps 3000 \
+            --batch-size 4 \
+            --sequence-length 128 \
+            --embedding-dimension 96 \
+            --attention-heads 4 \
+            --layers 3 \
+            --eval-interval 100 \
+            --eval-batches 20 \
+            --seed 44 | tee loelm/checkpoints/continuation.log
+
       - name: Evaluate all tokens in the separate held-out book
         run: |
           set -o pipefail
           python -m loelm.evaluate \
             --data loelm/data/classics/test.txt \
-            --checkpoint loelm/checkpoints/loelm-en-classics-candidate.pt \
+            --checkpoint loelm/checkpoints/loelm-en-classics-continued.pt \
             --device cpu \
             --full-data \
             --sample-prompt "Anne said" \
@@ -75,7 +93,9 @@ jobs:
           name: loelm-english-classics-candidate
           path: |
             loelm/checkpoints/loelm-en-classics-candidate.pt
+            loelm/checkpoints/loelm-en-classics-continued.pt
             loelm/checkpoints/training.log
+            loelm/checkpoints/continuation.log
             loelm/checkpoints/evaluation.json
             loelm/data/classics/corpus_report.json
           if-no-files-found: error

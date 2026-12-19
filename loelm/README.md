@@ -126,7 +126,11 @@ python -m loelm.train --data loelm/data/training.txt --device cpu --steps 20 --s
 The script reports training and validation loss at each evaluation interval
 and saves the checkpoint with the lowest observed validation loss to
 `loelm/checkpoints/loelm-small.pt` by default. The checkpoint records the best
-step and validation loss. The model configuration can be scaled with
+step and validation loss. To continue a compatible model from its weights, pass
+`--init-checkpoint path/to/model.pt`; this warm-starts the model with a fresh
+optimizer and counts the requested `--steps` as additional training steps. The
+starting checkpoint is evaluated too, so continued training never discards it
+when later validation loss is worse. The model configuration can be scaled with
 `--embedding-dimension`, `--attention-heads`, and `--layers`, but increase one
 factor at a time and compare held-out results and resource use; more parameters
 or steps do not guarantee better quality. Checkpoints are local output files
@@ -160,10 +164,11 @@ stronger quality assessment.
 `prepare_classics.py` builds a provenance report, training corpus, and whole-book
 held-out test set from the pinned multilingual-classics-markdown collection.
 Read `EXPERIMENT_REPORT.md` for licensing caveats and results. The manual
-`LoeLM English classics candidate` GitHub Actions workflow retrains the small
-research candidate and uploads its checkpoint and evaluation as a temporary
-workflow artifact. It is not a professional assistant and must not be promoted
-or deployed based on literary perplexity alone.
+`LoeLM English classics candidate` GitHub Actions workflow trains the small
+research candidate, continues it from its best weights with a fresh optimizer,
+and uploads the resulting checkpoint and evaluation as a temporary workflow
+artifact. It is not a professional assistant and must not be promoted or
+deployed based on literary perplexity alone.
 
 To inspect a short generation sample:
 
