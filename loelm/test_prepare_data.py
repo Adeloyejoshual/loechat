@@ -14,16 +14,16 @@ class PrepareDataTests(unittest.TestCase):
 
     def test_removes_project_gutenberg_wrapper(self):
         source = (
-            "Project header and license\\n"
-            "*** START OF THE PROJECT GUTENBERG EBOOK SAMPLE ***\\n"
-            "The actual book text.\\n"
-            "*** END OF THE PROJECT GUTENBERG EBOOK SAMPLE ***\\n"
+            "Project header and license\n"
+            "*** START OF THE PROJECT GUTENBERG EBOOK SAMPLE ***\n"
+            "The actual book text.\n"
+            "*** END OF THE PROJECT GUTENBERG EBOOK SAMPLE ***\n"
             "Trailing license text"
         )
         self.assertEqual(normalize_text(source), "The actual book text.")
 
     def test_keeps_text_when_gutenberg_markers_are_incomplete(self):
-        source = "*** START OF THE PROJECT GUTENBERG EBOOK SAMPLE ***\\nKeep this"
+        source = "*** START OF THE PROJECT GUTENBERG EBOOK SAMPLE ***\nKeep this"
         self.assertIn("Keep this", normalize_text(source))
 
     def test_removes_duplicate_paragraphs_and_preserves_order(self):
