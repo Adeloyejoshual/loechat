@@ -17,7 +17,9 @@
 
 The user explicitly confirmed human review and approval for eligible queued records. No excluded record IDs were supplied, so all 36 rows are recorded as approved; the reviewer name was not provided. The approval fields and notes are preserved in the queue. The queue remains metadata-only—the source text was not yet stored in the workspace at the time of the review.
 
-A fail-closed exporter is available as `loelm.prepare_lin_says_dialogue`. It refuses to write anything unless every queued row has `rights_review_status=approved`, reviewer/date/notes, an exact reviewed licence, permitted-use declaration, attribution decision, and matching record/source-file SHA-256. With the approved queue and pinned JSONL file available locally, run:
+A fail-closed exporter is available as `loelm.prepare_lin_says_dialogue`. It refuses to write anything unless every queued row has `rights_review_status=approved`, reviewer/date/notes, an exact reviewed licence, permitted-use declaration, attribution decision, and matching record/source-file SHA-256. By default it requires the full pinned JSONL file hash. To avoid retaining unreviewed records from the larger source file, it also supports a filtered JSONL containing exactly the approved queue IDs; each original record's bytes are still verified by its pinned record SHA-256, and extra/missing IDs are rejected.
+
+Full-source mode:
 
 ```sh
 python -m loelm.prepare_lin_says_dialogue \
@@ -27,7 +29,18 @@ python -m loelm.prepare_lin_says_dialogue \
   --manifest loelm/data_sources_en_candidate.lin_says.csv
 ```
 
-The approved 36 records have now been exported and prepared locally. The source-specific training manifest is `loelm/data_sources_en_candidate.lin_says.csv` (SHA-256 `9193cddec405e07b066374021e940c7ec191d326a461e6c101c3a39054e6df7e`). `loelm/prepare_data` produced a 36-document, 291-utterance dialogue pilot with 0 duplicate documents and 1 repeated paragraph removed; prepared text SHA-256 is `9aec2b34c1f7d3d2c1f98f8e8e8ec74e77e3c5c924592a6ba3a6a6fbc7782011`. Source text and prepared text are under ignored `loelm/data/`; they are not committed. Attribution obligations are recorded in `loelm/data_sources_en_candidate.lin_says.ATTRIBUTION.md`.
+Filtered, approved-only mode:
+
+```sh
+python -m loelm.prepare_lin_says_dialogue \
+  --source-jsonl /path/to/approved-only-scenes.jsonl \
+  --review-queue loelm/source_review_queues/lin_says_dialogue_pilot.csv \
+  --output-dir loelm/data/raw/en/lin_says \
+  --manifest loelm/data_sources_en_candidate.lin_says.csv \
+  --allow-filtered-source
+```
+
+The 36 records were previously exported and prepared in the earlier workspace. The source-specific manifest is `loelm/data_sources_en_candidate.lin_says.csv` (SHA-256 `9193cddec405e07b066374021e940c7ec191d326a461e6c101c3a39054e6df7e`). The earlier `loelm/prepare_data` run produced a 36-document, 291-utterance dialogue pilot with 0 duplicate documents and 1 repeated paragraph removed; prepared text SHA-256 was `9aec2b34c1f7d3d2c1f98f8e8e8ec74e77e3c5c924592a6ba3a6a6fbc7782011`. The ignored text artifacts are absent from the current checkout and must be reconstructed from only the approved records before use. Attribution obligations are recorded in `loelm/data_sources_en_candidate.lin_says.ATTRIBUTION.md`.
 
 The result is only a supplemental dialogue slice, not a complete corpus and not a reason to dispatch training by itself. Preserve attribution and do not train until the wider corpus and frozen-test review gates are also satisfied.
 
@@ -37,4 +50,4 @@ Against the pinned source blob and the exact 36 queued IDs, the source-file and 
 
 ## Decision
 
-The user-approved slice is a bounded scripted-dialogue supplement, not enough data on its own. The approved records can now be exported for local corpus preparation, but the broader candidate manifest remains absent. No training has started, and v2 is unchanged. Continue source review for a broader, rights-documented modern English base and separately obtain genuinely human-generated instruction/conversation data where its terms are clear.
+The user-approved slice is a bounded scripted-dialogue supplement, not enough data on its own. The full candidate manifest is now a 35-record partial seed; it is one-source/one-category, and its ignored prepared text files are absent from the current checkout. One approved row is omitted from the seed because its previously retained prepared text failed the manifest hash check. Reconstruct from the pinned approved-only JSONL, then verify every prepared-text hash. No training has started, and v2 is unchanged. Continue source review for a broader, rights-documented modern English base and separately obtain genuinely human-generated instruction/conversation data where its terms are clear.

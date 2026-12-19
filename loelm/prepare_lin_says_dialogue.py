@@ -57,13 +57,14 @@ def _read_queue(path: Path) -> list[dict[str, str]]:
     return rows
 
 
-def _parse_source(raw: bytes, rows: list[dict[str, str]]) -> dict[str, tuple[bytes, dict[str, Any]]]:
+def _parse_source(raw: bytes, rows: list[dict[str, str]],
+                  allow_filtered_source: bool = False) -> dict[str, tuple[bytes, dict[str, Any]]]:
     expected_file_hashes = {row["source_file_sha256"].lower() for row in rows}
     if len(expected_file_hashes) != 1 or not re.fullmatch(r"[a-f0-9]{64}", next(iter(expected_file_hashes), "")):
-        raise ValueError("Queue rows must pin one valid source_file_sha256.")
+        raise ValueError("Queue rows must pin one valid upstream source_file_sha256.")
     actual_file_hash = sha256_bytes(raw)
     expected_file_hash = next(iter(expected_file_hashes))
-    if actual_file_hash != expected_file_hash:
+    if not allow_filtered_source and actual_file_hash != expected_file_hash:
         raise ValueError(
             f"Source file SHA-256 mismatch: expected {expected_file_hash}, got {actual_file_hash}."
         )
@@ -126,7 +127,8 @@ def _render_text(record: dict[str, Any], where: str) -> bytes:
 
 
 def prepare_approved_dialogue(source_jsonl: Path, review_queue: Path,
-                              output_dir: Path, manifest_path: Path) -> dict[str, Any]:
+                              output_dir: Path, manifest_path: Path,
+                              allow_filtered_source: bool = False) -> dict[str, Any]:
     rows = _read_queue(review_queue)
     # A review queue is one frozen source slice, never a blend of changing upstream files.
     for field in ("dataset_name", "source_revision", "source_file", "source_file_sha256"):
@@ -161,7 +163,14 @@ def prepare_approved_dialogue(source_jsonl: Path, review_queue: Path,
             raise ValueError(f"{where}: source_revision must be a pinned Git commit SHA.")
 
     raw = source_jsonl.read_bytes()
-    source_records = _parse_source(raw, rows)
+    source_records = _parse_source(raw, rows, allow_filtered_source=allow_filtered_source)
+    if allow_filtered_source and set(source_records) != seen_ids:
+        extra = sorted(set(source_records) - seen_ids)
+        missing = sorted(seen_ids - set(source_records))
+        raise ValueError(
+            "Filtered input must contain exactly the reviewed queue IDs "
+            f"(extra={extra[:5]}, missing={missing[:5]})."
+        )
     approved = []
     for line_number, row in enumerate(rows, 2):
         where = f"Review queue row {line_number} ({row['document_id']})"
@@ -202,7 +211,8 @@ def prepare_approved_dialogue(source_jsonl: Path, review_queue: Path,
             (staged_docs / file_name).write_bytes(text)
             notes = (
                 f"Scripted dialogue; topic={row['topic']}; level={row['level']}; "
-                f"source_file_sha256={sha256_bytes(raw)}; "
+                f"upstream_source_file_sha256={row['source_file_sha256']}; "
+                f"input_jsonl_sha256={sha256_bytes(raw)}; "
                 f"source_record_sha256={sha256_bytes(raw_record)}; "
                 f"Attribution: Lin Says, Everyday English Conversations, {row['source_url']}; "
                 "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). "
@@ -238,7 +248,10 @@ def prepare_approved_dialogue(source_jsonl: Path, review_queue: Path,
     return {
         "documents": len(approved), "utterances": sum(len(r[1]["lines"]) for r in approved),
         "topics": dict(sorted(topics.items())), "levels": dict(sorted(levels.items())),
-        "source_file_sha256": sha256_bytes(raw), "manifest": str(manifest_path),
+        "input_jsonl_sha256": sha256_bytes(raw),
+        "upstream_source_file_sha256": next(iter({row['source_file_sha256'].lower() for row in rows})),
+        "filtered_input": allow_filtered_source,
+        "manifest": str(manifest_path),
         "documents_dir": str(output_dir),
         "note": "Exported only after per-record human review fields were approved. Preserve all source attribution obligations.",
     }
@@ -250,10 +263,16 @@ def main() -> None:
     parser.add_argument("--review-queue", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument(
+        "--allow-filtered-source", action="store_true",
+        help=("accept an input JSONL containing exactly the approved queue IDs; "
+              "each source record hash and metadata is still verified"),
+    )
     args = parser.parse_args()
     try:
         report = prepare_approved_dialogue(
-            args.source_jsonl, args.review_queue, args.output_dir, args.manifest
+            args.source_jsonl, args.review_queue, args.output_dir, args.manifest,
+            allow_filtered_source=args.allow_filtered_source,
         )
     except (OSError, UnicodeError, ValueError) as error:
         raise SystemExit(f"Dialogue preparation failed: {error}") from error

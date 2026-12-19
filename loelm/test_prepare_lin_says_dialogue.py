@@ -110,6 +110,35 @@ class PrepareApprovedDialogueTests(unittest.TestCase):
                 prepare_approved_dialogue(source, queue, root / "docs", root / "candidate.csv")
             self.assertFalse((root / "docs").exists())
 
+    def test_filtered_input_accepts_only_reviewed_records_and_records_its_hash(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, queue, _ = build_fixture(root)
+            lines = source.read_bytes().splitlines()
+            source.write_bytes(b"\n".join(reversed(lines)) + b"\n")
+            report = prepare_approved_dialogue(
+                source, queue, root / "docs", root / "candidate.csv",
+                allow_filtered_source=True,
+            )
+            self.assertTrue(report["filtered_input"])
+            self.assertNotEqual(report["input_jsonl_sha256"], report["upstream_source_file_sha256"])
+            self.assertEqual(report["documents"], 2)
+
+    def test_filtered_input_rejects_unreviewed_extra_records(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, queue, _ = build_fixture(root)
+            extra = source_record("unreviewed-extra", "daily", "beginner")
+            extra_line = json.dumps(extra, ensure_ascii=False, separators=(",", ":"))
+            source.write_bytes(source.read_bytes() + (extra_line + "\n").encode("utf-8"))
+            with self.assertRaisesRegex(ValueError, "exactly the reviewed queue IDs"):
+                prepare_approved_dialogue(
+                    source, queue, root / "docs", root / "candidate.csv",
+                    allow_filtered_source=True,
+                )
+            self.assertFalse((root / "docs").exists())
+            self.assertFalse((root / "candidate.csv").exists())
+
     def test_record_hash_mismatch_refuses_export(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
