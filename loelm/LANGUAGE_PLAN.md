@@ -22,13 +22,24 @@ Project Gutenberg's own terms advise non-US users to check local copyright law a
 ## Downloader
 download_data.py accepts only reviewed direct HTTPS .txt URLs, English/French language codes, approved use values, known encodings, and bounded downloads. ISO-8859-1 is converted to UTF-8. It rejects redirects, HTML/archives, invalid text, unsafe filenames and unknown/non-commercial licence status.
 
+## English corpus expansion (current priority)
+The next corpus candidate review is English-only. Common Corpus offers varied books, scientific articles, government documents, and other material with document-level licence information; check the licence record for every selected document rather than treating the collection label as blanket permission. Project Gutenberg can add English books, but its maintainers warn that some licensing metadata may be inaccurate; verify underlying work and edition rights independently, and retain its terms/attribution requirements. Do not ingest either source until per-document provenance and use rights have been reviewed. Start with a deliberately bounded pilot rather than a bulk dump.
+
+For every selected item, preserve source URL/revision, document ID, title/author where available, language, licence, attribution obligations, acquisition date, rights-review notes, content hash, and split. Restrict this training collection to English, deduplicate normalized full documents before paragraph cleanup, preserve each document boundary with a stable marker, and keep whole documents in one split. Report the chosen document/byte limits and the resulting dataset size. Unknown or ambiguous licence records are excluded, not guessed.
+
+The classics preparation pipeline now emits stable per-document boundary markers, rejects duplicate normalized documents, and records per-work source/licence metadata from the source manifest. The present classics snapshot remains only a small literary baseline; it is not the diverse corpus described above. Train the replacement tokenizer only after the expanded source set has been reviewed and prepared.
+
+## Greeting behavior pilot
+The first-party instruction examples now include several warm, concise responses to “Hello”, “Hello there”, and related greetings, for example: “Hello! It's nice to hear from you. How can I help today?” This is training data, not evidence the current model will respond well: the latest local checkpoints still failed the real-prompt smoke test. Evaluate greeting tone and consistency on held-out wording after a future training run.
+
 ## Training stages
-1. Verify source terms and download a small sample.
-2. Inspect and clean each language separately.
-3. Prepare independent train/validation/test partitions.
-4. Build balanced bilingual batches.
-5. Train a small CPU prototype and evaluate both languages independently.
-6. Expand data and model only after inspecting quality.
+1. Verify source terms and per-document rights; exclude uncertain records.
+2. Inspect and clean English documents separately, then document-deduplicate.
+3. Keep whole documents partitioned into independent train/validation/test splits with explicit markers.
+4. Report corpus limits, provenance, licences, size, and checksums.
+5. Train the new tokenizer from the reviewed training split only.
+6. Train a small CPU prototype and evaluate real prompts, including held-out greetings.
+7. Expand data and model only after inspecting quality.
 
 ## Limitations
 The current model is a small randomly initialized Transformer with a byte-level tokenizer. Unicode encoding does not imply bilingual competence. Meaningful quality requires substantially more diverse data, compute and evaluation.

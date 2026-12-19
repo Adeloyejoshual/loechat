@@ -67,6 +67,7 @@ def build_corpora(corpus_root: Path, output_dir: Path,
         test_files: list[Path] = []
         rows = []
         seen_paths: set[str] = set()
+        seen_documents: set[str] = set()
         for book in sorted(books, key=lambda row: row["path"]):
             rel_path = Path(book["path"])
             if rel_path.is_absolute() or ".." in rel_path.parts or rel_path.parts[0] != "books":
@@ -80,15 +81,29 @@ def build_corpora(corpus_root: Path, output_dir: Path,
             destination = temporary_root / ("test" if book["title"] == test_title else "train")
             destination.mkdir(parents=True, exist_ok=True)
             text_path = destination / f"{_slug(book['title'])}.txt"
-            text_path.write_text(_body(source.read_text(encoding="utf-8"), source), encoding="utf-8")
-            (test_files if book["title"] == test_title else train_files).append(text_path)
+            document = _body(source.read_text(encoding="utf-8"), source)
+            normalized_hash = hashlib.sha256(" ".join(document.split()).casefold().encode("utf-8")).hexdigest()
+            if normalized_hash in seen_documents:
+                raise ValueError(f"Duplicate document content in source manifest: {book['path']}")
+            seen_documents.add(normalized_hash)
+            split = "test" if book["title"] == test_title else "train"
+            document_id = hashlib.sha256(book["path"].encode("utf-8")).hexdigest()[:12]
+            text_path.write_text(
+                f"<|document id={document_id}|>\n\n{document}", encoding="utf-8"
+            )
+            (test_files if split == "test" else train_files).append(text_path)
             rows.append({
+                "document_id": document_id,
                 "title": book.get("title", ""),
                 "author": book.get("author", ""),
                 "locale": book.get("locale", ""),
                 "publication_year": book.get("year"),
+                "source": book.get("source", ""),
+                "source_url": book.get("source_url", ""),
+                "license": book.get("license", "Not specified in source manifest"),
                 "source_path": book["path"],
-                "split": "test" if book["title"] == test_title else "train",
+                "normalized_content_sha256": normalized_hash,
+                "split": split,
             })
 
         train_summary = prepare_corpus(train_files, output_dir / "training.txt")

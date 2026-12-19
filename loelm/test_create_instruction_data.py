@@ -64,7 +64,7 @@ class InstructionDataTests(unittest.TestCase):
             test_math = {row["prompt"] for row in splits["test"] if row.get("operation")}
             self.assertFalse(train_prompts & val_prompts)
             self.assertFalse(train_prompts & test_math)
-            self.assertEqual(len(splits["train"]), 100)  # 80 arithmetic + 20 dialogue
+            self.assertEqual(len(splits["train"]), 107)  # 80 arithmetic + 27 dialogue
             self.assertEqual(len(splits["test"]), 24)  # 20 arithmetic + 4 dialogue
 
 
