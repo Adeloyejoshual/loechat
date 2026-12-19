@@ -30,7 +30,7 @@ def record(**overrides):
         "rights_review_status": "approved",
         "rights_reviewed_by": "reviewer-name",
         "rights_reviewed_on": "2026-12-19",
-        "rights_review_notes": "Verified document and edition terms for intended research use.",
+        "rights_review_notes": "License verification: verified; scope=document; evidence=https://example.org/license\nContent completeness: complete; evidence=https://example.org/doc.txt\nThird-party rights: none; evidence=https://example.org/doc.txt\nAttribution verification: verified; evidence=https://example.org/doc.txt",
         "split": "train",
         "notes": "",
     }
@@ -81,6 +81,37 @@ class EnglishManifestTests(unittest.TestCase):
             path = Path(directory) / "empty.csv"
             self._write(path, [])
             with self.assertRaisesRegex(ValueError, "no document records"):
+                validate_english_manifest(path)
+
+    def test_rejects_unresolved_rights_and_incomplete_content_even_when_approved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.csv"
+            unresolved = record(rights_review_notes=(
+                "License verification: verified; scope=document; evidence=https://example.org/license\n"
+                "Content completeness: incomplete; evidence=https://example.org/doc.txt\n"
+                "Third-party rights: none; evidence=https://example.org/doc.txt\n"
+                "Attribution verification: verified; evidence=https://example.org/doc.txt"
+            ))
+            self._write(path, [unresolved])
+            with self.assertRaisesRegex(ValueError, "unresolved rights or completeness"):
+                validate_english_manifest(path)
+
+    def test_rejects_public_domain_contradiction_and_unverified_permission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.csv"
+            self._write(path, [record(license="CC BY 4.0", permitted_use="public-domain")])
+            with self.assertRaisesRegex(ValueError, "public-domain use conflicts"):
+                validate_english_manifest(path)
+
+            self._write(path, [record(permitted_use="permission-granted")])
+            with self.assertRaisesRegex(ValueError, "separate grant reference"):
+                validate_english_manifest(path)
+
+    def test_rejects_source_or_collection_claim_without_per_document_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.csv"
+            self._write(path, [record(license="CC BY 4.0 (collection metadata; pending verification)")])
+            with self.assertRaisesRegex(ValueError, "unresolved rights or completeness"):
                 validate_english_manifest(path)
 
 

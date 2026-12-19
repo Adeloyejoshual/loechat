@@ -21,6 +21,11 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
+try:
+    from .validate_english_manifest import validate_rights_evidence
+except ImportError:
+    from validate_english_manifest import validate_rights_evidence
+
 APPROVED_USES = {"commercial", "permission-granted", "public-domain"}
 QUEUE_FIELDS = {
     "dataset_name", "document_id", "title", "source_category", "source_url",
@@ -103,8 +108,11 @@ def validate_review_rows(rows: list[dict[str, str]]) -> list[dict[str, str]]:
         if row["document_id"] in seen:
             raise ValueError(f"{where}: duplicate document ID.")
         seen.add(row["document_id"])
-        if row["rights_review_status"] == "approved" and row["permitted_use"] not in APPROVED_USES:
-            raise ValueError(f"{where}: approved row has unsupported permitted_use.")
+        if row["rights_review_status"] == "approved":
+            if row["permitted_use"] not in APPROVED_USES:
+                raise ValueError(f"{where}: approved row has unsupported permitted_use.")
+            evidence_row = {**row, "license": row["reviewed_license"]}
+            validate_rights_evidence(evidence_row, where)
     return [row for row in rows if row["rights_review_status"] == "approved"]
 
 

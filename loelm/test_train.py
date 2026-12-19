@@ -1,5 +1,6 @@
 """Unit tests for LoeLM's text training pipeline."""
 
+import csv
 import hashlib
 import tempfile
 import unittest
@@ -11,6 +12,36 @@ import torch
 from train import get_batch, split_data, train
 from bpe_tokenizer import LoeLMBPETokenizer, train_bpe_tokenizer
 from evaluate import evaluate_checkpoint
+
+
+def write_valid_manifest(path: Path) -> None:
+    fields = [
+        "dataset_name", "document_id", "source_category", "source_url",
+        "source_revision", "file_name", "content_sha256", "language_code",
+        "source_encoding", "license", "permitted_use", "attribution_required",
+        "rights_review_status", "rights_reviewed_by", "rights_reviewed_on",
+        "rights_review_notes", "split", "notes",
+    ]
+    row = {
+        "dataset_name": "Unit-test verified source", "document_id": "test-source-1",
+        "source_category": "education", "source_url": "https://example.org/source",
+        "source_revision": "test-revision-1", "file_name": "source.txt",
+        "content_sha256": "a" * 64, "language_code": "en", "source_encoding": "utf-8",
+        "license": "CC0 1.0", "permitted_use": "public-domain",
+        "attribution_required": "no", "rights_review_status": "approved",
+        "rights_reviewed_by": "reviewer-test", "rights_reviewed_on": "2026-12-19",
+        "rights_review_notes": (
+            "License verification: verified; scope=document; evidence=https://example.org/license\n"
+            "Content completeness: complete; evidence=https://example.org/source\n"
+            "Third-party rights: none; evidence=https://example.org/source\n"
+            "Attribution verification: verified; evidence=https://example.org/source"
+        ),
+        "split": "train", "notes": "",
+    }
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerow(row)
 
 
 class LoeLMTrainingPipelineTests(unittest.TestCase):
@@ -47,7 +78,7 @@ class LoeLMTrainingPipelineTests(unittest.TestCase):
             manifest_path = root / "source-manifest.json"
             checkpoint_path = root / "bpe-model.pt"
             data.write_text("Own words, own model. Café and naïve. " * 100, encoding="utf-8")
-            manifest_path.write_text('{"source":"test license record"}', encoding="utf-8")
+            write_valid_manifest(manifest_path)
             train_bpe_tokenizer(data, tokenizer_path, vocab_size=512)
             args = Namespace(
                 data=data, output=checkpoint_path, init_checkpoint=None,
@@ -82,7 +113,7 @@ class LoeLMTrainingPipelineTests(unittest.TestCase):
             data = root / "text.txt"
             manifest_path = root / "source-manifest.json"
             data.write_text(("A small training corpus. " * 100), encoding="utf-8")
-            manifest_path.write_text('{"source":"test fixture"}', encoding="utf-8")
+            write_valid_manifest(manifest_path)
             first_checkpoint = root / "first.pt"
             second_checkpoint = root / "continued.pt"
 

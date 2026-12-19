@@ -17,12 +17,14 @@ try:
     from .run_metadata import repository_revision, sha256_file
     from .tokenizer import tokenizer_from_config
     from .train import build_optimizer, get_scheduled_lr
+    from .validate_english_manifest import validate_english_manifest
 except ImportError:
     from data_isolation import reject_evaluation_training_input
     from model import LoeLM
     from run_metadata import repository_revision, sha256_file
     from tokenizer import tokenizer_from_config
     from train import build_optimizer, get_scheduled_lr
+    from validate_english_manifest import validate_english_manifest
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -395,6 +397,7 @@ def train(args: argparse.Namespace) -> Path:
         raise ValueError("--data-manifest is required for reproducible fine-tuning.")
     if not data_manifest.is_file():
         raise FileNotFoundError(f"Fine-tuning source manifest was not found: {data_manifest}")
+    validate_english_manifest(data_manifest)
     training_data_sha256 = sha256_file(args.train_data)
     validation_data_sha256 = sha256_file(args.validation_data)
     data_manifest_sha256 = sha256_file(data_manifest)

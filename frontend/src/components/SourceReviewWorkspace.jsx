@@ -449,9 +449,12 @@ export default function SourceReviewWorkspace({ user, onBack }) {
                   <textarea
                     value={review.rights_review_notes}
                     onChange={event => updateReview(chapter.document_id, "rights_review_notes", event.target.value)}
-                    placeholder="What did you verify? Note exceptions, third-party material, attribution, or why excluded."
+                    placeholder="What did you verify? Include specific links to the licence, completeness, third-party material, and attribution evidence."
                     rows={3}
                   />
+                  <small className="review-evidence-hint">
+                    To make a source eligible later, document these exact lines with evidence URLs: License verification: verified; scope=chapter; evidence=https://… · Content completeness: complete; evidence=https://… · Third-party rights: none or cleared; evidence=https://… · Attribution verification: verified; evidence=https://… . For commercial use, also document: Commercial training use: permitted; evidence=https://… . A separate permission grant must be linked when permitted use is permission-granted.
+                  </small>
                 </label>
               </div>
             </article>

@@ -23,11 +23,13 @@ try:
     from .model import LoeLM, LoeLMConfig
     from .run_metadata import repository_revision, sha256_file
     from .tokenizer import LoeLMTokenizer, tokenizer_from_config
+    from .validate_english_manifest import validate_english_manifest
 except ImportError:
     from data_isolation import reject_evaluation_training_input
     from model import LoeLM, LoeLMConfig
     from run_metadata import repository_revision, sha256_file
     from tokenizer import LoeLMTokenizer, tokenizer_from_config
+    from validate_english_manifest import validate_english_manifest
 
 
 def parse_args() -> argparse.Namespace:
@@ -36,7 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--validation-data", type=Path,
                         help="Optional separate document-disjoint validation corpus; skips the 90/10 internal split.")
     parser.add_argument("--data-manifest", type=Path, required=True,
-                        help="Required source/licence manifest or corpus report used to prepare --data.")
+                        help="Required fail-closed, document-level rights-eligible CSV manifest for --data.")
     parser.add_argument("--tokenizer", type=Path,
                         help="Optional LoeLM-trained BPE tokenizer JSON; defaults to byte tokens.")
     parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-small.pt"))
@@ -251,6 +253,7 @@ def train(args: argparse.Namespace) -> Path:
         raise ValueError("--data-manifest is required for reproducible training.")
     if not data_manifest.is_file():
         raise FileNotFoundError(f"Data source manifest was not found: {data_manifest}")
+    validate_english_manifest(data_manifest)
     training_data_sha256 = sha256_file(args.data)
     data_manifest_sha256 = sha256_file(data_manifest)
     device = choose_device(args.device)

@@ -9,9 +9,11 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 try:
+    from .checkpoint_guard import require_pt_checkpoint
     from .model import LoeLM
     from .tokenizer import tokenizer_from_checkpoint
 except ImportError:
+    from checkpoint_guard import require_pt_checkpoint
     from model import LoeLM
     from tokenizer import tokenizer_from_checkpoint
 
@@ -36,17 +38,11 @@ async def lifespan(app: FastAPI):
     api_key = os.getenv("LOELM_API_KEY", "").strip()
     if len(api_key) < 32:
         raise RuntimeError("LOELM_API_KEY must be configured with at least 32 characters.")
-    if CHECKPOINT_PATH is None:
-        raise RuntimeError(
-            "LOELM_CHECKPOINT_PATH must explicitly select a research checkpoint; "
-            "no LoeLM checkpoint has passed the conversation-quality deployment gate."
-        )
-    if not CHECKPOINT_PATH.is_file():
-        raise RuntimeError(f"LoeLM checkpoint not found at: {CHECKPOINT_PATH}")
+    checkpoint_path = require_pt_checkpoint(CHECKPOINT_PATH)
     torch.set_num_threads(max(1, int(os.getenv("LOELM_TORCH_THREADS", "2"))))
-    app.state.model = LoeLM.from_checkpoint(str(CHECKPOINT_PATH), map_location="cpu")
+    app.state.model = LoeLM.from_checkpoint(str(checkpoint_path), map_location="cpu")
     app.state.model.eval()
-    app.state.tokenizer = tokenizer_from_checkpoint(CHECKPOINT_PATH)
+    app.state.tokenizer = tokenizer_from_checkpoint(checkpoint_path)
     app.state.api_key = api_key
     yield
     app.state.model = None

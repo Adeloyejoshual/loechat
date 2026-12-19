@@ -39,7 +39,13 @@ def review_row(status="approved", payload=CNXML):
         "rights_review_status": status,
         "rights_reviewed_by": "reviewer-test" if status != "pending-human-review" else "",
         "rights_reviewed_on": "2026-12-19" if status != "pending-human-review" else "",
-        "rights_review_notes": "Fixture rights approval for tests." if status != "pending-human-review" else "",
+        "rights_review_notes": (
+            "License verification: verified; scope=chapter; evidence=https://example.org/license\n"
+            "Content completeness: complete; evidence=https://example.org/chapter\n"
+            "Third-party rights: none; evidence=https://example.org/chapter\n"
+            "Attribution verification: verified; evidence=https://example.org/chapter\n"
+            "Commercial training use: permitted; evidence=https://example.org/license"
+        ) if status != "pending-human-review" else "",
         "acquisition_status": "metadata only",
     }
 
@@ -77,6 +83,20 @@ class OpenStaxPreparerTests(unittest.TestCase):
             write_queue(queue, [review_row("pending-human-review")])
             calls = []
             with self.assertRaisesRegex(ValueError, "rights review is pending"):
+                prepare_openstax(queue, root / "docs", root / "manifest.csv",
+                                 fetcher=lambda url: calls.append(url) or CNXML)
+            self.assertEqual(calls, [])
+            self.assertFalse((root / "docs").exists())
+
+    def test_approved_status_with_unresolved_rights_refuses_before_fetch(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            queue = root / "queue.csv"
+            row = review_row()
+            row["rights_review_notes"] = "Approved; exact chapter license is still conditional."
+            write_queue(queue, [row])
+            calls = []
+            with self.assertRaisesRegex(ValueError, "unresolved rights"):
                 prepare_openstax(queue, root / "docs", root / "manifest.csv",
                                  fetcher=lambda url: calls.append(url) or CNXML)
             self.assertEqual(calls, [])
