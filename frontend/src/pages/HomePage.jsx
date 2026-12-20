@@ -127,7 +127,6 @@ export default function HomePage() {
   }
 
   async function logout() {
-    setView("chat");
     try {
       await logoutUser();
     } catch {
@@ -144,7 +143,6 @@ export default function HomePage() {
   }
 
   async function startNewChat() {
-    setView("chat");
     setError("");
     setInput("");
     setSidebarOpen(false);
@@ -182,7 +180,6 @@ export default function HomePage() {
 
   async function openConversation(conversationId) {
     if (!user || loading) return;
-    setView("chat");
 
     setHistoryLoading(true);
     setError("");
@@ -354,6 +351,7 @@ export default function HomePage() {
           user={user}
           pageTitle="LoeChat AI"
           stagingMode={STAGING_MODE}
+          conversationId={activeConversationId}
           onOpenMenu={() => setSidebarOpen(true)}
           onSignIn={() => openAuth("login")}
           onLogout={logout}

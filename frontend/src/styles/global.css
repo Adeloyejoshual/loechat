@@ -164,10 +164,50 @@ button {
   padding: 0 28px;
 }
 
+.topbar-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
 .model-selector {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.conversation-id {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #a49c93;
+  font-size: 10px;
+}
+
+.conversation-id code {
+  max-width: min(44vw, 390px);
+  overflow: hidden;
+  color: #d9d2ca;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.conversation-id button {
+  padding: 2px 6px;
+  color: #ff9a65;
+  background: transparent;
+  border: 1px solid #514239;
+  border-radius: 5px;
+  font-size: 9px;
+}
+
+.conversation-id small {
+  color: #817a72;
+  font-size: 10px;
 }
 
 .model-selector strong {
@@ -466,8 +506,13 @@ button {
   }
 
   .topbar {
-    padding: 0 15px;
-    height: 60px;
+    padding: 8px 15px;
+    min-height: 68px;
+    height: auto;
+  }
+
+  .conversation-id code {
+    max-width: 42vw;
   }
 
   .welcome-screen {
