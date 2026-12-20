@@ -7,10 +7,27 @@ export default function MessageList({ messages, loading }) {
           <div className="message-content">
             <strong>{message.role === "assistant" ? "LoeChat" : "You"}</strong>
             <p>{message.content}</p>
+            {message.role === "assistant" && message.qualityCheck && (
+              <div
+                className={`response-health-check ${message.qualityCheck.status === "degraded" ? "degraded" : "basic-passed"}`}
+                role="status"
+              >
+                <strong>
+                  {message.qualityCheck.status === "degraded"
+                    ? "Live response check: flagged"
+                    : "Live response check: basic check passed"}
+                </strong>
+                <span>
+                  {message.qualityCheck.status === "degraded"
+                    ? ` Reason: ${message.qualityCheck.reason}.`
+                    : " No obvious repetition detected; this is not a factuality, safety, or full quality evaluation."}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       ))}
-      {loading && <div className="loading-message">Saving your message...</div>}
+      {loading && <div className="loading-message" role="status">Generating reply and running a basic response check…</div>}
     </div>
   );
 }
