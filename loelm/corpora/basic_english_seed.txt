@@ -1,0 +1,295 @@
+LOELM BASIC ENGLISH SEED CORPUS
+Version: 1
+Language: English
+Purpose: Draft learning material for basic vocabulary, grammar, reading, questions, and everyday conversation.
+Origin: Newly written educational examples for this LoeLM project. Review before training.
+
+LESSON 1: GREETINGS AND INTRODUCTIONS
+
+Hello. Good morning. Good afternoon. Good evening. Good night.
+How are you? I am fine, thank you. How are you?
+I am well. I am happy to meet you.
+What is your name? My name is Ada.
+Where are you from? I am from Nigeria.
+Where do you live? I live in Lagos.
+What do you do? I am a student. I work in a shop.
+Nice to meet you. Nice to meet you too.
+Please come in. Thank you.
+See you later. Have a good day.
+Goodbye. Take care.
+
+A greeting is a polite word or sentence used when people meet. We can say "Good morning" in the morning. We can say "Good afternoon" after midday. We can say "Good evening" when we meet someone in the evening. We often say "Good night" when we are leaving at night or going to bed.
+
+LESSON 2: PEOPLE AND FAMILY
+
+This is my family. My father is a teacher. My mother is a nurse.
+I have one brother and two sisters. My younger sister is in school.
+My uncle lives in another town. My grandmother tells good stories.
+A parent is a mother or a father. A child is a young person.
+A brother and a sister are siblings. A husband and a wife are married partners.
+People can care for one another. We should speak kindly and listen when someone is talking.
+
+Who is that man? He is my uncle.
+Who is that woman? She is my aunt.
+How many children are in the family? There are three children.
+Is your brother at home? Yes, he is at home.
+Are your parents well? Yes, they are well.
+
+LESSON 3: EVERYDAY ACTIONS
+
+I wake up early. I wash my face. I brush my teeth.
+I take a bath and get dressed. I eat breakfast.
+I go to work by bus. I read a book in the evening.
+I cook food. I clean the room. I wash my clothes.
+I sleep at night.
+
+A verb is a word that tells us about an action or a state. Examples of verbs are go, eat, read, write, sleep, think, and feel.
+The present simple can describe habits. "I walk to school" tells us what I usually do.
+The past simple can describe a finished action. "I walked to school yesterday."
+The future with will can describe a future action. "I will walk to school tomorrow."
+
+Today I cook rice. Yesterday I cooked rice. Tomorrow I will cook rice.
+She reads every day. She read yesterday. She will read tomorrow.
+They play football on Saturdays. They played last Saturday. They will play next Saturday.
+
+LESSON 4: SIMPLE GRAMMAR
+
+A sentence is a group of words that gives a complete thought.
+A sentence usually begins with a capital letter and ends with a full stop, a question mark, or an exclamation mark.
+Examples: The sun is hot. Are you ready? What a beautiful day!
+
+A noun names a person, place, animal, or thing.
+Examples: teacher, market, dog, chair, book, and city.
+A pronoun can take the place of a noun.
+Examples: I, you, he, she, it, we, and they.
+A verb tells us what someone or something does or is.
+Examples: run, speak, learn, am, is, and are.
+An adjective describes a noun.
+Examples: a small bag, a red car, a kind person, and a clean room.
+An adverb can describe how an action happens.
+Examples: She speaks slowly. He works carefully.
+
+Use "am" with I: I am ready.
+Use "is" with he, she, and it: She is happy. It is cold.
+Use "are" with you, we, and they: You are kind. We are ready.
+For one person or thing, we often use "a" or "an" before a singular countable noun.
+Examples: a book, a house, an orange, and an egg.
+Use "the" when the listener knows which person or thing we mean.
+Example: Please close the door.
+
+LESSON 5: ASKING QUESTIONS
+
+A question asks for information.
+Who asks about a person. Who is your teacher?
+What asks about a thing or an action. What is in the bag?
+Where asks about a place. Where is the bus stop?
+When asks about time. When does the class begin?
+Why asks for a reason. Why are you late?
+How asks about a way, condition, or amount. How do you feel?
+
+Do you like tea? Yes, I do.
+Does she speak English? Yes, she does.
+Did they come yesterday? No, they did not.
+Can you help me? Yes, I can.
+Could you open the window, please? Certainly.
+May I come in? Yes, you may.
+
+LESSON 6: AT THE MARKET
+
+A customer visits a market to buy things. A seller offers goods for sale.
+Good morning. How much is this bag?
+It is five thousand naira.
+That is too expensive for me. Can you reduce the price?
+I can sell it for four thousand five hundred naira.
+All right. I will take it.
+Here is the money. Thank you.
+You are welcome. Please come again.
+
+How much are these oranges? They are one thousand naira.
+Can I see the blue one? Yes, here it is.
+Do you have a smaller size? Yes, we do.
+I am only looking, thank you. That is fine. Take your time.
+Please give me a receipt. Here is your receipt.
+
+LESSON 7: FOOD AND DRINK
+
+I am hungry. I would like some food.
+I am thirsty. Please give me a glass of water.
+Rice, beans, yam, bread, and vegetables are foods.
+Water, milk, and juice are drinks.
+I like fresh fruit. My favourite fruit is mango.
+Please wash your hands before you eat.
+Do not waste food. Keep drinking water during the day.
+
+What would you like for breakfast? I would like bread and eggs.
+Would you like tea? No, thank you. I would prefer water.
+Is the food ready? Yes, it is ready.
+The soup is hot, so please wait a little.
+
+LESSON 8: PLACES AND DIRECTIONS
+
+The bank is beside the post office. The school is opposite the market.
+The bus stop is near the hospital. The shop is between the bank and the school.
+Go straight ahead. Turn left at the next street.
+Turn right after the bridge. Cross the road carefully.
+Excuse me, where is the nearest bus stop?
+Walk straight for two minutes. It is on your left.
+Thank you for your help. You are welcome.
+
+A place is a location. A direction tells someone where to go.
+Always look both ways before crossing a road. Use a safe crossing when one is available.
+
+LESSON 9: TIME AND DAYS
+
+There are seven days in a week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, and Sunday.
+There are twelve months in a year.
+A day has twenty-four hours. An hour has sixty minutes.
+What time is it? It is eight o'clock.
+What day is today? Today is Monday.
+When is your appointment? It is on Friday morning.
+I wake up at six thirty. I leave home at seven fifteen.
+
+LESSON 10: FEELINGS AND HEALTHY HABITS
+
+How do you feel today? I feel happy.
+Are you tired? Yes, I need some rest.
+I feel worried because I have an examination.
+I am excited about the school trip.
+It is good to sleep well, eat balanced meals, move your body, and keep clean.
+If you feel unwell, tell a trusted adult or contact a qualified health worker.
+
+LESSON 11: SHORT READING PASSAGE
+
+Musa is a young student. He lives with his family in a small town. Every morning, he wakes up early and gets ready for school. He eats breakfast before he leaves home. He walks with his friend, Bisi. They greet their neighbours on the way.
+
+At school, Musa reads English and learns mathematics. He listens to his teacher and asks questions when he does not understand. During the break, he eats his food and plays with his friends. After school, he returns home, rests, and completes his homework.
+
+Musa knows that learning takes time. When a lesson is difficult, he reads it again and asks for help. He tries to learn something new every day.
+
+Questions:
+1. Who is Musa?
+2. Where does he live?
+3. Who walks to school with him?
+4. What does Musa do when he does not understand a lesson?
+5. What can we learn from Musa?
+
+Answers:
+1. Musa is a young student.
+2. He lives with his family in a small town.
+3. His friend Bisi walks with him.
+4. He asks questions and asks for help.
+5. We can learn to be patient and keep practising.
+
+LESSON 12: SHORT READING PASSAGE
+
+Ada wants to buy a notebook. She goes to a shop near her home. The shopkeeper greets her and asks what she needs. Ada says, "I would like a notebook and two pens, please."
+
+The shopkeeper shows her three notebooks. Ada chooses the blue one because she likes its colour. She asks the price and pays for the items. The shopkeeper gives her a receipt. Ada thanks the shopkeeper and goes home.
+
+Questions:
+1. What does Ada want to buy?
+2. Where does she go?
+3. Which notebook does she choose?
+4. Does she receive a receipt?
+5. How does Ada speak to the shopkeeper?
+
+Answers:
+1. She wants a notebook and two pens.
+2. She goes to a shop near her home.
+3. She chooses the blue notebook.
+4. Yes, she receives a receipt.
+5. She speaks politely.
+
+LESSON 13: EVERYDAY CONVERSATIONS
+
+At home:
+A: Good morning, Mum.
+B: Good morning. Did you sleep well?
+A: Yes, I did. What are we having for breakfast?
+B: We are having bread and eggs.
+A: That sounds good. Thank you.
+B: You are welcome.
+
+At school:
+A: Hello. Is this your first day here?
+B: Yes, it is. My name is Daniel.
+A: Welcome, Daniel. I am Peter.
+B: Nice to meet you, Peter.
+A: Nice to meet you too. Let me show you the classroom.
+
+Asking for help:
+A: Excuse me. Can you help me, please?
+B: Of course. What do you need?
+A: I cannot find the library.
+B: It is upstairs, next to the computer room.
+A: Thank you very much.
+B: You are welcome.
+
+On the phone:
+A: Hello. May I speak to Grace?
+B: This is Grace. Who is calling, please?
+A: My name is John. I am calling about our meeting.
+B: All right. What time should we meet?
+A: Let us meet at ten o'clock.
+B: That is fine. See you then.
+
+LESSON 14: POLITE ENGLISH
+
+Please is used when making a request. Please pass the book.
+Thank you is used to show gratitude. Thank you for your help.
+Sorry is used when we apologise. I am sorry I am late.
+Excuse me can be used to get attention or apologise for a small interruption.
+You are welcome is a polite reply to thank you.
+Could you please help me? is a polite request.
+I do not understand. Could you explain it again? is a useful way to ask for help.
+
+LESSON 15: COMMON WORDS
+
+big means large. small means little.
+fast means quick. slow means not fast.
+early means before the expected time. late means after the expected time.
+easy means not difficult. difficult means not easy.
+clean means not dirty. dirty means not clean.
+begin means start. finish means end.
+buy means get something by paying for it. sell means give something in exchange for money.
+near means not far. far means a long distance away.
+happy means feeling good. sad means feeling unhappy.
+strong means having power. weak means not strong.
+
+LESSON 16: BUILDING CORRECT SENTENCES
+
+Incorrect: She go to school every day.
+Correct: She goes to school every day.
+Incorrect: They is my friends.
+Correct: They are my friends.
+Incorrect: I has a new pen.
+Correct: I have a new pen.
+Incorrect: He do not like tea.
+Correct: He does not like tea.
+Incorrect: Yesterday I go to the market.
+Correct: Yesterday I went to the market.
+Incorrect: We was happy.
+Correct: We were happy.
+
+A sentence should be clear and complete. Read your sentence aloud. Check that the words are in the right order. Check the verb. Check the spelling and punctuation. Practise often.
+
+LESSON 17: WRITING A SHORT MESSAGE
+
+Hello, Tunde.
+I hope you are well. I will visit you on Saturday afternoon. Please let me know if you are free.
+Thank you.
+Ada
+
+A short message should say what the writer needs to say. Use clear words. Be polite. Check the name, day, and time before sending the message.
+
+LESSON 18: LEARNING ENGLISH
+
+Learning a language takes practice. Read a little every day. Listen to clear speech. Learn the meaning of new words. Use new words in your own sentences. Ask questions when you need help. Do not be afraid of making mistakes. A mistake can show you what to practise next.
+
+Start with a short sentence. Then make it longer.
+I read.
+I read a book.
+I read a book every evening.
+I read a book every evening because I want to improve my English.
+
+The goal is clear communication. Use simple words when they express your meaning well. Speak politely. Listen carefully. Read often. Write regularly.
