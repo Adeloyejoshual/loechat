@@ -54,6 +54,10 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
         <dl className="chat-debug-rows">
           <dt>HTTP status</dt><dd><span className={`chat-debug-status ${lastResponse.status >= 200 && lastResponse.status < 300 ? "ok" : "bad"}`}>{lastResponse.status || "Network"}</span></dd>
           <dt>Model check</dt><dd>{responseCheck?.status || "Not returned"}</dd>
+          {responseCheck?.modelIdentity && <>
+            <dt>Loaded checkpoint</dt><dd>{responseCheck.modelIdentity.experimentLabel || responseCheck.modelIdentity.model || "LoeLM"}</dd>
+            <dt>Checkpoint SHA-256</dt><dd className="chat-debug-hash" title={responseCheck.modelIdentity.checkpointSha256 || "Not returned"}>{responseCheck.modelIdentity.checkpointSha256 || "Not returned by model service"}</dd>
+          </>}
           {responseCheck?.signals?.length > 0 && <><dt>Signals</dt><dd>{responseCheck.signals.join(", ")}</dd></>}
           {responseCheck?.generation && <>
             {Number.isFinite(responseCheck.generation.request_latency_ms) && <><dt>Model request</dt><dd>{responseCheck.generation.request_latency_ms} ms</dd></>}

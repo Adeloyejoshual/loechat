@@ -67,6 +67,10 @@ export async function generateWithLoeLM(prompt) {
   return {
     text: data.text.trim(),
     model: data.model || "LoeLM",
+    experimentLabel: typeof data.experiment_label === "string" ? data.experiment_label : null,
+    checkpointSha256: typeof data.checkpoint_sha256 === "string" && /^[a-f0-9]{64}$/i.test(data.checkpoint_sha256)
+      ? data.checkpoint_sha256.toLowerCase()
+      : null,
     generatedTokens: Number(data.generated_tokens) || 0,
     diagnostics
   };

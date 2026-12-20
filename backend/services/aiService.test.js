@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateWithLoeLM } from "./aiService.js";
+
+const originalFetch = globalThis.fetch;
+const originalUrl = process.env.AI_MODEL_URL;
+const originalKey = process.env.AI_MODEL_API_KEY;
+
+function restoreEnvironment() {
+  globalThis.fetch = originalFetch;
+  if (originalUrl === undefined) delete process.env.AI_MODEL_URL;
+  else process.env.AI_MODEL_URL = originalUrl;
+  if (originalKey === undefined) delete process.env.AI_MODEL_API_KEY;
+  else process.env.AI_MODEL_API_KEY = originalKey;
+}
+
+test("passes checkpoint identity through from the loaded inference service", async () => {
+  const hash = "a".repeat(64);
+  process.env.AI_MODEL_URL = "http://model.test";
+  process.env.AI_MODEL_API_KEY = "test-key";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: true,
+    model: "LoeLM",
+    experiment_label: "RESEARCH STAGING",
+    checkpoint_sha256: hash,
+    text: "Test output",
+    generated_tokens: 3,
+    diagnostics: { reliability_status: "no-obvious-mechanical-issue", signals: [] }
+  }), { status: 200, headers: { "content-type": "application/json" } });
+
+  try {
+    const result = await generateWithLoeLM("A prompt that must not be returned in diagnostics");
+    assert.equal(result.checkpointSha256, hash);
+    assert.equal(result.experimentLabel, "RESEARCH STAGING");
+    assert.equal(result.text, "Test output");
+  } finally {
+    restoreEnvironment();
+  }
+});
+
+test("does not treat an invalid checkpoint digest as model identity", async () => {
+  process.env.AI_MODEL_URL = "http://model.test";
+  process.env.AI_MODEL_API_KEY = "test-key";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: true,
+    text: "Test output",
+    checkpoint_sha256: "not-a-hash",
+    diagnostics: { signals: [] }
+  }), { status: 200, headers: { "content-type": "application/json" } });
+
+  try {
+    const result = await generateWithLoeLM("prompt");
+    assert.equal(result.checkpointSha256, null);
+  } finally {
+    restoreEnvironment();
+  }
+});

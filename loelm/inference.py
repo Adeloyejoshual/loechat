@@ -38,6 +38,7 @@ class GenerateResponse(BaseModel):
     success: bool
     model: str
     experiment_label: str
+    checkpoint_sha256: str
     text: str
     generated_tokens: int
     diagnostics: dict
@@ -149,5 +150,6 @@ def generate(request: GenerateRequest):
         latency_ms=elapsed_ms,
     )
     return GenerateResponse(success=True, model="LoeLM", experiment_label=EXPERIMENT_LABEL,
+                            checkpoint_sha256=app.state.checkpoint_sha256,
                             text=generated_text, generated_tokens=len(new_token_ids),
                             diagnostics=diagnostics)
