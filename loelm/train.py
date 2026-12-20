@@ -259,8 +259,9 @@ def train(
     reject_evaluation_training_input(args.data, "pretraining corpus")
     if manifest_validator is None:
         reject_experimental_training_input(args.data, "production pretraining corpus")
-        if args.validation_data is not None:
-            reject_experimental_training_input(args.validation_data, "production validation corpus")
+        validation_data_for_isolation = getattr(args, "validation_data", None)
+        if validation_data_for_isolation is not None:
+            reject_experimental_training_input(validation_data_for_isolation, "production validation corpus")
         if args.tokenizer is not None:
             reject_experimental_training_input(args.tokenizer, "production tokenizer")
     if allowed_output_root is not None:
