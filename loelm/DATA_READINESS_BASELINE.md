@@ -26,4 +26,6 @@ A source being present in a source inventory, described as licensed in a report,
 4. Run the existing validator and resolve every failure. Training remains blocked unless the validator passes and the corpus is otherwise approved under the project’s review process.
 5. Only after those gates pass may a separately authorized experimental candidate be considered. Preserve `loelm-en-v2.pt`, production checkpoints, and all evaluation data.
 
+The current queue-by-queue findings and evidence needed to resume review are recorded in [`DATA_SOURCE_REVIEW_BLOCKERS.md`](DATA_SOURCE_REVIEW_BLOCKERS.md). The per-source evidence-recovery checklist is in [`DATA_EVIDENCE_RECOVERY_CHECKLIST.md`](DATA_EVIDENCE_RECOVERY_CHECKLIST.md).
+
 This baseline records project status and safeguards; it does not establish legal rights, a licence, authorship, or permission to use any source.
