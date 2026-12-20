@@ -4,6 +4,18 @@ LoeLM is the language-model project behind LoeChat AI. The objective is to
 develop and train model weights from scratch rather than use pretrained
 Qwen, Llama, GPT, or Gemini model weights.
 
+## Current data-readiness gate
+
+The next milestone is the **first genuinely approved English training
+corpus**, not another checkpoint. The active candidate manifest currently has
+zero eligible datasets. Lin Says and OpenStax reviews remain unresolved, and
+modern-corpus sources require document-level approval. Evaluation data stays
+separate and excluded from training. Preserve `loelm-en-v2.pt` and production
+checkpoints unchanged; do not start experimental or production training until
+the corpus passes the existing safeguards. Do not weaken the validator to
+start training. See [`DATA_READINESS_BASELINE.md`](DATA_READINESS_BASELINE.md)
+for the current status and required progression.
+
 ## Development stages
 
 1. **Tokenizer** — convert text into token IDs. The first implementation is
