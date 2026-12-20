@@ -413,6 +413,12 @@ button {
   color: #f2ca7b;
 }
 
+.response-health-check.template-response {
+  border-color: #46566d;
+  background: #1c2633;
+  color: #b6d3f4;
+}
+
 .error-message {
   color: #ff9b8d;
   background: #3b211e;
