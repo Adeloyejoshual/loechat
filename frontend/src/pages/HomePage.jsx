@@ -345,6 +345,8 @@ export default function HomePage() {
           role: generated.assistantMessage.role,
           content: generated.assistantMessage.content,
           createdAt: generated.assistantMessage.created_at,
+          source: generated.responseCheck?.status === "template-response" ? "built-in" : "model-generated",
+          model: generated.model,
           qualityCheck: generated.responseCheck
         }
       ]);
