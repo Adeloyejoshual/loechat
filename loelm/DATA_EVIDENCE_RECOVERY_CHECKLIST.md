@@ -14,7 +14,20 @@
 
 The collection declaration and repository licence are useful primary-source evidence. They do not independently establish that the repository licensor controls every embedded image or third-party item, or decide the legal effect for the intended model/checkpoint use.
 
-### Per-chapter review decisions — all still pending
+### Historical approval crosswalk
+
+`SOURCE_ELIGIBILITY_AUDIT.md` records that a separate export supplied earlier marked all 12 IDs `approved`, but also records that each approval was conditional or conflicted with its own notes. The export itself is not present in this repository, so its source-hash fields and original reviewer evidence cannot be independently matched to the pinned payloads. The document IDs/titles do map to the 12 module IDs in the pinned collection and review queue; that is an identity crosswalk, not proof the older decision covered the exact current bytes or intended use.
+
+- `m49334`: prior `permission-granted` label unsupported by a separate grant; exact chapter licence conditional.
+- `m49335`: prior `permission-granted` label unsupported; chapter licence and embedded media unresolved.
+- `m49337`: exact chapter licence and third-party rights were still conditional/unverified.
+- `m49346`, `m49347`, `m49348`, `m49349`, `m49351`, `m49352`, `m49353`, `m49369`, `m49402`: prior `public-domain` labels conflict with the collection's CC BY declaration; chapter/embedded rights and attribution remained unresolved. The audit notes future-dated review dates relative to 2026-12-19.
+
+The historical marks have been preserved in the corresponding queue-row notes, alongside the new hash-verified source evidence. None is treated as an operative approval. All 12 rows remain `pending-human-review`; no historical decision was silently erased or promoted.
+
+A fresh user-submitted review table has now been recorded in the queue's `candidate_review_*` fields for all 12 exact IDs. Reviewer `Adeloye` marked each **approved for candidate review only**, subject to further checks. The source hashes remain unchanged and match the pinned CNXML. No second reviewer identity was supplied. Eleven supplied review dates are `2026-12-20`, future-dated relative to the project date `2026-12-19`; they are recorded as submitted claims, not accepted as completed review dates. These conditional candidate-review decisions do not change final `rights_review_status`, which remains pending until the conditions below are resolved.
+
+### Per-chapter rights decisions — still pending
 
 | ID | Chapter | Payload/hash | Initial content/attribution flag | Required explicit reviewer decision |
 | --- | --- | --- | --- | --- |
@@ -93,6 +106,10 @@ The pipeline has 17 pinned source specifications. The report's licence labels ar
 - **Technically recoverable:** selected repository files are pinned in GitHub and the existing pipeline already uses those revisions. A deterministic inventory can be generated from the pipeline's exact path filters, then hashes recorded.
 - **Requires source-by-source work:** retrieve source licence files/notices at each pin; reconcile per-document notices, copyright holders and embedded assets; identify every selected file produced by the filters; record rights/attribution/suitability separately per file.
 - **Requires human determination:** whether evidence is sufficient for intended training use, any unresolved third-party exceptions, document suitability, and each final approval. Existing pipeline labels and earlier model runs cannot substitute.
+
+## Draft content-quality inspection
+
+The current review-only text extraction has a separate quality audit at [`DATA_DRAFT_CONTENT_AUDIT.md`](DATA_DRAFT_CONTENT_AUDIT.md). It found omitted standalone equations, tables, and dangling figure/table references, plus review-note/content mismatches for `m49353` and `m49402`. The audit concludes the draft is not ready for a candidate manifest or training.
 
 ## Gate
 

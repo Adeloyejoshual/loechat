@@ -5,6 +5,23 @@ const PERMITTED_USES = ["commercial", "permission-granted", "public-domain"];
 const REVIEW_STATUSES = ["approved", "excluded"];
 const SOURCE_REVISION = "eb76b0c595fc7b94bd2dda67eef04f81e4abdcdb";
 const DECLARED_LICENSE = "CC BY 4.0 (collection metadata; pending human verification)";
+const LICENSE_SOURCE_URL = `https://github.com/openstax/minibook/blob/${SOURCE_REVISION}/LICENSE`;
+const LICENSE_SHA256 = "97d24386ff776d7160b87031b259a942bd03c9939796cab6724ad5d17d2cf785";
+
+const CHAPTER_EVIDENCE = {
+  m49334: { thirdParty: "Figure credit names Horia Varlan and memory-card image work.", unresolved: "Intro/splash only; completeness and training-use eligibility are unresolved." },
+  m49335: { thirdParty: "Figures/media are present; v10 did not surface an explicit third-party credit. Absence of a surfaced credit is not proof of no separate rights.", unresolved: "Four external links; embedded-media and intended-use review remain open." },
+  m49337: { thirdParty: "Figure captions credit Matthew Colvin de Valle (Flickr) and modification of Dan Meyer work.", unresolved: "Four external links; clear or exclude separately credited material and verify training use." },
+  m49346: { thirdParty: "Figure caption credits Jason Bay (Flickr). Table_03_03_04 remains excluded because its subtree contains image/media.", unresolved: "Four external links; chapter-level third-party scope and training use remain open." },
+  m49347: { thirdParty: "Figures/media are present; v10 did not surface an explicit third-party credit. Absence of a surfaced credit is not proof of no separate rights.", unresolved: "Submitted review flags incomplete XML; completeness and intended use remain open." },
+  m49348: { thirdParty: "Figure caption credits Ron Cogswell (Flickr) for the Lincoln Memorial image.", unresolved: "Four external links and one footnote; separate-image rights and training use remain open." },
+  m49349: { thirdParty: "Figures/media are present; v10 did not surface an explicit third-party credit. Absence of a surfaced credit is not proof of no separate rights.", unresolved: "Submitted review flags incomplete XML; five external links; intended use remains open." },
+  m49351: { thirdParty: "Figures/media are present; v10 did not surface an explicit third-party credit. Absence of a surfaced credit is not proof of no separate rights.", unresolved: "Submitted review flags incomplete XML; four external links; intended use remains open." },
+  m49352: { thirdParty: "Figures/media are present; v10 did not surface an explicit third-party credit. Absence of a surfaced credit is not proof of no separate rights.", unresolved: "Submitted review flags incomplete XML; five external links; intended use remains open." },
+  m49353: { thirdParty: "Figures/media are present; v10 did not surface an explicit third-party credit. Absence of a surfaced credit is not proof of no separate rights.", unresolved: "Review-note mapping mismatch is flagged; three external links; intended use remains open." },
+  m49369: { thirdParty: "Figure caption credits Andrea Schaffer (Flickr).", unresolved: "Intro/splash only; photo rights, completeness, and intended use remain open." },
+  m49402: { thirdParty: "Figure caption credits Mike Baird (Flickr) for the General Sherman image.", unresolved: "Intro/splash only; one footnote and a review-note figure-count mismatch remain flagged." }
+};
 
 // Metadata only: chapter text is never bundled, fetched, or retained here.
 const CHAPTERS = [
@@ -309,10 +326,9 @@ export default function SourceReviewWorkspace({ user, onBack }) {
       </header>
 
       <div className="review-notice">
-        <strong>Nothing is approved by default.</strong> The collection metadata
-        declares CC BY 4.0, but verify the exact chapter, embedded third-party
-        material, attribution, and whether your intended training and checkpoint
-        use are allowed. This review screen does not fetch chapter text.
+        <strong>Nothing is approved by default.</strong> The pinned collection metadata declares CC BY 4.0. The recovered license text grants broad reproduction/adaptation rights subject to attribution and other terms, but does not identify which embedded assets are covered or make a chapter-specific training-use decision. Review the evidence below; this screen does not fetch chapter text or update the candidate manifest.
+        <a href={LICENSE_SOURCE_URL} target="_blank" rel="noreferrer">Open root LICENSE at pinned revision ↗</a>
+        <small>SHA-256: <code>{LICENSE_SHA256}</code> · commit {SOURCE_REVISION}</small>
       </div>
 
       <div className="review-toolbar">
@@ -378,6 +394,25 @@ export default function SourceReviewWorkspace({ user, onBack }) {
                   Open pinned chapter on GitHub ↗
                 </a>
               </div>
+
+              <details className="review-evidence-panel" open>
+                <summary>Evidence classification</summary>
+                <div className="review-evidence-grid">
+                  <section>
+                    <h3>OpenStax-declared scope</h3>
+                    <p>The collection lists this module under CC BY 4.0. Treat authored instructional content as collection-declared, not independently adjudicated. Attribution and license terms apply.</p>
+                  </section>
+                  <section className="third-party-evidence">
+                    <h3>Separate-rights indicators</h3>
+                    <p>{CHAPTER_EVIDENCE[chapter.document_id]?.thirdParty}</p>
+                  </section>
+                  <section className="unresolved-evidence">
+                    <h3>Still unresolved</h3>
+                    <p>{CHAPTER_EVIDENCE[chapter.document_id]?.unresolved}</p>
+                    <p>The license text is broad but does not name model training; chapter-level scope and intended-use eligibility still require a documented decision.</p>
+                  </section>
+                </div>
+              </details>
 
               <div className="review-fields">
                 <label className="review-field review-field-wide">

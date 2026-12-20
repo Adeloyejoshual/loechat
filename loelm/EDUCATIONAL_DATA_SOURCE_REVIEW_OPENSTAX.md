@@ -9,7 +9,7 @@
 - This repository is an OpenStax example minibook bundle, not the full canonical textbook release. Its `README.md` says it is generated from OpenStax source material.
 - The Precalculus 2e collection metadata explicitly sets language `en` and license URL to Creative Commons Attribution 4.0 (CC BY 4.0). The individual module files include stable document IDs/titles. The repository API reports CC-BY-4.0 for the bundle, but rights still need review at chapter and embedded-content level.
 - The checked-in text is educational math exposition, not general everyday English or conversation. It could be one capped education slice, not a broad English corpus.
-- 12 instructional module records (omitting the Preface and empty section-introduction shells) are listed in `loelm/source_review_queues/openstax_precalculus_review.csv` with pinned source URLs, per-file SHA-256, and pinned Git tree byte sizes. This queue contains metadata only; module text was not saved in the workspace or used for training.
+- 12 module records are listed in `loelm/source_review_queues/openstax_precalculus_review.csv` with pinned source URLs, per-file SHA-256, and pinned Git tree byte sizes. The 12 exact CNXML payloads and collection XML were later retrieved at the same pinned revision into the Git-ignored review-only directory `loelm/data/review/openstax_precalculus_pinned/`; all chapter hashes and byte counts match the queue. These files are for source review only, are not prepared training text, and have not been used for training.
 
 ## Human review required
 
@@ -30,4 +30,4 @@ python -m loelm.prepare_openstax \
 
 ## Dataset status
 
-This provides a possible education category alongside the Lin Says scripted dialogue slice. The active eligible candidate manifest is currently header-only after the fail-closed source eligibility audit; the previous 35-row Lin Says file is archived as ineligible pending evidence and text reconstruction. No general-English, history/general-knowledge, science/technology, or question-answer category is approved. The repository OpenStax queue remains pending, and the conversation source queues remain pending at file-level/record-level stages. No training was started; v2 remains unchanged.
+This provides a possible education category alongside the Lin Says scripted dialogue slice. The active eligible candidate manifest is currently header-only after the fail-closed source eligibility audit; the previous 35-row Lin Says file is archived as ineligible pending evidence and text reconstruction. No general-English, history/general-knowledge, science/technology, or question-answer category is approved. The repository OpenStax queue remains pending; the pinned review payloads are present only under the ignored review directory, and no prepared training corpus was created. The conversation source queues remain pending at file-level/record-level stages. No training was started; v2 remains unchanged.
