@@ -95,9 +95,9 @@ export async function generateChatResponse(req, res, next) {
           checkedAt: new Date().toISOString(),
           scope: "Mechanical smoke checks only; they cannot assess meaning, factuality, safety, or overall answer quality."
         };
-    const assistantText = quality.degenerate
-      ? "I’m sorry—LoeChat’s current model produced an incoherent response. This research model is not ready for reliable chat yet. Please try again later."
-      : generatedText;
+    // Keep the actual generated reply visible, including gibberish or flagged
+    // mechanical output. Diagnostics warn the user; they do not rewrite it.
+    const assistantText = generatedText;
     if (allSignals.length > 0) {
       console.warn(
         `[model-quality] Diagnostic signals from ${generated.model || "LoeLM"}: ` +
