@@ -1,5 +1,6 @@
 import { getDatabasePool } from "../config/database.js";
 import { generateWithLoeLM } from "../services/aiService.js";
+import { isObviouslyDegenerate } from "../services/outputQuality.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE_LENGTH = 12000;
@@ -59,8 +60,13 @@ export async function generateChatResponse(req, res, next) {
 
   try {
     const generated = await generateWithLoeLM(buildPrompt(req.body?.history, content));
-    const assistantText = generated.text ||
-      "LoeLM did not generate any text. This early model is still being trained.";
+    const generatedText = generated.text?.trim() || "";
+    const assistantText = !generatedText || isObviouslyDegenerate(generatedText)
+      ? "I’m sorry—LoeChat’s current model produced an incoherent response. This research model is not ready for reliable chat yet. Please try again later."
+      : generatedText;
+    if (assistantText !== generatedText) {
+      console.warn(`[model-quality] Suppressed obviously repetitive response from ${generated.model || "LoeLM"}.`);
+    }
 
     const client = await getDatabasePool().connect();
 
