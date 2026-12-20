@@ -4,6 +4,7 @@ import os
 import secrets
 import hashlib
 import re
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 import torch
@@ -15,11 +16,13 @@ try:
     from .model import LoeLM
     from .conversation_format import format_assistant_prompt
     from .tokenizer import tokenizer_from_checkpoint
+    from .quality_diagnostics import build_inference_diagnostics, diagnose_generated_text
 except ImportError:
     from checkpoint_guard import reject_experimental_checkpoint, require_pt_checkpoint
     from model import LoeLM
     from conversation_format import format_assistant_prompt
     from tokenizer import tokenizer_from_checkpoint
+    from quality_diagnostics import build_inference_diagnostics, diagnose_generated_text
 
 _checkpoint_setting = os.getenv("LOELM_CHECKPOINT_PATH", "").strip()
 # No checkpoint is implicitly approved: explicitly select one for research use.
@@ -37,6 +40,7 @@ class GenerateResponse(BaseModel):
     experiment_label: str
     text: str
     generated_tokens: int
+    diagnostics: dict
 
 EXPERIMENT_LABEL = os.getenv("LOELM_EXPERIMENT_LABEL", "unlabeled").strip() or "unlabeled"
 ALLOW_EXPERIMENTAL_STAGING = os.getenv("LOELM_ALLOW_EXPERIMENTAL_STAGING", "").strip() == "1"
@@ -105,11 +109,13 @@ def generate(request: GenerateRequest):
     if model is None or tokenizer is None:
         raise HTTPException(status_code=503, detail="LoeLM is not ready.")
     formatted_prompt = format_assistant_prompt(request.prompt)
-    prompt_ids = tokenizer.encode(formatted_prompt, add_bos=True)
-    if not prompt_ids:
-        prompt_ids = [tokenizer.bos_token_id]
-    prompt_ids = prompt_ids[-(model.config.max_sequence_length - 1):]
+    full_prompt_ids = tokenizer.encode(formatted_prompt, add_bos=True)
+    if not full_prompt_ids:
+        full_prompt_ids = [tokenizer.bos_token_id]
+    prompt_limit = model.config.max_sequence_length - 1
+    prompt_ids = full_prompt_ids[-prompt_limit:]
     input_tensor = torch.tensor([prompt_ids], dtype=torch.long)
+    started = time.perf_counter()
     try:
         with torch.inference_mode():
             effective_temp = 1.0 if request.temperature == 0.0 else request.temperature
@@ -118,11 +124,30 @@ def generate(request: GenerateRequest):
                 temperature=effective_temp, top_k=effective_top_k,
                 eos_token_id=tokenizer.eos_token_id)
         new_token_ids = output[0, len(prompt_ids):].tolist()
+        eos_reached = tokenizer.eos_token_id in new_token_ids
         generated_text = tokenizer.decode(new_token_ids).strip()
     except Exception as error:
         print(f"[loelm] Generation failed: {type(error).__name__}: {error}")
         raise HTTPException(status_code=500, detail="LoeLM generation failed.") from error
+    elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
     if not generated_text:
         raise HTTPException(status_code=502, detail="LoeLM generated an empty response.")
+
+    text_diagnostics = diagnose_generated_text(generated_text)
+    diagnostics = build_inference_diagnostics(
+        text_diagnostics,
+        prompt_tokens_before_truncation=len(full_prompt_ids),
+        prompt_tokens_used=len(prompt_ids),
+        context_window_tokens=model.config.max_sequence_length,
+        generated_tokens=len(new_token_ids),
+        max_new_tokens=request.max_new_tokens,
+        eos_reached=eos_reached,
+        temperature_requested=request.temperature,
+        temperature_used=effective_temp,
+        top_k_requested=request.top_k,
+        top_k_used=effective_top_k,
+        latency_ms=elapsed_ms,
+    )
     return GenerateResponse(success=True, model="LoeLM", experiment_label=EXPERIMENT_LABEL,
-                            text=generated_text, generated_tokens=len(new_token_ids))
+                            text=generated_text, generated_tokens=len(new_token_ids),
+                            diagnostics=diagnostics)

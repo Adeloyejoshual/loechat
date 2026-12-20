@@ -63,6 +63,12 @@ router.post("/generate", rateLimit, async (req, res) => {
   try {
     const generated = await generateWithLoeLM(composePrompt(req.body?.history, content));
     const check = assessGeneratedText(generated.text);
+    const modelDiagnostics = generated.diagnostics;
+    const signals = [...new Set([
+      ...check.signals,
+      ...(Array.isArray(modelDiagnostics?.signals) ? modelDiagnostics.signals : [])
+    ])];
+    const degraded = check.degenerate || modelDiagnostics?.reliability_status === "flagged";
     return res.status(200).json({
       success: true,
       source: "model-generated",
@@ -70,10 +76,22 @@ router.post("/generate", rateLimit, async (req, res) => {
       text: generated.text,
       generatedTokens: generated.generatedTokens,
       responseCheck: {
-        status: check.degenerate ? "degraded" : "basic-check-passed",
-        reason: check.reason,
+        status: degraded ? "degraded" : "basic-check-passed",
+        reason: signals[0] || check.reason,
+        signals,
+        metrics: {
+          wordCount: check.tokenCount,
+          uniqueWordShare: check.uniqueShare,
+          dominantWordShare: check.dominantShare,
+          adjacentRepeatShare: check.adjacentRepeatShare,
+          repeatedTrigramShare: check.repeatedTrigramShare,
+          possiblePrefixFragmentPairs: check.possiblePrefixFragmentPairs,
+          replacementCharacterCount: check.replacementCharacterCount
+        },
+        generation: modelDiagnostics?.generation || null,
+        modelDiagnostics: modelDiagnostics || null,
         checkedAt: new Date().toISOString(),
-        scope: "repetition smoke check only; not factuality, safety, or conversational competence"
+        scope: "Mechanical smoke check only; cannot assess meaning, factuality, safety, or overall reliability. Raw model text is still shown in private staging."
       }
     });
   } catch (error) {
