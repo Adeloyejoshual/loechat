@@ -1,0 +1,2 @@
+{"task":"seen-training-question","prompt":"What does the word where ask about?","expected_any":["place"]}
+{"task":"held-out-paraphrase","prompt":"If I say where, what information am I asking for?","expected_any":["place"]}

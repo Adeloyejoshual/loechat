@@ -1,0 +1,33 @@
+{
+  "checkpoint_sha256": "4cf219052854c8dc9f990e4ee6355116c1f0d20bde16e12ae5101dff0ac09a0d",
+  "generation": {
+    "mode": "greedy",
+    "max_new_tokens": 45,
+    "temperature": 1.0,
+    "top_k": 1
+  },
+  "results": [
+    {
+      "task": "seen-training-question",
+      "prompt": "What does the word where ask about?",
+      "response": "The word where asks about a place.",
+      "manual_status": "correct exact recall; prompt was in training data"
+    },
+    {
+      "task": "held-out-paraphrase",
+      "prompt": "If I say where, what information am I asking for?",
+      "response": "Whe asks about a place.",
+      "manual_status": "not clean; correct semantic target but misspelled first word"
+    }
+  ],
+  "private_staging_api_smoke_test": {
+    "http_status": 200,
+    "source": "model-generated",
+    "text": "The word where asks about a place.",
+    "quality_check": {
+      "status": "basic-check-passed",
+      "reason": "short-reply"
+    }
+  },
+  "decision": "Do not promote or deploy beyond isolated private staging; this is one learned fact, not evidence of simple-chat competence."
+}
