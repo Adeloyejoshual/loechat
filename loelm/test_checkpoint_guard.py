@@ -2,10 +2,35 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from checkpoint_guard import require_pt_checkpoint
+from checkpoint_guard import (
+    reject_experimental_checkpoint,
+    require_output_under,
+    require_pt_checkpoint,
+)
 
 
 class CheckpointGuardTests(unittest.TestCase):
+    def test_experimental_output_must_stay_in_isolated_run_directory(self):
+        root = Path("loelm/experimental_runs")
+        self.assertTrue(
+            require_output_under(root, root / "candidate.pt").is_relative_to(root.resolve())
+        )
+        for output in (Path("loelm/checkpoints/replacement.pt"), root):
+            with self.subTest(output=output), self.assertRaisesRegex(ValueError, "isolated run directory"):
+                require_output_under(root, output)
+        with self.assertRaisesRegex(ValueError, r"\.pt checkpoint extension"):
+            require_output_under(root, root / "dataset.txt")
+
+    def test_rejects_experimental_only_checkpoint_metadata(self):
+        with self.assertRaisesRegex(RuntimeError, "cannot be loaded"):
+            reject_experimental_checkpoint({"experimental_only": True})
+        reject_experimental_checkpoint({"experimental_only": False})
+        reject_experimental_checkpoint({"model_type": "LoeLM"})
+
+    def test_rejects_invalid_checkpoint_metadata(self):
+        with self.assertRaisesRegex(RuntimeError, "metadata is invalid"):
+            reject_experimental_checkpoint(None)
+
     def test_requires_explicit_path(self):
         with self.assertRaisesRegex(RuntimeError, "must explicitly select"):
             require_pt_checkpoint(None)

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "project": "LoeLM v2",
+  "purpose": "Experimental English-language training and testing only",
+  "document": {
+    "document_id": "basic-english-extension-main-3ce71ea",
+    "title": "Basic English Extension",
+    "source_url": "https://github.com/Adeloyejoshual/loechat/blob/3ce71eadd56dc08f15743efdce06142d396dafcc/loelm/corpora/basic_english_extension.txt",
+    "source_revision": "3ce71eadd56dc08f15743efdce06142d396dafcc",
+    "sha256": "02e5bfe2c28a08a5805436258bdca4eb51c21f132b031fc601a17a196c65d377",
+    "size_bytes": 7292,
+    "language": "en",
+    "reported_authorship": "AI-generated educational material; user-reported and not an independent determination of authorship or ownership",
+    "educational_content_review": "passed, as reported by user"
+  },
+  "experimental_authorization": {
+    "authorized": true,
+    "authorization_basis": "Explicit user instruction in project workflow",
+    "authorization_date": "2026-12-19",
+    "scope": "Experimental English-language training and testing only"
+  },
+  "rights_review_status": "unresolved",
+  "license": "not established",
+  "permitted_use": "not established; experimental authorization is recorded separately and is not a legal rights determination",
+  "attribution_obligations": "unresolved",
+  "production_approval": false,
+  "deployment_authorized": false
+}

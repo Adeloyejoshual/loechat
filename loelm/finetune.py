@@ -12,14 +12,16 @@ import torch
 from torch import nn
 
 try:
-    from .data_isolation import reject_evaluation_training_input
+    from .checkpoint_guard import reject_experimental_checkpoint
+    from .data_isolation import reject_evaluation_training_input, reject_experimental_training_input
     from .model import LoeLM
     from .run_metadata import repository_revision, sha256_file
     from .tokenizer import tokenizer_from_config
     from .train import build_optimizer, get_scheduled_lr
     from .validate_english_manifest import validate_english_manifest
 except ImportError:
-    from data_isolation import reject_evaluation_training_input
+    from checkpoint_guard import reject_experimental_checkpoint
+    from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
     from model import LoeLM
     from run_metadata import repository_revision, sha256_file
     from tokenizer import tokenizer_from_config
@@ -388,6 +390,9 @@ def train(args: argparse.Namespace) -> Path:
 
     reject_evaluation_training_input(args.train_data, "fine-tuning dataset")
     reject_evaluation_training_input(args.validation_data, "fine-tuning validation dataset")
+    reject_experimental_training_input(args.train_data, "production fine-tuning dataset")
+    reject_experimental_training_input(args.validation_data, "production fine-tuning validation dataset")
+    reject_experimental_training_input(args.base_checkpoint, "production fine-tuning base checkpoint")
     if args.output.exists():
         raise FileExistsError(
             f"Refusing to overwrite existing checkpoint: {args.output}. Choose a new candidate path."
@@ -406,6 +411,7 @@ def train(args: argparse.Namespace) -> Path:
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
     checkpoint = torch.load(args.base_checkpoint, map_location="cpu", weights_only=True)
+    reject_experimental_checkpoint(checkpoint)
     if checkpoint.get("model_type") != "LoeLM":
         raise ValueError("Base checkpoint is not a LoeLM checkpoint.")
     model = LoeLM.from_checkpoint(str(args.base_checkpoint), map_location="cpu")

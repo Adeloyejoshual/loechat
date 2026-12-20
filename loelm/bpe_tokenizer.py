@@ -6,6 +6,11 @@ from typing import Any
 
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
 
+try:
+    from .data_isolation import reject_experimental_training_input
+except ImportError:
+    from data_isolation import reject_experimental_training_input
+
 PAD_TOKEN = "<|pad|>"
 BOS_TOKEN = "<|bos|>"
 EOS_TOKEN = "<|eos|>"
@@ -71,6 +76,7 @@ class LoeLMBPETokenizer:
 def train_bpe_tokenizer(corpus_path: Path, output_path: Path,
                         vocab_size: int = 2048, min_frequency: int = 2,
                         split_digits: bool = False) -> dict[str, Any]:
+    reject_experimental_training_input(corpus_path, "production tokenizer-training corpus")
     if not corpus_path.is_file():
         raise FileNotFoundError(f"Tokenizer training corpus was not found: {corpus_path}")
     if vocab_size < 300:

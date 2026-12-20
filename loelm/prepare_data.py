@@ -15,6 +15,11 @@ import unicodedata
 from pathlib import Path
 from typing import Iterable
 
+try:
+    from .data_isolation import reject_experimental_training_input
+except ImportError:
+    from data_isolation import reject_experimental_training_input
+
 DEFAULT_MAX_FILES = 500
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 
@@ -90,6 +95,9 @@ def prepare_corpus(
     max_bytes: int = DEFAULT_MAX_BYTES,
 ) -> dict:
     output = output.expanduser()
+    inputs = list(inputs)
+    for source in inputs:
+        reject_experimental_training_input(source, "production corpus-preparation input")
     files = discover_text_files(inputs, output, max_files)
     if not files:
         raise ValueError("No .txt input files were found.")
