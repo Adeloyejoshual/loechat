@@ -1,38 +1,38 @@
-# Data-source review: current blockers
+# Data-source review: current decisions
 
-**Disposition: no source in this review is cleared for the active candidate manifest.** This is a project evidence audit, not a legal opinion or a substitute for required human review. As part of the evidence-recovery phase, the 12 exact pinned OpenStax CNXML files and the collection XML were retrieved to the Git-ignored `loelm/data/review/openstax_precalculus_pinned/` directory and SHA-256 verified against the queue. They are retained only for review, not approved for training or committed. The active manifest remains header-only; evaluation data and checkpoints were not touched.
+**Current disposition:** the active candidate manifest has 21 document-level records across 17 distinct source datasets. Approved-source evidence, per-source licence/attribution notes, exact revisions, and local hashes are recorded in `data_sources_en_candidate.csv` and `CANDIDATE_CORPUS_BUILD.md`. The earlier one-document and empty-manifest results below are historical and superseded by the candidate build. This remains an automated evidence classification and not legal advice.
 
-## OpenStax Precalculus 2e
+## Included source scope
 
-- Queue: `source_review_queues/openstax_precalculus_review.csv` — 12 chapter records; all 12 are `pending-human-review`.
-- Evidence recovered from pinned revision `eb76b0c595fc7b94bd2dda67eef04f81e4abdcdb`: root `LICENSE` contains CC BY 4.0 text; `collections/precalculus-2e.collection.xml` names the English-language `Precalculus 2e` collection, declares CC BY 4.0, and explicitly lists all 12 queued module IDs. The exact root license text is preserved at `source_review_queues/evidence/openstax_minibook_LICENSE_eb76b0c595fc7b94bd2dda67eef04f81e4abdcdb.txt`; its pinned URL, commit, Git blob ID, byte count, and SHA-256 are recorded in `OPENSTAX_CHAPTER_EVIDENCE_LEDGER.md`. This is source evidence, not an independent rights determination or proof that third-party material is covered.
-- All 12 queued CNXML payloads were fetched through the GitHub API at that exact revision. Each matched its queue SHA-256 and byte count; files are local under the ignored review directory. No prepared/training text or active-manifest row was created.
-- Structural review found three introduction modules with no sections/examples/exercises (`m49334`, `m49369`, `m49402`); their completeness as standalone training documents needs explicit disposition. The remaining nine contain instructional sections, but all have media figures. Chapter-specific attribution review must resolve image credits, third-party media, and any other embedded rights; `m49348` explicitly credits an image of the Lincoln Memorial, and `m49334` credits two photographs. These are review flags, not automatic legal conclusions.
-- Historical-approval crosswalk: `SOURCE_ELIGIBILITY_AUDIT.md` records a separate earlier export with `approved` labels, but also documents conditional/conflicting notes and incorrect permitted-use labels; that export is not present to match its hashes or reviewer evidence.
-- A new review submission was supplied by the user and cross-matched by all 12 document IDs and unchanged source hashes. The named reviewer is `Adeloye`; the records say `approved` for candidate review only, conditional on unresolved licence/attribution/third-party checks. We recorded those decisions in separate `candidate_review_*` fields and preserved each exact source hash. They do **not** change `rights_review_status`, which remains `pending-human-review`, because the review notes still leave conditions open. A second reviewer was not identified in the supplied records. Eleven dates are `2026-12-20`, which is future-dated relative to the current project date `2026-12-19`; retained as submitted, not accepted as completed review dates. `m49334` is dated `2026-12-19`.
-- A separate, Git-ignored text-only review draft was generated at `loelm/data/experimental_candidates/openstax_ccby_text_draft/` from the already-pinned payloads. It includes title/paragraph text and excludes figure/media/image/table/caption/footnote and other listed asset subtrees. Each output has a SHA-256 in `review_manifest.json`. The subsequent content audit (`DATA_DRAFT_CONTENT_AUDIT.md`) found that all 225 standalone equations and all 31 tables were omitted, with 51 dangling reference phrases; it also found review-note mapping mismatches for `m49353` and `m49402`. The separate math-aware review candidate v10 is preserved at `data/review/openstax_math_aware_draft_v10/`: 225/225 equations rendered, 30/31 tables rendered, one table explicitly excluded, zero unaccounted equations/tables, and 82 examples. `Table_03_03_04` in `m49346` is to remain excluded from this candidate because no reviewer has verified text-only independence from its image/media subtree. The v10 draft remains review-only and does not clear rights or authorize training.
-- The exact retrieved CNXML also exposes text credits (e.g. image credits for `m49334`, `m49337`, `m49346`, `m49348`, `m49369`, `m49402`), but that is not a complete attribution/third-party-rights determination. The exact per-asset disposition still needs review.
-- Individual chapter decisions are still absent. `OPENSTAX_CHAPTER_EVIDENCE_LEDGER.md` consolidates the existing per-module evidence and flags without changing queue statuses or redoing prior content reviews. **Next gate:** a human reviewer must record an explicit `approved` or `excluded` decision for each exact chapter, applicable licence scope for the intended use, attribution obligations, third-party material disposition, content completeness/suitability, reviewer identity, date, and evidence. The fail-closed preparation tool must not be run while rows remain pending.
+The candidate reuses the pinned source set previously catalogued in `MODERN_DATA_SOURCES.md`: first-party Basic English Seed; GSA/18F CC0 or U.S. public-domain text; CC BY 4.0 Carpentries materials; The Turing Way CC BY 4.0 content; and the scoped Google Taskmaster-1/-2/-4 releases with explicit release README CC BY 4.0 notices. Source revisions, licence links, attribution details, category assignment, prepared-text hashes, and train/validation/test artifacts are recorded in the active manifest and build report. Taskmaster-3 is excluded to avoid single-domain movie-ticket dominance. Public email and phone contact strings were redacted from acquired prose and dialogue.
 
-## Lin Says dialogue
+The manifest validator checks record structure and declared evidence only. It does not independently adjudicate legal meaning or prove that licences cover third-party excerpts, publicity/privacy rights, or downstream model outputs. CC BY attributions and project permission scope are retained; where the source evidence does not establish intended use or the specific payload, the source remains pending or excluded as listed below.
 
-- Queue: `source_review_queues/lin_says_dialogue_pilot.csv` — 36 records; all 36 currently say `pending-human-review`. Their acquisition status says source text is not stored locally.
-- The queue records a source-declared CC BY 4.0 claim, but its reviewer field is a non-identifiable placeholder and its notes include an eligibility audit hold. The earlier review narrative says records were approved, which conflicts with the current queue and the later fail-closed audit; that historical statement is not sufficient to reinstate approval.
-- The 36 prepared text payloads are absent from this checkout. The prior audit records a prepared-text hash mismatch for `checking-in-at-a-hotel`; that record must remain excluded until independently resolved. No payload was restored or reconstructed here.
-- **Next gate:** resolve the source grant with document-level evidence and an individually identifiable review record; establish attribution and any applicable third-party terms; reconstruct only the explicitly eligible records from the pinned source if permitted; then verify every source-record and prepared-text hash. Keep every row pending until its evidence and decision are complete.
+## Lin Says dialogue — pending
 
-## Modern English corpus
+- Queue: `source_review_queues/lin_says_dialogue_pilot.csv` — 36 records, all pending-human-review in the pinned queue.
+- The declared CC BY 4.0 grant is marked pending verification; the earlier reviewer placeholder is not individually identifiable.
+- Prepared text payloads are absent from this checkout. The prior audit records a prepared-text hash mismatch for `checking-in-at-a-hotel`.
+- Keep all Lin Says rows outside the active manifest until the exact eligible records and hashes can be reconstructed from the pinned source with adequate source-specific evidence. Archived candidate flags do not reinstate approval.
 
-- `prepare_modern_corpus.py` defines 17 pinned source specifications with repository-level licence labels. The previous reports describe source-level license checks, but the active candidate manifest has no per-document records or text payloads in this checkout.
-- The pipeline selects files by path filters from repository snapshots. A repository licence label alone does not prove each selected document is covered, free of third-party exceptions, properly attributable, or suitable for the intended training use. The code's filtering and split reports are not per-document rights approvals.
-- **Next gate:** for every exact selected document, create a traceable record of source URL and revision, file identity/hash, applicable licence evidence, permitted use, attribution, third-party exclusions, content/suitability review, reviewer, and date. Preserve document-disjoint evaluation separation. Do not copy prior generated corpora into the active manifest as a substitute for this review.
+## Other pending source groups
 
-## Gate result
+- OpenAssistant: repository software licence is not a data licence; dataset-record rights remain unresolved.
+- SENSUS: document-level rights/content evidence remains unresolved.
+- QASC: the official source README declares CC BY 4.0, but the payload is hosted outside permitted network hosts and was not acquired or hash-verified.
+- Basic English Extension: exact-file authorship and project permission are recorded, but the file remains marked draft and is not in the candidate corpus.
+- Classics collection: underlying work/edition jurisdiction verification remains incomplete; no classics text was included.
 
-`data_sources_en_candidate.csv` remains header-only (zero eligible records). The currently available queue evidence does not satisfy the existing document-level safeguards, so no rows were added and no validator rules were changed. Training remains blocked. Existing checkpoints and frozen evaluation datasets remain unchanged and excluded from training.
+## Excluded source groups
 
-## Evidence needed to resume
+- OpenStax: removed as explicitly requested; source terms are non-commercial.
+- Pro Git, Stanford Alpaca, and LIMA: non-commercial terms.
+- Google Styleguide at the pinned extraction scope: no eligible prose documents were returned by the existing extractor.
+- Taskmaster-3: intentionally omitted from the scoped licensed subset due to its large single-domain movie-ticket mix.
+- Assistant-prepared Basic English review drafts: authorship/permission are unverified and they are not attributed to Adeloye Joshua Damilare.
 
-- OpenStax: completed, chapter-by-chapter human review records and authoritative licence/attribution/third-party evidence for each decision.
-- Lin Says: authoritative source permission evidence, an identifiable reviewer record, explicit record decisions, and permitted access to the exact pinned approved records for hash-verified reconstruction.
-- Modern corpus: exact selected-document inventories and document-level rights, attribution, content, and suitability review records.
+## Readiness and training status
+
+The current candidate manifest passes the unchanged row validator. The structural readiness check passes all categories, source count, local file presence, and content-hash checks. The additional build policy checks also pass: at least 100,000 words, each category at least 0.5%, no category above 60%, no source above 45%, and zero exact paragraph overlap across train/validation/test. See `CANDIDATE_CORPUS_BUILD.md` for counts and hashes.
+
+An isolated 5,000-additional-step candidate training run completed from a read-only warm start of v2. Its output is experimental-only and cannot be served. `loelm-en-v2.pt`, production checkpoints, and frozen evaluation files remain unchanged. Independent human review of model responses is still a deployment gate; loss reduction alone does not establish conversation quality.

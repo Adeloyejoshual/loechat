@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "project": "LoeLM",
+  "purpose": "Isolated research candidate training only",
+  "authorization_basis": "User instruction on 2026-12-19 to acquire and prepare independently licensed English data and move training forward after validation.",
+  "candidate_manifest": {
+    "path": "loelm/data_sources_en_candidate.csv",
+    "sha256": "f4c278cc083bb8e40a5d594f91d95bf2cfe59ac82964042a0b08d4d930f68f01",
+    "records": 21,
+    "distinct_sources": 17
+  },
+  "training_data": {
+    "path": "loelm/data/candidate_training.txt",
+    "sha256": "a09994c4f76bcf28fc2c4d9e20d88c419d1729a203ee1e5a21ff228827b46c56",
+    "whitespace_words": 674321,
+    "byte_tokens_including_bos_eos": 4108953
+  },
+  "validation_data": {
+    "path": "loelm/data/candidate_validation.txt",
+    "sha256": "f54152a2b5be9fc1824b4a57b998ab0de11c6436bd8c85510b74b0cf8944130f",
+    "whitespace_words": 107603
+  },
+  "initial_checkpoint": {
+    "path": "loelm/checkpoints/loelm-en-v2.pt",
+    "sha256": "ea85e22d33b581da2f4098c8e29a0066b5b3816d2fafe0bce180f8f6b9197b2d",
+    "use": "read-only warm start; source checkpoint will not be modified"
+  },
+  "output": "loelm/experimental_runs/loelm-en-english-candidate-2026-12-19.pt",
+  "run_configuration": {
+    "device": "cpu",
+    "additional_steps": 5000,
+    "batch_size": 4,
+    "sequence_length": 128,
+    "embedding_dimension": 64,
+    "attention_heads": 4,
+    "layers": 2,
+    "learning_rate": 0.0001,
+    "warmup_steps": 100,
+    "cosine_lr": true,
+    "evaluation_interval": 500,
+    "evaluation_batches": 5
+  },
+  "run_result": {
+    "status": "completed",
+    "candidate_sha256": "e9bad4846b8de6be3c62271faa835766a2405e742bbd2ec923ed3aa977ba5066",
+    "total_steps_including_warm_start": 10000,
+    "initial_validation_loss": 2.5955,
+    "best_validation_loss": 2.1948785305,
+    "best_global_step": 7000
+  },
+  "experimental_only": true,
+  "production_approval": false,
+  "deployment_authorized": false
+}

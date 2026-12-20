@@ -12,17 +12,19 @@ import torch
 from torch import nn
 
 try:
-    from .checkpoint_guard import reject_experimental_checkpoint
-    from .data_isolation import reject_evaluation_training_input, reject_experimental_training_input
+    from .checkpoint_guard import reject_experimental_checkpoint, require_output_under
+    from .data_isolation import EXPERIMENTAL_RUN_ROOT, reject_evaluation_training_input, reject_experimental_training_input
     from .model import LoeLM
+    from .conversation_format import format_assistant_prompt
     from .run_metadata import repository_revision, sha256_file
     from .tokenizer import tokenizer_from_config
     from .train import build_optimizer, get_scheduled_lr
     from .validate_english_manifest import validate_english_manifest
 except ImportError:
-    from checkpoint_guard import reject_experimental_checkpoint
-    from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
+    from checkpoint_guard import reject_experimental_checkpoint, require_output_under
+    from data_isolation import EXPERIMENTAL_RUN_ROOT, reject_evaluation_training_input, reject_experimental_training_input
     from model import LoeLM
+    from conversation_format import format_assistant_prompt
     from run_metadata import repository_revision, sha256_file
     from tokenizer import tokenizer_from_config
     from train import build_optimizer, get_scheduled_lr
@@ -52,21 +54,24 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
 
 def encode_instruction(prompt: str, response: str, tokenizer: Any,
                        sequence_length: int) -> tuple[list[int], list[int], list[float]]:
-    """Make shifted LM tensors and mask out prompt tokens from the loss."""
+    """Encode User/Assistant boundaries; score only assistant bytes/tokens and EOS."""
     if sequence_length < 8:
         raise ValueError("Instruction tuning sequence_length must be at least 8.")
-    if prompt.lstrip().startswith("User:") and prompt.rstrip().endswith("Assistant:"):
-        prefix_text = prompt.strip()
-    else:
-        prefix_text = f"User: {prompt.strip()}\nAssistant:"
+    if not isinstance(response, str) or not response.strip():
+        raise ValueError("Instruction response must be a non-empty string.")
+    prefix_text = format_assistant_prompt(prompt)
     prefix_ids = tokenizer.encode(prefix_text)
     answer_ids = tokenizer.encode(response.strip())
     if not answer_ids:
         raise ValueError("Instruction response encodes to no tokens.")
+    if len(answer_ids) > sequence_length - 3:
+        raise ValueError(
+            "Assistant response exceeds the configured sequence budget; increase context "
+            "or use a more efficient tokenizer instead of silently truncating the answer."
+        )
 
-    # Keep answer supervision intact up to the available context, then preserve
-    # the most relevant end of a long prompt (which includes the assistant cue).
-    answer_ids = answer_ids[:sequence_length - 3]
+    # Preserve full assistant supervision and EOS. If context must be trimmed,
+    # retain the most recent prompt suffix, including the Assistant: cue.
     max_prefix = sequence_length - 1 - len(answer_ids)
     prefix_ids = prefix_ids[-max_prefix:]
     sequence = [tokenizer.bos_token_id, *prefix_ids, *answer_ids, tokenizer.eos_token_id]
@@ -76,6 +81,8 @@ def encode_instruction(prompt: str, response: str, tokenizer: Any,
     loss_mask = [0.0] * first_answer_target + [1.0] * (len(answer_ids) + 1)
     if not inputs or len(inputs) > sequence_length or len(inputs) != len(loss_mask):
         raise RuntimeError("Internal instruction encoding length invariant failed.")
+    if targets[-1] != tokenizer.eos_token_id or loss_mask[-1] != 1.0:
+        raise RuntimeError("Assistant EOS target must be supervised.")
     return inputs, targets, loss_mask
 
 
@@ -364,7 +371,7 @@ def estimate_split_validation_losses(
         model.train(was_training)
 
 
-def train(args: argparse.Namespace) -> Path:
+def train(args: argparse.Namespace, *, experimental_only: bool = False) -> Path:
     if args.steps <= 0 or args.batch_size <= 0 or args.eval_interval <= 0 or args.eval_batches <= 0:
         raise ValueError("steps, batch_size, eval_interval, and eval_batches must be positive.")
     if args.learning_rate <= 0:
@@ -390,9 +397,17 @@ def train(args: argparse.Namespace) -> Path:
 
     reject_evaluation_training_input(args.train_data, "fine-tuning dataset")
     reject_evaluation_training_input(args.validation_data, "fine-tuning validation dataset")
-    reject_experimental_training_input(args.train_data, "production fine-tuning dataset")
-    reject_experimental_training_input(args.validation_data, "production fine-tuning validation dataset")
-    reject_experimental_training_input(args.base_checkpoint, "production fine-tuning base checkpoint")
+    if experimental_only:
+        args.output = require_output_under(EXPERIMENTAL_RUN_ROOT, args.output)
+        if args.base_checkpoint.expanduser().resolve().is_relative_to(EXPERIMENTAL_RUN_ROOT.resolve()):
+            if not args.base_checkpoint.is_file():
+                raise FileNotFoundError(f"Experimental base checkpoint not found: {args.base_checkpoint}")
+        else:
+            reject_experimental_training_input(args.base_checkpoint, "experimental fine-tuning base checkpoint")
+    else:
+        reject_experimental_training_input(args.train_data, "production fine-tuning dataset")
+        reject_experimental_training_input(args.validation_data, "production fine-tuning validation dataset")
+        reject_experimental_training_input(args.base_checkpoint, "production fine-tuning base checkpoint")
     if args.output.exists():
         raise FileExistsError(
             f"Refusing to overwrite existing checkpoint: {args.output}. Choose a new candidate path."
@@ -411,7 +426,9 @@ def train(args: argparse.Namespace) -> Path:
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
     checkpoint = torch.load(args.base_checkpoint, map_location="cpu", weights_only=True)
-    reject_experimental_checkpoint(checkpoint)
+    base_is_isolated_experiment = args.base_checkpoint.expanduser().resolve().is_relative_to(EXPERIMENTAL_RUN_ROOT.resolve())
+    if not (experimental_only and base_is_isolated_experiment and checkpoint.get("experimental_only") is True):
+        reject_experimental_checkpoint(checkpoint)
     if checkpoint.get("model_type") != "LoeLM":
         raise ValueError("Base checkpoint is not a LoeLM checkpoint.")
     model = LoeLM.from_checkpoint(str(args.base_checkpoint), map_location="cpu")
@@ -507,6 +524,9 @@ def train(args: argparse.Namespace) -> Path:
         "config": saved_config,
         "model_state_dict": best_state,
         "tokenizer_config": checkpoint.get("tokenizer_config", {"type": "byte"}),
+        "experimental_only": bool(experimental_only),
+        "production_approval": False if experimental_only else checkpoint.get("production_approval", False),
+        "deployment_authorized": False if experimental_only else checkpoint.get("deployment_authorized", False),
         "training_steps": prior_steps + args.steps,
         "steps_this_run": args.steps,
         "best_step": best_step,
@@ -561,6 +581,9 @@ def train(args: argparse.Namespace) -> Path:
             "config": saved_config,
             "model_state_dict": {k: v.detach().cpu().clone() for k, v in model.state_dict().items()},
             "tokenizer_config": checkpoint.get("tokenizer_config", {"type": "byte"}),
+            "experimental_only": bool(experimental_only),
+            "production_approval": False if experimental_only else checkpoint.get("production_approval", False),
+            "deployment_authorized": False if experimental_only else checkpoint.get("deployment_authorized", False),
             "training_steps": prior_steps + args.steps,
             "steps_this_run": args.steps,
             "best_step": prior_steps + args.steps,
@@ -615,9 +638,11 @@ def main() -> None:
                         help="Optional path to also save the final-step checkpoint for comparison.")
     parser.add_argument("--seed", type=int, default=8103)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--experimental-only", action="store_true",
+                        help="Mark the result experimental-only and require output under loelm/experimental_runs/.")
     args = parser.parse_args()
     try:
-        train(args)
+        train(args, experimental_only=args.experimental_only)
     except (OSError, UnicodeError, ValueError, RuntimeError) as error:
         raise SystemExit(f"LoeLM fine-tuning error: {error}") from error
 

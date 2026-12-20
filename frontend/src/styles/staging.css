@@ -1,0 +1,25 @@
+.staging-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 9px 16px;
+  border-bottom: 1px solid #70472c;
+  background: #291f17;
+  color: #ffd5a6;
+  font-size: 11px;
+  text-align: center;
+}
+.staging-banner strong { letter-spacing: .08em; color: #ffac69; }
+.staging-session-label { color: #ffc88e; font-size: 12px; padding: 8px 12px; }
+.message-row.system .message-avatar { background: #4c473f; color: #ded3c4; }
+.message-row.system .message-content p { color: #b9b0a5; font-size: 12px; }
+.model-origin-note { display: block; margin-top: 6px; color: #a99e91; font-size: 10px; }
+@media (max-width: 700px) {
+  .staging-banner { justify-content: flex-start; text-align: left; padding: 8px 14px; font-size: 10px; }
+  .messages { padding: 24px 16px; }
+  .message-row { gap: 10px; }
+  .message-avatar { width: 29px; height: 29px; min-width: 29px; }
+  .staging-session-label { padding-right: 4px; }
+}

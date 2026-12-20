@@ -2,9 +2,9 @@
 
 ## Status
 
-The active `data_sources_en_candidate.csv` is currently header-only: no source is eligible for training. The previous 35-row Lin Says scripted-dialogue manifest is preserved in `audit_archive/data_sources_en_candidate_pre_eligibility_audit.csv`, but held out because the reviewer identity and per-document licence/content/third-party evidence are insufficient under the current fail-closed rules; its prepared text payloads are also absent from this checkout. This does not satisfy the required six-category coverage or source-diversity requirements below. See `SOURCE_ELIGIBILITY_AUDIT.md` for the audit and next steps.
+The active `data_sources_en_candidate.csv` now contains 21 document-level records across 17 distinct sources. The prepared corpus has 674,321 words and covers all six categories; source-level licence, attribution, and hash records are retained in the manifest and `CANDIDATE_CORPUS_BUILD.md`. The existing validator and structural readiness check pass, and source/category caps plus exact train/validation/test paragraph-disjointness checks pass under the pilot policy documented in the build report. Assistant-prepared drafts, the unreviewed Basic English Extension, unresolved Lin Says records, OpenAssistant, and other uncertain sources remain outside the active manifest. See `SOURCE_ELIGIBILITY_AUDIT.md` and `CANDIDATE_CORPUS_BUILD.md` for classifications and run status.
 
-The validator passing confirms row completeness and declared approvals only; it is not a corpus-balance or legal-review result. Do not start training from this partial seed. The old `data_sources.csv` and classics corpus are baseline material, not a substitute for this broader collection.
+Passing the validator confirms record completeness and declared evidence only; it is not legal advice or a model-quality result. A separate research candidate has been trained under `loelm/experimental_runs/`; deployment remains blocked pending independent human evaluation of model responses. The existing v2 and production checkpoints are unchanged.
 
 No training run should start until all six coverage categories, source caps, rights review, document-disjoint splits, and independent tests are ready. Do not change the v2 architecture during this corpus-first phase.
 
@@ -57,10 +57,10 @@ The candidate manifest validator checks record completeness, English-only status
 ## Candidate files and current blocker
 
 - Template: `loelm/data_sources_en_candidate.template.csv`.
-- Active eligible manifest: `loelm/data_sources_en_candidate.csv` (header only; 0 eligible records after source-rights audit). Prior candidate records are preserved in `loelm/audit_archive/data_sources_en_candidate_pre_eligibility_audit.csv`.
-- Local text files: expected under ignored `loelm/data/candidate_documents/`, but absent from the current checkout; reconstruct from the pinned, already-approved subset and verify hashes before any further preparation.
+- Active candidate manifest: `loelm/data_sources_en_candidate.csv` (21 rows, 17 distinct sources; all text locally prepared and hash-verified). Prior candidate records are preserved in `loelm/audit_archive/data_sources_en_candidate_pre_eligibility_audit.csv`.
+- Local source text and splits: stored under ignored `loelm/data/`; reproduce with `prepare_modern_corpus.py --download` and `build_verified_english_candidate.py`, then verify hashes before training.
 - Source attribution: `loelm/data_sources_en_candidate.lin_says.ATTRIBUTION.md`.
 - Row validator: `python -m loelm.validate_english_manifest --manifest loelm/data_sources_en_candidate.csv`.
 - Merge already-approved/prepared source manifests locally with `python -m loelm.merge_english_manifests` (the command verifies each input text hash and will not acquire data).
 - Structural readiness check (requires actual local files): `python loelm/check_candidate_readiness.py --manifest loelm/data_sources_en_candidate.csv --documents-dir loelm/data/candidate_documents` (nonzero exit while categories, source diversity, files, or hashes are incomplete).
-- Current status: **BLOCKED for training**. The partial manifest has one category and one source, lacks the other five required categories, and lacks reviewed contemporary instruction/QA data. OpenStax, SENSUS, Taskmaster, and EmpatheticDialogues remain pending human rights/suitability review or document-level queueing. Core evaluation files already meet the 30-case pilot target (30 language-quality, 30 multi-turn conversation, 30 factuality, 30 safety); they still need independent human content/coverage review before being treated as validated tests. No candidate was trained; preserve v2.
+- Current status: **candidate-training gate passed** for the isolated research run (all six categories; 17 sources; source/content hashes verified; numeric mix and split checks recorded). A 5,000-step warm-start candidate is in `loelm/experimental_runs/`, marked experimental-only. Deployment remains blocked: the frozen evaluation files are unchanged and still need independent human review before any deployment consideration. Preserve v2 and production checkpoints.

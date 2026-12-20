@@ -5,14 +5,16 @@ import WelcomeScreen from "../components/WelcomeScreen.jsx";
 import MessageList from "../components/MessageList.jsx";
 import ChatComposer from "../components/ChatComposer.jsx";
 import AuthModal from "../components/AuthModal.jsx";
-import SourceReviewWorkspace from "../components/SourceReviewWorkspace.jsx";
 import { getCurrentUser, loginUser, logoutUser, registerUser, TOKEN_KEY } from "../services/authService.js";
 
 const API_BASE = "/api";
+const STAGING_MODE = import.meta.env.VITE_LOECHAT_STAGING_MODE === "true";
 const initialMessage = {
   id: "welcome",
-  role: "assistant",
-  content: "Hello! I'm LoeChat AI. I'm being prepared to become your personal AI assistant. What would you like to explore?"
+  role: "system",
+  content: STAGING_MODE
+    ? "Private staging is connected to an experimental LoeLM checkpoint. Model replies are raw generated output and may be incoherent. This test chat stays in this browser session; do not enter private information."
+    : "Welcome to LoeChat. Sign in to start a saved conversation."
 };
 
 async function apiRequest(path, options = {}) {
@@ -49,11 +51,10 @@ export default function HomePage() {
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [view, setView] = useState("chat");
 
   useEffect(() => {
     let active = true;
-    if (!sessionStorage.getItem(TOKEN_KEY)) return () => { active = false; };
+    if (STAGING_MODE || !sessionStorage.getItem(TOKEN_KEY)) return () => { active = false; };
 
     getCurrentUser()
       .then(currentUser => {
@@ -148,6 +149,12 @@ export default function HomePage() {
     setInput("");
     setSidebarOpen(false);
 
+    if (STAGING_MODE) {
+      setActiveConversationId(null);
+      setMessages([initialMessage]);
+      return;
+    }
+
     if (!user) {
       setActiveConversationId(null);
       setMessages([initialMessage]);
@@ -216,6 +223,37 @@ export default function HomePage() {
     event.preventDefault();
     const message = input.trim();
     if (!message || loading) return;
+
+    if (STAGING_MODE) {
+      setInput("");
+      setError("");
+      setLoading(true);
+      try {
+        const result = await apiRequest("/staging/generate", {
+          method: "POST",
+          body: JSON.stringify({
+            content: message,
+            history: messages.filter(item => item.id !== "welcome" && ["user", "assistant"].includes(item.role))
+              .slice(-6).map(item => ({ role: item.role, content: item.content }))
+          })
+        });
+        if (result.source !== "model-generated" || typeof result.text !== "string") {
+          throw new Error("Staging did not return an explicitly model-generated response.");
+        }
+        setMessages(previous => [
+          ...previous.filter(item => item.id !== "welcome"),
+          { id: crypto.randomUUID(), role: "user", content: message },
+          { id: crypto.randomUUID(), role: "assistant", source: "model-generated", model: result.model,
+            content: result.text, generatedTokens: result.generatedTokens, qualityCheck: result.responseCheck }
+        ]);
+      } catch (err) {
+        setError(`The staging model request failed: ${err.message}`);
+        setInput(message);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
 
     if (!user) {
       openAuth("login");
@@ -288,12 +326,6 @@ export default function HomePage() {
     }
   }
 
-  function openSourceReview() {
-    setError("");
-    setView("source-review");
-    setSidebarOpen(false);
-  }
-
   function openAuth(mode = "login") {
     setAuthMode(mode);
     setAuthError("");
@@ -309,10 +341,9 @@ export default function HomePage() {
         conversations={conversations}
         activeConversationId={activeConversationId}
         historyLoading={historyLoading}
-        sourceReviewActive={view === "source-review"}
+        stagingMode={STAGING_MODE}
         onClose={() => setSidebarOpen(false)}
         onNewChat={startNewChat}
-        onOpenSourceReview={openSourceReview}
         onOpenConversation={openConversation}
         onArchiveConversation={archiveConversation}
         onLogout={logout}
@@ -321,46 +352,35 @@ export default function HomePage() {
       <main className="main-panel">
         <TopBar
           user={user}
-          pageTitle={view === "source-review" ? "Training data review" : "LoeChat AI"}
+          pageTitle="LoeChat AI"
+          stagingMode={STAGING_MODE}
           onOpenMenu={() => setSidebarOpen(true)}
           onSignIn={() => openAuth("login")}
           onLogout={logout}
         />
 
+        {STAGING_MODE && <div className="staging-banner" role="status"><strong>PRIVATE MODEL STAGING</strong><span>loelm-seed-recovery-v3 · experimental · messages are not saved · never use private data</span></div>}
         {authSuccess && <div className="auth-toast" role="status">{authSuccess}</div>}
 
-        {view === "source-review" ? (
-          <SourceReviewWorkspace user={user} onBack={() => setView("chat")} />
-        ) : (
-          <>
-            {messages.length === 1 && messages[0].id === "welcome" && (
-              <button className="home-review-banner" type="button" onClick={openSourceReview}>
-                <span className="home-review-icon" aria-hidden="true">▤</span>
-                <span className="home-review-copy">
-                  <strong>Review 12 OpenStax chapters</strong>
-                  <small>Check licence scope, third-party rights, and training-use evidence</small>
-                </span>
-                <span className="home-review-arrow" aria-hidden="true">→</span>
-              </button>
+        <>
+          <section className="chat-area">
+            {messages.length === 1 && messages[0].id === "welcome" ? (
+              <WelcomeScreen onChooseSuggestion={setInput} stagingMode={STAGING_MODE} />
+            ) : (
+              <MessageList messages={messages} loading={loading} stagingMode={STAGING_MODE} />
             )}
-            <section className="chat-area">
-              {messages.length === 1 && messages[0].id === "welcome" ? (
-                <WelcomeScreen onChooseSuggestion={setInput} />
-              ) : (
-                <MessageList messages={messages} loading={loading} />
-              )}
-            </section>
+          </section>
 
-            <ChatComposer
-              input={input}
-              onInputChange={setInput}
-              onSubmit={sendMessage}
-              loading={loading}
-              user={user}
-              error={error}
-            />
-          </>
-        )}
+          <ChatComposer
+            input={input}
+            onInputChange={setInput}
+            onSubmit={sendMessage}
+            loading={loading}
+            user={user}
+            stagingMode={STAGING_MODE}
+            error={error}
+          />
+        </>
       </main>
 
       {showAuth && (

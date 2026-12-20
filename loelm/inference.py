@@ -2,6 +2,8 @@
 from __future__ import annotations
 import os
 import secrets
+import hashlib
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 import torch
@@ -11,10 +13,12 @@ from pydantic import BaseModel, Field
 try:
     from .checkpoint_guard import reject_experimental_checkpoint, require_pt_checkpoint
     from .model import LoeLM
+    from .conversation_format import format_assistant_prompt
     from .tokenizer import tokenizer_from_checkpoint
 except ImportError:
     from checkpoint_guard import reject_experimental_checkpoint, require_pt_checkpoint
     from model import LoeLM
+    from conversation_format import format_assistant_prompt
     from tokenizer import tokenizer_from_checkpoint
 
 _checkpoint_setting = os.getenv("LOELM_CHECKPOINT_PATH", "").strip()
@@ -30,8 +34,13 @@ class GenerateRequest(BaseModel):
 class GenerateResponse(BaseModel):
     success: bool
     model: str
+    experiment_label: str
     text: str
     generated_tokens: int
+
+EXPERIMENT_LABEL = os.getenv("LOELM_EXPERIMENT_LABEL", "unlabeled").strip() or "unlabeled"
+ALLOW_EXPERIMENTAL_STAGING = os.getenv("LOELM_ALLOW_EXPERIMENTAL_STAGING", "").strip() == "1"
+EXPECTED_CHECKPOINT_SHA256 = os.getenv("LOELM_EXPECTED_CHECKPOINT_SHA256", "").strip().lower()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -39,13 +48,26 @@ async def lifespan(app: FastAPI):
     if len(api_key) < 32:
         raise RuntimeError("LOELM_API_KEY must be configured with at least 32 characters.")
     checkpoint_path = require_pt_checkpoint(CHECKPOINT_PATH)
+    checkpoint_sha256 = hashlib.sha256(checkpoint_path.read_bytes()).hexdigest()
+    if EXPECTED_CHECKPOINT_SHA256 and not secrets.compare_digest(checkpoint_sha256, EXPECTED_CHECKPOINT_SHA256):
+        raise RuntimeError("Selected LoeLM checkpoint SHA-256 does not match LOELM_EXPECTED_CHECKPOINT_SHA256.")
     checkpoint_metadata = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
-    reject_experimental_checkpoint(checkpoint_metadata)
+    if checkpoint_metadata.get("experimental_only") is True:
+        if not (ALLOW_EXPERIMENTAL_STAGING and "STAGING" in EXPERIMENT_LABEL.upper()):
+            reject_experimental_checkpoint(checkpoint_metadata)
+        if not re.fullmatch(r"[a-f0-9]{64}", EXPECTED_CHECKPOINT_SHA256):
+            raise RuntimeError("Experimental staging requires an explicit expected checkpoint SHA-256.")
+    else:
+        reject_experimental_checkpoint(checkpoint_metadata)
     torch.set_num_threads(max(1, int(os.getenv("LOELM_TORCH_THREADS", "2"))))
     app.state.model = LoeLM.from_checkpoint(str(checkpoint_path), map_location="cpu")
     app.state.model.eval()
     app.state.tokenizer = tokenizer_from_checkpoint(checkpoint_path)
+    if app.state.tokenizer.vocab_size != app.state.model.config.vocab_size:
+        raise RuntimeError("Checkpoint model and bundled tokenizer vocabulary sizes differ.")
     app.state.api_key = api_key
+    app.state.checkpoint_sha256 = checkpoint_sha256
+    app.state.checkpoint_metadata = checkpoint_metadata
     yield
     app.state.model = None
     app.state.tokenizer = None
@@ -60,9 +82,21 @@ def verify_api_key(x_loelm_api_key: str | None = Header(default=None, alias="X-L
 @app.get("/health")
 def health():
     model_loaded = getattr(app.state, "model", None) is not None
+    model = getattr(app.state, "model", None)
+    tokenizer = getattr(app.state, "tokenizer", None)
     return {"success": model_loaded, "service": "LoeLM Inference API", "model": "LoeLM",
+            "experiment_label": EXPERIMENT_LABEL,
             "checkpoint": CHECKPOINT_PATH.name if CHECKPOINT_PATH else None,
+            "checkpoint_sha256": getattr(app.state, "checkpoint_sha256", None),
+            "vocab_size": tokenizer.vocab_size if tokenizer else None,
+            "max_sequence_length": model.config.max_sequence_length if model else None,
             "status": "ready" if model_loaded else "loading"}
+
+@app.get("/ready")
+def readiness():
+    ready = getattr(app.state, "model", None) is not None and getattr(app.state, "tokenizer", None) is not None
+    return {"success": ready, "status": "ready" if ready else "not_ready",
+            "checkpoint_sha256": getattr(app.state, "checkpoint_sha256", None)}
 
 @app.post("/generate", response_model=GenerateResponse, dependencies=[Depends(verify_api_key)])
 def generate(request: GenerateRequest):
@@ -70,7 +104,8 @@ def generate(request: GenerateRequest):
     tokenizer = getattr(app.state, "tokenizer", None)
     if model is None or tokenizer is None:
         raise HTTPException(status_code=503, detail="LoeLM is not ready.")
-    prompt_ids = tokenizer.encode(request.prompt, add_bos=True)
+    formatted_prompt = format_assistant_prompt(request.prompt)
+    prompt_ids = tokenizer.encode(formatted_prompt, add_bos=True)
     if not prompt_ids:
         prompt_ids = [tokenizer.bos_token_id]
     prompt_ids = prompt_ids[-(model.config.max_sequence_length - 1):]
@@ -87,5 +122,7 @@ def generate(request: GenerateRequest):
     except Exception as error:
         print(f"[loelm] Generation failed: {type(error).__name__}: {error}")
         raise HTTPException(status_code=500, detail="LoeLM generation failed.") from error
-    return GenerateResponse(success=True, model="LoeLM", text=generated_text,
-                            generated_tokens=len(new_token_ids))
+    if not generated_text:
+        raise HTTPException(status_code=502, detail="LoeLM generated an empty response.")
+    return GenerateResponse(success=True, model="LoeLM", experiment_label=EXPERIMENT_LABEL,
+                            text=generated_text, generated_tokens=len(new_token_ids))

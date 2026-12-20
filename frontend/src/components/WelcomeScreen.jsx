@@ -5,12 +5,12 @@ const suggestions = [
   { title: "Solve a problem", description: "Think through an idea", prompt: "Help me solve a difficult problem." }
 ];
 
-export default function WelcomeScreen({ onChooseSuggestion }) {
+export default function WelcomeScreen({ onChooseSuggestion, stagingMode = false }) {
   return (
     <div className="welcome-screen">
       <div className="welcome-logo">L</div>
-      <h1>What can I help you with?</h1>
-      <p>Welcome to LoeChat. Your own AI experience is taking shape.</p>
+      <h1>{stagingMode ? "Test experimental LoeLM" : "What can I help you with?"}</h1>
+      <p>{stagingMode ? "Prompts are sent to the live model API. Expect raw, unreliable output; conversations are temporary." : "Welcome to LoeChat. Your own AI experience is taking shape."}</p>
       <div className="suggestion-grid">
         {suggestions.map(item => (
           <button key={item.title} onClick={() => onChooseSuggestion(item.prompt)}>

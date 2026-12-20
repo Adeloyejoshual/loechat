@@ -16,7 +16,7 @@ The seed includes greetings, family, everyday actions, basic grammar, questions,
 
 Do not pass this file directly to `loelm.train` yet. The current training entry point requires a document-level manifest validated by `loelm.validate_english_manifest`. The active candidate manifest is currently empty and requires documented rights evidence, a named reviewer, a review date, and a verified content hash.
 
-This seed is newly drafted for the LoeLM project, but its authorship, permitted-use declaration, and exact training provenance still need to be recorded and reviewed through the project's source-eligibility process. Do not weaken or bypass the validator to force a run.
+On 2026-12-19, Adeloye Joshua Damilare (also referred to as Joshua) self-attested authorship of `basic_english_seed.txt` and `basic_english_extension.txt` and granted project-specific permission for those exact files. Their separate declarations are recorded in `BASIC_ENGLISH_SEED_RIGHTS.md` and `BASIC_ENGLISH_EXTENSION_RIGHTS.md`; attribution to Adeloye Joshua Damilare is required. These are specific first-party permissions, not open licences or public-domain claims. The extension remains a draft pending substantive content review and is not in the active candidate manifest. `basic_english_proposed_lessons_review.txt` and `five_categories_review_draft.txt` are assistant-prepared materials with no verified authorship or training permission; they are excluded from the candidate corpus. Do not weaken or bypass the validator to force a run.
 
 ## Next steps
 

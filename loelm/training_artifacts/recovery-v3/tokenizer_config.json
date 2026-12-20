@@ -1,0 +1,20 @@
+{
+  "format_version": 1,
+  "tokenizer_type": "byte-level BPE",
+  "tokenizer_path": "tokenizer-512.json",
+  "tokenizer_sha256": "ca56d63c1b145405db4bd4ee1f3fcd050601bd902119e4c29f0d5b727153b5db",
+  "vocab_size": 512,
+  "special_tokens": {
+    "pad": {"token": "<|pad|>", "id": 0},
+    "bos": {"token": "<|bos|>", "id": 1},
+    "eos": {"token": "<|eos|>", "id": 2},
+    "user": {"token": "User:", "id": 3},
+    "assistant": {"token": "Assistant:", "id": 4}
+  },
+  "training_corpus_path": "pretrain_train.txt",
+  "training_corpus_sha256": "079428231c32e81b800baa2d8cbed77022e6890699293bd6cfaff714457592f2",
+  "validation_excluded_from_fit": true,
+  "minimum_frequency": 2,
+  "digit_splitting": false,
+  "rebuild_command": "PYTHONPATH=loelm .venv/bin/python -m loelm.train_tokenizer --data loelm/training_artifacts/recovery-v3/pretrain_train.txt --output loelm/training_artifacts/recovery-v3/tokenizer-512.json --vocab-size 512 --min-frequency 2"
+}

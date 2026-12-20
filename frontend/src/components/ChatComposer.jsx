@@ -1,4 +1,4 @@
-export default function ChatComposer({ input, onInputChange, onSubmit, loading, user, error }) {
+export default function ChatComposer({ input, onInputChange, onSubmit, loading, user, error, stagingMode = false }) {
   return (
     <footer className="composer-area">
       {error && <div className="error-message">{error}</div>}
@@ -12,12 +12,12 @@ export default function ChatComposer({ input, onInputChange, onSubmit, loading, 
               event.currentTarget.form.requestSubmit();
             }
           }}
-          placeholder={user ? "Message LoeChat..." : "Sign in to save your messages..."}
+          placeholder={stagingMode ? "Test a message with LoeLM..." : user ? "Message LoeChat..." : "Sign in to save your messages..."}
           rows={2}
           disabled={loading}
         />
         <div className="composer-bottom">
-          <span className="composer-note">Your messages are saved to your LoeChat account.</span>
+          <span className="composer-note">{stagingMode ? "Ephemeral staging session; messages are not saved." : "Your messages are saved to your LoeChat account."}</span>
           <button className="send-button" type="submit" disabled={!input.trim() || loading} aria-label="Send message">↑</button>
         </div>
       </form>

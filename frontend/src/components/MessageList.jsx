@@ -1,12 +1,13 @@
-export default function MessageList({ messages, loading }) {
+export default function MessageList({ messages, loading, stagingMode = false }) {
   return (
     <div className="messages">
       {messages.map(message => (
         <div key={message.id} className={`message-row ${message.role}`}>
-          <div className="message-avatar">{message.role === "assistant" ? "L" : "Y"}</div>
+          <div className="message-avatar">{message.role === "system" ? "S" : message.role === "assistant" ? "L" : "Y"}</div>
           <div className="message-content">
-            <strong>{message.role === "assistant" ? "LoeChat" : "You"}</strong>
+            <strong>{message.role === "system" ? "System" : message.role === "assistant" ? (message.source === "model-generated" ? `${message.model || "LoeLM"} · model-generated` : "LoeChat") : "You"}</strong>
             <p>{message.content}</p>
+            {message.source === "model-generated" && <small className="model-origin-note">Raw LoeLM output · {message.generatedTokens} generated tokens</small>}
             {message.role === "assistant" && message.qualityCheck && (
               <div
                 className={`response-health-check ${
@@ -37,7 +38,7 @@ export default function MessageList({ messages, loading }) {
           </div>
         </div>
       ))}
-      {loading && <div className="loading-message" role="status">Generating reply and running a basic response check…</div>}
+      {loading && <div className="loading-message" role="status">{stagingMode ? "LoeLM is generating a raw model response…" : "Generating reply and running a basic response check…"}</div>}
     </div>
   );
 }

@@ -39,6 +39,7 @@ def parse_args(
     default_output: Path = Path("loelm/checkpoints/loelm-small.pt"),
     default_manifest: Path | None = None,
     manifest_help: str = "Required fail-closed, document-level rights-eligible CSV manifest for --data.",
+    default_sequence_length: int = 128,
 ) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the LoeLM language model.")
     parser.add_argument("--data", type=Path, required=True, help="UTF-8 plain-text training corpus.")
@@ -56,7 +57,7 @@ def parse_args(
     parser.add_argument("--steps", type=int, default=200,
                         help="Number of additional optimizer steps in this run.")
     parser.add_argument("--batch-size", type=int, default=4)
-    parser.add_argument("--sequence-length", type=int, default=128)
+    parser.add_argument("--sequence-length", type=int, default=default_sequence_length)
     parser.add_argument("--embedding-dimension", type=int, default=64)
     parser.add_argument("--attention-heads", type=int, default=4)
     parser.add_argument("--layers", type=int, default=2)

@@ -1,56 +1,6 @@
 # Evidence-recovery checklist
 
-**Status: preparation only. No dataset is approved for the active candidate manifest.** This checklist identifies evidence that can be recovered and decisions that must remain with a human reviewer. Evidence collection does not itself confer rights or approve training use. Preserve source pins and hashes; keep evaluation data excluded.
-
-## OpenStax Precalculus 2e — first review set
-
-### Recovered evidence
-
-- [x] Pinned source revision: `eb76b0c595fc7b94bd2dda67eef04f81e4abdcdb`.
-- [x] Repository `LICENSE` text at the pinned revision: CC BY 4.0.
-- [x] `collections/precalculus-2e.collection.xml`: English (`en`), CC BY 4.0 collection declaration, and explicit listing of all queued module IDs.
-- [x] Retrieved 12 exact CNXML files from that pinned revision into Git-ignored `loelm/data/review/openstax_precalculus_pinned/`; every byte count and SHA-256 matches the existing queue.
-- [x] Machine-readable structural screening (titles, sections, examples, exercises, figures/media); this is not a quality or rights decision.
-
-The collection declaration and repository licence are useful primary-source evidence. They do not independently establish that the repository licensor controls every embedded image or third-party item, or decide the legal effect for the intended model/checkpoint use.
-
-### Historical approval crosswalk
-
-`SOURCE_ELIGIBILITY_AUDIT.md` records that a separate export supplied earlier marked all 12 IDs `approved`, but also records that each approval was conditional or conflicted with its own notes. The export itself is not present in this repository, so its source-hash fields and original reviewer evidence cannot be independently matched to the pinned payloads. The document IDs/titles do map to the 12 module IDs in the pinned collection and review queue; that is an identity crosswalk, not proof the older decision covered the exact current bytes or intended use.
-
-- `m49334`: prior `permission-granted` label unsupported by a separate grant; exact chapter licence conditional.
-- `m49335`: prior `permission-granted` label unsupported; chapter licence and embedded media unresolved.
-- `m49337`: exact chapter licence and third-party rights were still conditional/unverified.
-- `m49346`, `m49347`, `m49348`, `m49349`, `m49351`, `m49352`, `m49353`, `m49369`, `m49402`: prior `public-domain` labels conflict with the collection's CC BY declaration; chapter/embedded rights and attribution remained unresolved. The audit notes future-dated review dates relative to 2026-12-19.
-
-The historical marks have been preserved in the corresponding queue-row notes, alongside the new hash-verified source evidence. None is treated as an operative approval. All 12 rows remain `pending-human-review`; no historical decision was silently erased or promoted.
-
-A fresh user-submitted review table has now been recorded in the queue's `candidate_review_*` fields for all 12 exact IDs. Reviewer `Adeloye` marked each **approved for candidate review only**, subject to further checks. The source hashes remain unchanged and match the pinned CNXML. No second reviewer identity was supplied. Eleven supplied review dates are `2026-12-20`, future-dated relative to the project date `2026-12-19`; they are recorded as submitted claims, not accepted as completed review dates. These conditional candidate-review decisions do not change final `rights_review_status`, which remains pending until the conditions below are resolved.
-
-### Per-chapter rights decisions — still pending
-
-| ID | Chapter | Payload/hash | Initial content/attribution flag | Required explicit reviewer decision |
-| --- | --- | --- | --- | --- |
-| `m49334` | Introduction to Polynomial and Rational Functions | Retrieved; hash verified | Intro/splash only (0 sections, examples, exercises); image credits two photographs | `PENDING`: complete/suitable? chapter licence scope? image rights/attribution? include or exclude? |
-| `m49335` | Complex Numbers | Retrieved; hash verified | 16 sections; 11 media | `PENDING`: licence scope, attribution and third-party media, completeness/suitability, include or exclude |
-| `m49337` | Quadratic Functions | Retrieved; hash verified | 16 sections; 25 media | `PENDING`: licence scope, attribution and third-party media, completeness/suitability, include or exclude |
-| `m49346` | Power Functions and Polynomial Functions | Retrieved; hash verified | 17 sections; 39 media; external image credits need checking | `PENDING`: licence scope, attribution and third-party media, completeness/suitability, include or exclude |
-| `m49347` | Graphs of Polynomial Functions | Retrieved; hash verified | 17 sections; 41 media | `PENDING`: licence scope, attribution and third-party media, completeness/suitability, include or exclude |
-| `m49348` | Dividing Polynomials | Retrieved; hash verified | 12 sections; 21 media; Lincoln Memorial photo credited to Ron Cogswell/Flickr | `PENDING`: verify credited image and any other third-party material; licence scope, attribution, completeness, include or exclude |
-| `m49349` | Zeros of Polynomial Functions | Retrieved; hash verified | 17 sections; 15 media | `PENDING`: licence scope, attribution and third-party media, completeness/suitability, include or exclude |
-| `m49351` | Rational Functions | Retrieved; hash verified | 21 sections; 43 media | `PENDING`: licence scope, attribution and third-party media, completeness/suitability, include or exclude |
-| `m49352` | Inverses and Radical Functions | Retrieved; hash verified | 14 sections; 19 media | `PENDING`: licence scope, attribution and third-party media, completeness/suitability, include or exclude |
-| `m49353` | Modeling Using Variation | Retrieved; hash verified | 23 sections; 15 media; wording/content issue already flagged in prior audit | `PENDING`: investigate issue; licence scope, attribution and third-party media, completeness, include or exclude |
-| `m49369` | Introduction to Trigonometric Functions | Retrieved; hash verified | Intro/splash only (0 sections, examples, exercises); image credit | `PENDING`: complete/suitable? chapter licence scope? image rights/attribution? include or exclude? |
-| `m49402` | Introduction to Further Applications of Trigonometry | Retrieved; hash verified | Intro/splash only (0 sections, examples, exercises); media credit and NPS source footnote | `PENDING`: complete/suitable? chapter licence scope? image/footnote rights and attribution? include or exclude? |
-
-For **each** row, record: (1) explicit `approved` or `excluded` outcome; (2) reviewer identity/date; (3) chapter-level evidence for licence scope and intended training/checkpoint use; (4) required attribution and change-notice details; (5) disposition of every embedded/third-party item; (6) completeness and suitability notes; and (7) exact source and prepared-text hashes. Do not infer a decision from the collection licence or another chapter's review. Keep every queue row pending until this is complete. Do not run `prepare_openstax` until the queue has final decisions and passes its existing checks.
-
-### Recoverability assessment
-
-- **Recoverable now:** pinned source payloads, repository licence text, collection metadata, module IDs, byte counts and hashes; all are locally captured in the ignored review folder or existing queue.
-- **Requires human/source investigation:** whether each module's contributors could license it, whether the collection declaration reaches every third-party image/media item, exact attribution requirements for such items, intended-use clearance, and whether three intro-only modules are complete enough for training. The collection XML alone cannot answer these.
-- **Must not be inferred:** approval of any of the 12 chapters. No decision has been recorded.
+**Status: the active candidate manifest contains 21 records across 17 sources and passes the structural readiness checks.** This checklist covers only unresolved Lin Says and related queue evidence; it does not supersede the approved/excluded/pending classifications in `CANDIDATE_CORPUS_BUILD.md`. Evidence collection does not itself confer rights. Preserve source pins and hashes; keep evaluation data excluded.
 
 ## Lin Says — 36 queued records
 

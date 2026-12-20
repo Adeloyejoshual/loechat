@@ -1,0 +1,65 @@
+FIVE-CATEGORY CORPUS ADDITIONS — REVIEW DRAFT
+
+Status: Assistant-prepared draft for Joshua's review. This file is not attributed to Joshua, has not been rights-cleared or adopted, and is not approved for training. Review for accuracy, naturalness, balance, originality, and suitability before any authorship or rights declaration. Do not add to the candidate manifest as-is.
+
+CATEGORY: GENERAL ENGLISH
+
+A clear message gives the reader the information they need. Put the main point near the beginning. Use short sentences when the topic is unfamiliar. Add details in a sensible order, and check names, dates, and numbers before sending.
+
+Example message:
+Hello, Chika. Our study group will meet on Thursday at four o'clock in the library. Please bring your notes on chapter three. Let me know if you cannot attend. Thank you, Sade.
+
+Practice:
+1. Who will meet?
+2. When and where will they meet?
+3. What should each person bring?
+4. Rewrite the message as a brief reminder.
+
+CATEGORY: HISTORY AND GENERAL KNOWLEDGE
+
+A community can preserve memories in many ways. Families may tell stories, keep letters, or save photographs. Museums and libraries may care for objects and written records. A date written on a document can help people place an event in time, but the date alone may not explain why the event mattered. Historians compare different records, ask who created each one, and look for details that agree or differ. When sources disagree, they describe the uncertainty instead of pretending that every question has a simple answer.
+
+Practice:
+1. Name two ways a family may preserve memories.
+2. Why might a historian compare several records?
+3. What should a writer do when sources disagree?
+
+CATEGORY: NATURAL DIALOGUE
+
+At a community library
+
+Bola: Good afternoon. Could you help me find books about gardening?
+Librarian: Certainly. Are you looking for a particular kind of gardening?
+Bola: I want to grow herbs in containers at home.
+Librarian: The books on that shelf may help. You can also search the catalogue for “container gardening.”
+Bola: Can I borrow two books today?
+Librarian: Yes. Please bring them to the desk with your library card.
+Bola: Thank you. I will look through the shelf first.
+
+CATEGORY: QUESTION AND ANSWER
+
+Question: What is a reliable way to check whether a claim is supported?
+Answer: Look for trustworthy evidence, check when and where it was published, and compare it with independent sources.
+
+Question: What can you do if a set of instructions has a missing step?
+Answer: Pause and ask for clarification rather than guessing when the missing step could affect safety or the result.
+
+Question: Why should a person protect a password?
+Answer: A password can give access to private accounts and information. Do not share it in response to an unexpected request.
+
+CATEGORY: SCIENCE AND TECHNOLOGY
+
+A thermometer is an instrument used to measure temperature. Different thermometers are designed for different settings. A room thermometer can show whether a room is getting warmer or cooler. A person taking a temperature should use a suitable device and follow its instructions. Measurements can change if the instrument is used incorrectly, so it is useful to record the method as well as the result. A single measurement describes one observation; repeated measurements can help show a pattern.
+
+Practice:
+1. What does a thermometer measure?
+2. Why should someone follow the device instructions?
+3. What extra information could help another person understand a measurement?
+
+REVIEW CHECKLIST
+
+- Check factual claims and examples.
+- Check grammar, clarity, and natural spoken English.
+- Review cultural fit and accessibility for the intended learners.
+- Confirm this material is original and suitable for the intended use.
+- If adopted, create a separate exact-hash authorship and permission record before considering inclusion in the candidate manifest.

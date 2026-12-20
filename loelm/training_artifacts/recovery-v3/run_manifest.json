@@ -1,0 +1,78 @@
+{
+  "run_id": "seed-recovery-v3-2026-12-20",
+  "task": "English-only small CPU causal language-model pretraining; no SFT stage",
+  "checkpoint_path": "../../experimental_runs/recovery-v3/loelm-seed-recovery-v3.pt",
+  "checkpoint_sha256": "5385a5229ce324a54317cb18a16c4b0b7b16861ed85b561c09ccaef959fab05e",
+  "experimental_only": true,
+  "production_approval": false,
+  "deployment_authorized": false,
+  "source": {
+    "path": "../../corpora/basic_english_seed.txt",
+    "sha256": "3a5e3075355b4cc2f9d484f328b418f6e0e8a9326110b6ce72b73fe47df263af",
+    "rights_record": "../../corpora/BASIC_ENGLISH_SEED_RIGHTS.md",
+    "rights_record_sha256": "d7cd644e8fae561708a0b93f6f304da9f43a71ee3f5d51ba31638057dbd667cd",
+    "permitted_use": "permission-granted for this exact source file; attribution required",
+    "attribution": "Adeloye Joshua Damilare"
+  },
+  "artifacts": {
+    "source_manifest.csv": "d586d55c6a6c60c735c0b93f6572c0d23070fc53daa2f6816b4744966326837d",
+    "pretrain_train.txt": "079428231c32e81b800baa2d8cbed77022e6890699293bd6cfaff714457592f2",
+    "pretrain_validation.txt": "d678735a7c93f1b05b1fb932acc4725bf1b9832d2bc0b7d1dc3d10ef45b18a79",
+    "sft_train.jsonl": "79d85daf3359c813f4346befd7546fdc7ac163b35a109a7e3b05b927ba75a854",
+    "sft_validation.jsonl": "199a09d5582c7f8555315dedd32bdcb35346778fa426e2e9dc10fd9428c33953",
+    "tokenizer-512.json": "ca56d63c1b145405db4bd4ee1f3fcd050601bd902119e4c29f0d5b727153b5db",
+    "tokenizer_config.json": "72c9acbe0f612c655303577a97c7834e81bff5d296c6557d780465ca7bb756cc",
+    "build_metadata.json": "442e959ed123f5e0dc857716c893c81838b11fa47aaa0a17e75fb69bd884db83"
+  },
+  "source_level_split": {
+    "policy": "lesson-group SHA-256 modulo 5",
+    "seed": "loelm-seed-v3:lesson:<lesson-number>",
+    "training_lessons": ["1", "2", "3", "5", "6", "7", "8", "9", "12", "13", "14", "15", "16", "18"],
+    "validation_lessons": ["4", "10", "11", "17"],
+    "held_out_test_set": null
+  },
+  "training": {
+    "device": "cpu",
+    "hardware": "Intel Xeon Processor @ 2.60 GHz; 2 visible CPUs",
+    "python": "3.11",
+    "pytorch": "2.16.0",
+    "model": {"vocab_size": 512, "max_sequence_length": 128, "embedding_dimension": 64, "attention_heads": 4, "transformer_layers": 2, "dropout": 0.1, "bias": true},
+    "steps": 80,
+    "seed": 3306,
+    "batch_size": 2,
+    "learning_rate": 0.0003,
+    "warmup_steps": 8,
+    "cosine_schedule": true,
+    "minimum_learning_rate_ratio": 0.1,
+    "evaluation_interval_steps": 10,
+    "evaluation_batches": 8,
+    "initial_train_loss": 6.2588,
+    "initial_validation_loss": 6.2545,
+    "evaluation_history": [
+      {"step": 0, "train_loss": 6.2588, "validation_loss": 6.2545},
+      {"step": 10, "train_loss": 6.1101, "validation_loss": 6.1121},
+      {"step": 20, "train_loss": 5.9914, "validation_loss": 5.9917},
+      {"step": 30, "train_loss": 5.8873, "validation_loss": 5.8933},
+      {"step": 40, "train_loss": 5.8060, "validation_loss": 5.7981},
+      {"step": 50, "train_loss": 5.7355, "validation_loss": 5.7435},
+      {"step": 60, "train_loss": 5.7054, "validation_loss": 5.7279},
+      {"step": 70, "train_loss": 5.6914, "validation_loss": 5.6822},
+      {"step": 80, "train_loss": 5.6790, "validation_loss": 5.6669}
+    ],
+    "best_validation_loss": 5.6669,
+    "best_step": 80,
+    "elapsed_training_seconds_reported": 2.2,
+    "initial_checkpoint": null
+  },
+  "validation_interpretation": "Held-out lesson validation is useful for this limited corpus LM run, but same-source/same-author, very small, and not independent conversational quality evaluation.",
+  "reproducibility": {
+    "corpus_rebuild_script": "../../rebuild_seed_experiment_v3.py",
+    "corpus_rebuild_script_sha256": "4f92c04e7f5befcf8bda4736bff258ae6e17fceb3e30628e98548cda8d6e556d",
+    "training_script": "../../train_seed_recovery_v3.py",
+    "training_script_sha256": "e5d1ad725726f9f054f9ebca7956c6da05eb184eaca1ee1484679210683c4aef",
+    "training_command": "PYTHONPATH=loelm .venv/bin/python -m loelm.train_seed_recovery_v3",
+    "tokenizer_rebuild_command": "PYTHONPATH=loelm .venv/bin/python -m loelm.train_tokenizer --data loelm/training_artifacts/recovery-v3/pretrain_train.txt --output loelm/training_artifacts/recovery-v3/tokenizer-512.json --vocab-size 512 --min-frequency 2",
+    "corpus_rebuild_repeat_hashes_match": true,
+    "tokenizer_repeat_sha256": "ca56d63c1b145405db4bd4ee1f3fcd050601bd902119e4c29f0d5b727153b5db"
+  }
+}
