@@ -90,6 +90,11 @@ export async function generateChatResponse(req, res, next) {
             possiblePrefixFragmentPairs: quality.possiblePrefixFragmentPairs,
             replacementCharacterCount: quality.replacementCharacterCount
           },
+          modelIdentity: builtInReply ? null : {
+            model: generated.model || "LoeLM",
+            experimentLabel: generated.experimentLabel || null,
+            checkpointSha256: generated.checkpointSha256 || null
+          },
           generation: modelDiagnostics?.generation || null,
           modelDiagnostics,
           checkedAt: new Date().toISOString(),

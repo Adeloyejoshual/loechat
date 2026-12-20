@@ -73,6 +73,8 @@ router.post("/generate", rateLimit, async (req, res) => {
       success: true,
       source: "model-generated",
       model: generated.model,
+      experimentLabel: generated.experimentLabel,
+      checkpointSha256: generated.checkpointSha256,
       text: generated.text,
       generatedTokens: generated.generatedTokens,
       responseCheck: {
@@ -87,6 +89,11 @@ router.post("/generate", rateLimit, async (req, res) => {
           repeatedTrigramShare: check.repeatedTrigramShare,
           possiblePrefixFragmentPairs: check.possiblePrefixFragmentPairs,
           replacementCharacterCount: check.replacementCharacterCount
+        },
+        modelIdentity: {
+          model: generated.model || "LoeLM",
+          experimentLabel: generated.experimentLabel || null,
+          checkpointSha256: generated.checkpointSha256 || null
         },
         generation: modelDiagnostics?.generation || null,
         modelDiagnostics: modelDiagnostics || null,
