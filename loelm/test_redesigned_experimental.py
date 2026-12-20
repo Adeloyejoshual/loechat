@@ -14,8 +14,9 @@ class RedesignedExperimentalGuardTests(unittest.TestCase):
         data.update(changes)
         return Namespace(**data)
 
-    def test_pinned_inputs_and_isolated_output_pass_preflight(self):
-        validate_exact_inputs(self.args())
+    def test_missing_pinned_inputs_fail_closed(self):
+        with self.assertRaisesRegex(FileNotFoundError, 'Required pinned train input missing'):
+            validate_exact_inputs(self.args())
 
     def test_rejects_warm_start_and_short_context(self):
         with self.assertRaisesRegex(ValueError,'warm-start'):

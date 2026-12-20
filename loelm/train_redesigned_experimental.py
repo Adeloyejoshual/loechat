@@ -35,20 +35,21 @@ def digest(path:Path)->str: return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def validate_exact_inputs(args)->None:
+    # Check invocation policy before touching optional, untracked candidate corpora.
+    if args.init_checkpoint is not None:
+        raise ValueError('Redesigned tokenizer/context cannot warm-start from the byte-level v2 checkpoint; start from fresh weights.')
+    if args.sequence_length<512:
+        raise ValueError('The measured pipeline requires at least 512 BPE positions to avoid truncating nearly all long examples.')
+    require_output_under(RUN_ROOT,args.output)
     for name,path in [('manifest',args.data_manifest),('train',args.data),('validation',args.validation_data)]:
         if path is None or not path.is_file(): raise FileNotFoundError(f'Required pinned {name} input missing: {path}')
         if digest(path)!=PINNED[name]: raise ValueError(f'{name} input hash differs from the reviewed pipeline v1 record.')
     validate_english_manifest(args.data_manifest)
-    if args.init_checkpoint is not None:
-        raise ValueError('Redesigned tokenizer/context cannot warm-start from the byte-level v2 checkpoint; start from fresh weights.')
     if args.tokenizer is None or args.tokenizer.expanduser().resolve()!=TOKENIZER.resolve():
         raise ValueError(f'Use the measured role-aware tokenizer artifact at {TOKENIZER}; no other tokenizer is authorized by this wrapper.')
     tok=LoeLMBPETokenizer.from_file(args.tokenizer)
     if tok.vocab_size!=2048 or tok.user_token_id is None or tok.assistant_token_id is None:
         raise ValueError('Tokenizer must have 2048 IDs and dedicated User:/Assistant: delimiters.')
-    if args.sequence_length<512:
-        raise ValueError('The measured pipeline requires at least 512 BPE positions to avoid truncating nearly all long examples.')
-    require_output_under(RUN_ROOT,args.output)
 
 
 def validate_pipeline_manifest(manifest_path:Path,data_path:Path)->dict:
