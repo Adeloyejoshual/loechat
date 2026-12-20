@@ -1,5 +1,7 @@
 # LoeLM final pre-deployment roadmap
 
+> **Current prerequisite:** the first genuinely approved English training corpus. The active candidate manifest contains zero eligible datasets. Do not begin experimental or production training until the corpus passes the existing safeguards. Preserve `loelm-en-v2.pt`, production checkpoints, and evaluation data unchanged. See [`DATA_READINESS_BASELINE.md`](DATA_READINESS_BASELINE.md) for the authoritative data-readiness status and progression.
+
 ## Decision: deployment not approved
 
 Both existing checkpoints show severe repetition. Their lower literary validation/perplexity metrics do not establish useful conversation. The current 10-cases-per-category evaluation is a pilot, and the blinded human reviews have not been returned. Do not start another training run or deploy until the failure analysis and independent evidence gates below are addressed.

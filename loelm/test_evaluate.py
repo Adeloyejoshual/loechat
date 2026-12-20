@@ -4,7 +4,7 @@ from pathlib import Path
 
 import torch
 
-from evaluate import evaluate_checkpoint, evaluate_tokens
+from evaluate import evaluate_checkpoint, evaluate_tokens, resolve_checkpoint_path
 from model import LoeLM, LoeLMConfig
 
 
@@ -20,6 +20,48 @@ class LoeLMEvaluationTests(unittest.TestCase):
                 dropout=0.0,
             )
         )
+
+    def test_checkpoint_resolution_uses_explicit_then_environment_then_env_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            explicit = root / "explicit.pt"
+            process_env = root / "process.pt"
+            env_file_path = root / "dotenv.pt"
+            env_file = root / ".env"
+            for path in (explicit, process_env, env_file_path):
+                path.write_bytes(b"checkpoint")
+            env_file.write_text(
+                f'export LOELM_CHECKPOINT_PATH="{env_file_path}"\n', encoding="utf-8"
+            )
+
+            selected, source = resolve_checkpoint_path(
+                explicit, env_file=env_file, environ={"LOELM_CHECKPOINT_PATH": str(process_env)}
+            )
+            self.assertEqual(selected, explicit.resolve())
+            self.assertEqual(source, "--checkpoint")
+
+            selected, source = resolve_checkpoint_path(
+                None, env_file=env_file, environ={"LOELM_CHECKPOINT_PATH": str(process_env)}
+            )
+            self.assertEqual(selected, process_env.resolve())
+            self.assertEqual(source, "LOELM_CHECKPOINT_PATH environment variable")
+
+            selected, source = resolve_checkpoint_path(None, env_file=env_file, environ={})
+            self.assertEqual(selected, env_file_path.resolve())
+            self.assertEqual(source, str(env_file))
+
+    def test_checkpoint_resolution_rejects_missing_or_non_pt_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(ValueError, "No checkpoint selected"):
+                resolve_checkpoint_path(None, env_file=root / ".env", environ={})
+            dataset = root / "corpus.txt"
+            dataset.write_text("not a checkpoint", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"\.pt file"):
+                resolve_checkpoint_path(dataset, environ={})
+            missing = root / "missing.pt"
+            with self.assertRaisesRegex(FileNotFoundError, "does not exist locally"):
+                resolve_checkpoint_path(missing, environ={})
 
     def test_reports_loss_perplexity_and_token_count(self):
         tokens = torch.tensor([257, 65, 66, 67, 68, 69, 258], dtype=torch.long)
@@ -44,6 +86,10 @@ class LoeLMEvaluationTests(unittest.TestCase):
             )
             self.assertEqual(metrics["tokens_evaluated"], len("Held out text") + 1)
             self.assertIn("full supplied corpus", metrics["evaluation_split"])
+            self.assertEqual(metrics["checkpoint"], str(checkpoint_path.resolve()))
+            self.assertEqual(len(metrics["checkpoint_sha256"]), 64)
+            self.assertEqual(len(metrics["evaluation_data_sha256"]), 64)
+            self.assertFalse(metrics["checkpoint_experimental_only"])
 
     def test_rejects_too_short_token_stream(self):
         with self.assertRaises(ValueError):

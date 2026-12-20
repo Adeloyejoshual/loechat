@@ -337,8 +337,8 @@ export default function HomePage() {
               <button className="home-review-banner" type="button" onClick={openSourceReview}>
                 <span className="home-review-icon" aria-hidden="true">▤</span>
                 <span className="home-review-copy">
-                  <strong>Review OpenStax chapters</strong>
-                  <small>Help review source rights · No sign-in required</small>
+                  <strong>Review 12 OpenStax chapters</strong>
+                  <small>Check licence scope, third-party rights, and training-use evidence</small>
                 </span>
                 <span className="home-review-arrow" aria-hidden="true">→</span>
               </button>
