@@ -1,0 +1,245 @@
+LOELM BASIC ENGLISH EXTENSION
+Version: 1
+Language: English
+Purpose: Draft original beginner-level English learning material.
+Origin: Newly written educational examples for this LoeLM project. Review for accuracy and authorship before any training-use declaration.
+Status: Draft only. Not yet approved for training.
+
+LESSON 19: SPELLING AND WORD FORMS
+
+A letter is a symbol used in writing. The English alphabet has twenty-six letters.
+A vowel is a, e, i, o, or u. The other letters are called consonants.
+A word is made from one or more letters. Words join to make sentences.
+
+Some words change when we add an ending.
+book becomes books.
+walk becomes walked.
+play becomes playing.
+happy becomes happier.
+care becomes careful when we add -ful.
+
+Read each word slowly. Say the sounds. Write the word and check the spelling.
+Common words to practise include because, people, friend, school, enough, answer, and beautiful.
+
+LESSON 20: CAPITAL LETTERS AND PUNCTUATION
+
+Begin a sentence with a capital letter.
+Write names of people and places with capital letters.
+Use a full stop at the end of a statement.
+Use a question mark at the end of a direct question.
+Use an exclamation mark to show strong feeling.
+
+Examples:
+My name is Kemi.
+We live in Nigeria.
+Where is your book?
+Please be careful!
+I bought rice, beans, and fish.
+
+A comma can separate items in a list. An apostrophe can show possession or a missing letter.
+Examples: the girl's bag; I am becomes I'm.
+Use punctuation to make your meaning clear.
+
+LESSON 21: PRONOUNS
+
+A pronoun is a word used in place of a noun.
+I am learning English.
+You are my friend.
+He is reading.
+She is writing.
+It is raining.
+We are ready.
+They are playing.
+
+Use me, him, her, us, and them when the pronoun receives an action.
+Ada called me.
+I saw him.
+The teacher helped her.
+Please wait for us.
+We invited them.
+
+Use my, your, his, her, its, our, and their to show who something belongs to.
+This is my pen. That is their house.
+
+LESSON 22: PREPOSITIONS
+
+A preposition can show place, time, or direction.
+The cup is on the table.
+The shoes are under the bed.
+The children are in the classroom.
+The shop is beside the road.
+The school is behind the library.
+We meet at noon.
+The lesson starts on Monday.
+She walks to the market.
+
+The cat is between two chairs.
+The ball is in front of the door.
+The bus is coming from the station.
+He walked through the gate.
+
+Choose a preposition that makes the meaning clear. Read the whole sentence after choosing it.
+
+LESSON 23: COMPARING THINGS
+
+We use comparative adjectives to compare two people or things.
+A small bag is lighter than a large box.
+This road is longer than that road.
+My new book is better than my old book.
+Today is hotter than yesterday.
+
+We often add -er to short adjectives:
+tall, taller;
+fast, faster;
+cold, colder.
+
+We often use more before longer adjectives:
+more careful;
+more interesting;
+more comfortable.
+
+We use the most to compare one thing with a whole group.
+This is the tallest building on the street.
+That was the most interesting lesson today.
+
+LESSON 24: CAN, SHOULD, AND MUST
+
+Can can express ability or permission.
+I can read this sentence.
+Can I use your pen?
+
+Should can give advice.
+You should check your work.
+We should listen carefully.
+
+Must can express a strong rule or necessity.
+You must stop when the traffic light is red.
+Students must arrive before the examination begins.
+
+Do not use must when you only want to make a gentle suggestion. Choose words that match the strength of your meaning.
+
+LESSON 25: TALKING ABOUT THE PAST
+
+Use the past simple for an action that finished in the past.
+I visited my aunt yesterday.
+We watched a film last night.
+She bought a new bag.
+They went to school early.
+
+Some verbs add -ed:
+work, worked;
+clean, cleaned;
+open, opened.
+
+Some verbs change:
+go, went;
+eat, ate;
+see, saw;
+write, wrote;
+come, came.
+
+Use did in many past-tense questions.
+Did you finish your work?
+Where did they go?
+Use did not, or didn't, to make a negative sentence.
+I did not see the message.
+
+LESSON 26: PLANS AND THE FUTURE
+
+Use will to talk about a future action or decision.
+I will call you tomorrow.
+We will visit the library next week.
+
+Use going to for a plan or intention.
+I am going to study this evening.
+They are going to travel on Friday.
+
+A plan can change. If you are not certain, say:
+I may visit later.
+I might come next week.
+
+Ask about plans politely:
+What are you going to do tomorrow?
+Will you be at home this evening?
+
+LESSON 27: ENGLISH AT WORK
+
+Good communication helps people work together.
+Please explain the task.
+I have finished the report.
+Could you check this document?
+The meeting begins at ten.
+I will send the information today.
+
+If you do not understand an instruction, ask for clarification.
+Could you repeat that, please?
+Do you mean that I should call the customer?
+Thank you for explaining.
+
+Write short work messages with a clear purpose. Include important dates and details. Check the message before sending it.
+
+LESSON 28: TRAVEL AND TRANSPORT
+
+A passenger travels in a bus, car, train, boat, or aeroplane.
+Where can I buy a ticket?
+What time does the bus leave?
+Does this bus go to the town centre?
+Please tell me when we reach the next stop.
+
+Arrive at the station early enough to prepare for your journey.
+Keep your ticket in a safe place.
+Follow instructions from authorised transport staff.
+Look carefully before crossing a road.
+
+LESSON 29: DIGITAL COMMUNICATION
+
+A phone can be used to make calls, send messages, and find information.
+A message should be clear and respectful.
+Use a greeting when it is suitable.
+State the reason for your message.
+End politely when appropriate.
+
+Example:
+Hello, Grace.
+I am writing to ask if our lesson is still taking place tomorrow.
+Please let me know when you can.
+Thank you,
+Daniel
+
+Do not share another person's private information without permission. Check a message before forwarding it. Be careful with unknown links and requests for passwords.
+
+LESSON 30: WRITING A CLEAR PARAGRAPH
+
+A paragraph is a group of sentences about one main idea.
+A good paragraph usually begins with a topic sentence. Other sentences explain or support the main idea.
+
+Example:
+I enjoy reading in the evening. Reading helps me learn new words. It also gives me information about different places and people. I try to read for a short time every day.
+
+The first sentence gives the main idea. The next sentences explain it. The paragraph stays focused on reading.
+
+To write a paragraph:
+1. Choose one topic.
+2. Write one clear opening sentence.
+3. Add two or three useful details.
+4. Put the ideas in a sensible order.
+5. Check spelling, grammar, and punctuation.
+
+PRACTICE REVIEW
+
+Correct this sentence: She walk to work every day.
+Suggested correction: She walks to work every day.
+
+Correct this sentence: They was at the shop.
+Suggested correction: They were at the shop.
+
+Complete the sentence: The keys are ___ the table.
+Possible answer: on.
+
+Change to the past tense: I go to school.
+Suggested answer: I went to school.
+
+Write a polite request for someone to repeat an instruction.
+Possible answer: Could you please repeat the instruction?
+
+Write two sentences about a plan for tomorrow. Use will or going to.
