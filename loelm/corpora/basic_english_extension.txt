@@ -8,7 +8,7 @@ Status: Draft only. Not yet approved for training.
 LESSON 19: SPELLING AND WORD FORMS
 
 A letter is a symbol used in writing. The English alphabet has twenty-six letters.
-A vowel is a, e, i, o, or u. The other letters are called consonants.
+A vowel letter is a, e, i, o, or u. The other letters are called consonants.
 A word is made from one or more letters. Words join to make sentences.
 
 Some words change when we add an ending.
@@ -104,7 +104,7 @@ That was the most interesting lesson today.
 
 LESSON 24: CAN, SHOULD, AND MUST
 
-Can can express ability or permission.
+The modal verb can can express ability or permission.
 I can read this sentence.
 Can I use your pen?
 
@@ -113,7 +113,7 @@ You should check your work.
 We should listen carefully.
 
 Must can express a strong rule or necessity.
-You must stop when the traffic light is red.
+You must stop when the traffic signal is red.
 Students must arrive before the examination begins.
 
 Do not use must when you only want to make a gentle suggestion. Choose words that match the strength of your meaning.
