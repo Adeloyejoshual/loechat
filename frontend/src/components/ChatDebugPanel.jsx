@@ -14,6 +14,8 @@ function DebugSection({ title, tone = "info", children }) {
 
 export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, conversationId, lastRequest, lastResponse, lastError, onRetry, retryDisabled }) {
   const [collapsed, setCollapsed] = useState(false);
+  const responseCheck = lastResponse?.data?.responseCheck;
+  const qualityFlagged = responseCheck?.status === "degraded" || responseCheck?.modelDiagnostics?.reliability_status === "flagged";
 
   if (collapsed) {
     return <button className="chat-debug-collapsed" type="button" onClick={() => setCollapsed(false)}>🔎 Show live chat debug</button>;
@@ -48,9 +50,16 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
         <JsonBlock value={lastRequest.payload} />
       </DebugSection>}
 
-      {lastResponse && <DebugSection title="LAST RESPONSE" tone="success">
+      {lastResponse && <DebugSection title={qualityFlagged ? "LAST RESPONSE · QUALITY FLAGGED" : "LAST RESPONSE"} tone={qualityFlagged ? "error" : "success"}>
         <dl className="chat-debug-rows">
           <dt>HTTP status</dt><dd><span className={`chat-debug-status ${lastResponse.status >= 200 && lastResponse.status < 300 ? "ok" : "bad"}`}>{lastResponse.status || "Network"}</span></dd>
+          <dt>Model check</dt><dd>{responseCheck?.status || "Not returned"}</dd>
+          {responseCheck?.signals?.length > 0 && <><dt>Signals</dt><dd>{responseCheck.signals.join(", ")}</dd></>}
+          {responseCheck?.generation && <>
+            {Number.isFinite(responseCheck.generation.request_latency_ms) && <><dt>Model request</dt><dd>{responseCheck.generation.request_latency_ms} ms</dd></>}
+            {Number.isFinite(responseCheck.generation.latency_ms) && <><dt>Generation</dt><dd>{responseCheck.generation.latency_ms} ms</dd></>}
+            {Number.isFinite(responseCheck.generation.prompt_tokens_used) && <><dt>Prompt context</dt><dd>{responseCheck.generation.prompt_tokens_used}/{responseCheck.generation.prompt_tokens_before_truncation} tokens used{responseCheck.generation.prompt_truncated ? ` (${responseCheck.generation.prompt_tokens_removed} removed)` : ""}</dd><dt>Stop condition</dt><dd>{responseCheck.generation.eos_reached ? "EOS" : responseCheck.generation.hit_token_limit ? "Token cap (no EOS)" : "Unknown"}</dd></>}
+          </>}
           <dt>Time</dt><dd>{lastResponse.time}</dd>
         </dl>
         <JsonBlock value={lastResponse.data} />

@@ -32,6 +32,13 @@ test("returns privacy-safe metrics explaining why generated text was suppressed"
   assert.equal("text" in result, false);
 });
 
+test("flags a short generated reply with a likely clipped-word fragment", () => {
+  const result = assessGeneratedText("Where as asks about a ute pla place.");
+  assert.equal(result.degenerate, true);
+  assert.equal(result.reason, "possible-word-fragment");
+  assert.equal(result.possiblePrefixFragmentPairs, 1);
+});
+
 test("treats non-text output as degenerate", () => {
   assert.equal(isObviouslyDegenerate(null), true);
   assert.equal(isObviouslyDegenerate("   "), true);

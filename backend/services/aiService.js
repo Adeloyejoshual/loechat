@@ -20,6 +20,7 @@ export async function generateWithLoeLM(prompt) {
   const topK = Math.round(parseEnvNumber("AI_MODEL_TOP_K", 10, 1, 100000));
 
   let response;
+  const requestStarted = performance.now();
   try {
     const endpoint = modelUrl.replace(/\/+$/, "") + "/generate";
     response = await fetch(endpoint, {
@@ -48,9 +49,25 @@ export async function generateWithLoeLM(prompt) {
     error.status = response.status === 401 ? 502 : (response.status >= 500 ? 503 : 502);
     throw error;
   }
+  const requestLatencyMs = Math.round(performance.now() - requestStarted);
+  const diagnostics = data.diagnostics && typeof data.diagnostics === "object"
+    ? {
+        ...data.diagnostics,
+        generation: {
+          ...(data.diagnostics.generation && typeof data.diagnostics.generation === "object" ? data.diagnostics.generation : {}),
+          request_latency_ms: requestLatencyMs
+        }
+      }
+    : {
+        reliability_status: "diagnostics-unavailable",
+        signals: [],
+        generation: { request_latency_ms: requestLatencyMs },
+        scope: "Inference diagnostics were not returned by the model service."
+      };
   return {
     text: data.text.trim(),
     model: data.model || "LoeLM",
-    generatedTokens: Number(data.generated_tokens) || 0
+    generatedTokens: Number(data.generated_tokens) || 0,
+    diagnostics
   };
 }

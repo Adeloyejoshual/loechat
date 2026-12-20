@@ -64,6 +64,12 @@ export async function generateChatResponse(req, res, next) {
     const generated = builtInReply || await generateWithLoeLM(buildPrompt(req.body?.history, content));
     const generatedText = generated.text?.trim() || "";
     const quality = assessGeneratedText(generatedText);
+    const modelDiagnostics = builtInReply ? null : generated.diagnostics;
+    const generationSignals = Array.isArray(modelDiagnostics?.signals) ? modelDiagnostics.signals : [];
+    const allSignals = [...new Set([...quality.signals, ...generationSignals])];
+    // Model-only warnings are surfaced, but generated text is suppressed only
+    // for locally confirmed mechanical text symptoms.
+    const degraded = quality.degenerate;
     const responseCheck = builtInReply
       ? {
           status: "template-response",
@@ -72,19 +78,32 @@ export async function generateChatResponse(req, res, next) {
           scope: "A fixed greeting response was used; LoeLM was not called."
         }
       : {
-          status: quality.degenerate ? "degraded" : "basic-check-passed",
-          reason: quality.reason,
+          status: degraded ? "degraded" : "basic-check-passed",
+          reason: allSignals[0] || quality.reason,
+          signals: allSignals,
+          metrics: {
+            wordCount: quality.tokenCount,
+            uniqueWordShare: quality.uniqueShare,
+            dominantWordShare: quality.dominantShare,
+            adjacentRepeatShare: quality.adjacentRepeatShare,
+            repeatedTrigramShare: quality.repeatedTrigramShare,
+            possiblePrefixFragmentPairs: quality.possiblePrefixFragmentPairs,
+            replacementCharacterCount: quality.replacementCharacterCount
+          },
+          generation: modelDiagnostics?.generation || null,
+          modelDiagnostics,
           checkedAt: new Date().toISOString(),
-          scope: "repetition smoke check only; not factuality, safety, or full conversation evaluation"
+          scope: "Mechanical smoke checks only; they cannot assess meaning, factuality, safety, or overall answer quality."
         };
     const assistantText = quality.degenerate
       ? "I’m sorry—LoeChat’s current model produced an incoherent response. This research model is not ready for reliable chat yet. Please try again later."
       : generatedText;
-    if (quality.degenerate) {
+    if (allSignals.length > 0) {
       console.warn(
-        `[model-quality] Suppressed ${quality.reason} response from ${generated.model || "LoeLM"} ` +
-        `(tokens=${quality.tokenCount}, unique=${quality.uniqueShare.toFixed(2)}, ` +
-        `dominant=${quality.dominantShare.toFixed(2)}, adjacent-repeat=${quality.adjacentRepeatShare.toFixed(2)}).`
+        `[model-quality] Diagnostic signals from ${generated.model || "LoeLM"}: ` +
+        `${allSignals.join(",")}; words=${quality.tokenCount}, ` +
+        `unique=${quality.uniqueShare.toFixed(2)}, dominant=${quality.dominantShare.toFixed(2)}, ` +
+        `adjacent-repeat=${quality.adjacentRepeatShare.toFixed(2)}; no message content recorded.`
       );
     }
 
