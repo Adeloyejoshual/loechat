@@ -1,0 +1,5 @@
+{"prompt":"What kind of answer should a where question get?","response":"A where question asks for a place.","task":"question_answer"}
+{"prompt":"What is a where question looking for?","response":"It is looking for a place.","task":"question_answer"}
+{"prompt":"Which question word asks about location?","response":"Where asks about a location or place.","task":"question_answer"}
+{"prompt":"In English, what does the word where ask about?","response":"It asks about a place.","task":"question_answer"}
+{"prompt":"What do you need to give as an answer to where?","response":"Give the name of a place.","task":"question_answer"}
