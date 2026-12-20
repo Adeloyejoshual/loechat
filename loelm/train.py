@@ -19,29 +19,36 @@ from typing import Any
 import torch
 
 try:
-    from .data_isolation import reject_evaluation_training_input
+    from .checkpoint_guard import reject_experimental_checkpoint, require_output_under
+    from .data_isolation import reject_evaluation_training_input, reject_experimental_training_input
     from .model import LoeLM, LoeLMConfig
     from .run_metadata import repository_revision, sha256_file
     from .tokenizer import LoeLMTokenizer, tokenizer_from_config
     from .validate_english_manifest import validate_english_manifest
 except ImportError:
-    from data_isolation import reject_evaluation_training_input
+    from checkpoint_guard import reject_experimental_checkpoint, require_output_under
+    from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
     from model import LoeLM, LoeLMConfig
     from run_metadata import repository_revision, sha256_file
     from tokenizer import LoeLMTokenizer, tokenizer_from_config
     from validate_english_manifest import validate_english_manifest
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(
+    *,
+    default_output: Path = Path("loelm/checkpoints/loelm-small.pt"),
+    default_manifest: Path | None = None,
+    manifest_help: str = "Required fail-closed, document-level rights-eligible CSV manifest for --data.",
+) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train the LoeLM language model.")
     parser.add_argument("--data", type=Path, required=True, help="UTF-8 plain-text training corpus.")
     parser.add_argument("--validation-data", type=Path,
                         help="Optional separate document-disjoint validation corpus; skips the 90/10 internal split.")
-    parser.add_argument("--data-manifest", type=Path, required=True,
-                        help="Required fail-closed, document-level rights-eligible CSV manifest for --data.")
+    parser.add_argument("--data-manifest", type=Path, default=default_manifest,
+                        required=default_manifest is None, help=manifest_help)
     parser.add_argument("--tokenizer", type=Path,
                         help="Optional LoeLM-trained BPE tokenizer JSON; defaults to byte tokens.")
-    parser.add_argument("--output", type=Path, default=Path("loelm/checkpoints/loelm-small.pt"))
+    parser.add_argument("--output", type=Path, default=default_output)
     parser.add_argument(
         "--init-checkpoint", type=Path,
         help="Optional LoeLM checkpoint to warm-start from (uses a fresh optimizer).",
@@ -216,7 +223,13 @@ def get_scheduled_lr(
     return min_lr + (base_lr - min_lr) * cosine
 
 
-def train(args: argparse.Namespace) -> Path:
+def train(
+    args: argparse.Namespace,
+    *,
+    manifest_validator=None,
+    allowed_output_root: Path | None = None,
+    checkpoint_metadata: dict[str, Any] | None = None,
+) -> Path:
     if args.steps <= 0:
         raise ValueError("--steps must be greater than zero.")
     if args.batch_size <= 0:
@@ -244,6 +257,14 @@ def train(args: argparse.Namespace) -> Path:
         torch.cuda.manual_seed_all(args.seed)
 
     reject_evaluation_training_input(args.data, "pretraining corpus")
+    if manifest_validator is None:
+        reject_experimental_training_input(args.data, "production pretraining corpus")
+        if args.validation_data is not None:
+            reject_experimental_training_input(args.validation_data, "production validation corpus")
+        if args.tokenizer is not None:
+            reject_experimental_training_input(args.tokenizer, "production tokenizer")
+    if allowed_output_root is not None:
+        args.output = require_output_under(allowed_output_root, args.output)
     if args.output.exists():
         raise FileExistsError(
             f"Refusing to overwrite existing checkpoint: {args.output}. Choose a new candidate path."
@@ -253,7 +274,10 @@ def train(args: argparse.Namespace) -> Path:
         raise ValueError("--data-manifest is required for reproducible training.")
     if not data_manifest.is_file():
         raise FileNotFoundError(f"Data source manifest was not found: {data_manifest}")
-    validate_english_manifest(data_manifest)
+    if manifest_validator is None:
+        validate_english_manifest(data_manifest)
+    else:
+        manifest_validator(data_manifest, args.data)
     training_data_sha256 = sha256_file(args.data)
     data_manifest_sha256 = sha256_file(data_manifest)
     device = choose_device(args.device)
@@ -288,6 +312,7 @@ def train(args: argparse.Namespace) -> Path:
         initial_checkpoint = torch.load(
             args.init_checkpoint, map_location="cpu", weights_only=True
         )
+        reject_experimental_checkpoint(initial_checkpoint)
         if initial_checkpoint.get("model_type") != "LoeLM":
             raise ValueError("--init-checkpoint is not a LoeLM checkpoint.")
         try:
@@ -447,6 +472,8 @@ def train(args: argparse.Namespace) -> Path:
         "validation_tokens": int(validation_data.numel()),
         "seed": args.seed,
     }
+    if checkpoint_metadata:
+        checkpoint.update(checkpoint_metadata)
     torch.save(checkpoint, args.output)
 
     elapsed = time.time() - started_at

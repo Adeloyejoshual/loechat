@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from data_isolation import EXPERIMENTAL_DATA_ROOT
 from prepare_data import normalize_text, prepare_corpus
 
 
@@ -84,6 +85,13 @@ class PrepareDataTests(unittest.TestCase):
             self.assertIn("First", prepared)
             self.assertIn("Second", prepared)
             self.assertEqual(prepared.count("<|document id="), 2)
+
+    def test_refuses_experimental_directory_during_production_preparation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "prepared.txt"
+            with self.assertRaisesRegex(ValueError, "experimental-only directory"):
+                prepare_corpus([EXPERIMENTAL_DATA_ROOT], output)
+            self.assertFalse(output.exists())
 
     def test_enforces_total_input_byte_limit(self):
         with tempfile.TemporaryDirectory() as directory:

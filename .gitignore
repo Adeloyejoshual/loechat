@@ -13,5 +13,6 @@ coverage/
 # LoeLM local training data and generated model files
 loelm/data/
 loelm/checkpoints/
+loelm/experimental_runs/
 loelm/reviewer_batches/
 loelm/private_review_keys/

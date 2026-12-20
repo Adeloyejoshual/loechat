@@ -9,11 +9,11 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 try:
-    from .checkpoint_guard import require_pt_checkpoint
+    from .checkpoint_guard import reject_experimental_checkpoint, require_pt_checkpoint
     from .model import LoeLM
     from .tokenizer import tokenizer_from_checkpoint
 except ImportError:
-    from checkpoint_guard import require_pt_checkpoint
+    from checkpoint_guard import reject_experimental_checkpoint, require_pt_checkpoint
     from model import LoeLM
     from tokenizer import tokenizer_from_checkpoint
 
@@ -39,6 +39,8 @@ async def lifespan(app: FastAPI):
     if len(api_key) < 32:
         raise RuntimeError("LOELM_API_KEY must be configured with at least 32 characters.")
     checkpoint_path = require_pt_checkpoint(CHECKPOINT_PATH)
+    checkpoint_metadata = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    reject_experimental_checkpoint(checkpoint_metadata)
     torch.set_num_threads(max(1, int(os.getenv("LOELM_TORCH_THREADS", "2"))))
     app.state.model = LoeLM.from_checkpoint(str(checkpoint_path), map_location="cpu")
     app.state.model.eval()
