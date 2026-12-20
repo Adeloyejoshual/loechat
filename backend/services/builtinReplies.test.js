@@ -21,6 +21,21 @@ test("recognizes common greeting variants", () => {
   }
 });
 
+test("gives a brief built-in acknowledgement for an exact affirmative", () => {
+  for (const message of ["Yes", "yeah!", "Yep.", "Sure", "OK", "Absolutely!"]) {
+    const result = getBuiltInReply(message);
+    assert.equal(result?.kind, "template-response", message);
+    assert.equal(result?.model, "LoeChat built-in acknowledgement", message);
+    assert.match(result?.text, /What would you like to talk about/);
+  }
+});
+
+test("does not use the acknowledgement for substantive or qualified replies", () => {
+  for (const message of ["Yes, explain algebra", "Yes because I agree", "I said yep earlier"]) {
+    assert.equal(getBuiltInReply(message), null, message);
+  }
+});
+
 test("does not answer substantive prompts with the greeting template", () => {
   for (const message of [
     "Explain how artificial intelligence works.",

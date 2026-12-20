@@ -5,17 +5,29 @@ const GREETING_PATTERNS = [
   /^how are you(?: doing)?(?: today)?[.!?]*$/i
 ];
 
-/** Return a clearly identifiable built-in reply for a plain greeting only. */
+const AFFIRMATIVE_PATTERNS = [/^(?:yes|yeah|yep|sure|okay|ok|absolutely)[.!?]*$/i];
+
+/** Return a clearly identifiable built-in reply for a narrow, recognized chat turn. */
 export function getBuiltInReply(message) {
   if (typeof message !== "string") return null;
   const normalized = message.trim().replace(/\s+/g, " ");
-  if (!normalized || !GREETING_PATTERNS.some(pattern => pattern.test(normalized))) {
-    return null;
+  if (!normalized) return null;
+
+  if (GREETING_PATTERNS.some(pattern => pattern.test(normalized))) {
+    return {
+      text: "Hey! I'm here and ready to chat. What would you like to talk about?",
+      model: "LoeChat built-in greeting",
+      kind: "template-response"
+    };
   }
 
-  return {
-    text: "Hey! I'm here and ready to chat. What would you like to talk about?",
-    model: "LoeChat built-in greeting",
-    kind: "template-response"
-  };
+  if (AFFIRMATIVE_PATTERNS.some(pattern => pattern.test(normalized))) {
+    return {
+      text: "Great! What would you like to talk about?",
+      model: "LoeChat built-in acknowledgement",
+      kind: "template-response"
+    };
+  }
+
+  return null;
 }
