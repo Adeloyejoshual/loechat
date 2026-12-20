@@ -8,6 +8,7 @@ import healthRoutes from "./backend/routes/health.js";
 import authRoutes from "./backend/routes/auth.js";
 import conversationRoutes from "./backend/routes/conversations.js";
 import aiRoutes from "./backend/routes/ai.js";
+import stagingRoutes from "./backend/routes/staging.js";
 import errorHandler from "./backend/middleware/errorHandler.js";
 
 dotenv.config();
@@ -20,7 +21,12 @@ const __dirname = path.dirname(__filename);
 
 const frontendPath = path.join(__dirname, "dist");
 
-app.use(cors());
+if (process.env.LOECHAT_STAGING_MODE === "1") {
+  // Same-origin app/API only during staging; avoid wildcard CORS on the experimental route.
+  app.use(cors({ origin: false }));
+} else {
+  app.use(cors());
+}
 app.use(express.json({ limit: "2mb" }));
 
 app.get("/api", (req, res) => {
@@ -49,6 +55,12 @@ app.get("/api/ai/status", (req, res) => {
 
 // Authenticated chat requests are handled by the LoeLM-backed route.
 app.use("/api/ai", aiRoutes);
+
+// Enabled only by an explicit staging environment flag; this route never writes
+// messages to PostgreSQL and returns the model's unaltered generated text.
+if (process.env.LOECHAT_STAGING_MODE === "1") {
+  app.use("/api/staging", stagingRoutes);
+}
 
 app.use("/api", (req, res) => {
   res.status(404).json({

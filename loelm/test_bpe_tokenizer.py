@@ -28,6 +28,11 @@ class LoeLMBPETokenizerTests(unittest.TestCase):
             restored = tokenizer_from_config(tokenizer.checkpoint_config())
             self.assertEqual(restored.encode(text), tokenizer.encode(text))
             self.assertEqual(report["vocab_size"], tokenizer.vocab_size)
+            self.assertIsNotNone(tokenizer.user_token_id)
+            self.assertIsNotNone(tokenizer.assistant_token_id)
+            role_ids = tokenizer.encode("User: Hi\nAssistant:")
+            self.assertEqual(role_ids[0], tokenizer.user_token_id)
+            self.assertEqual(role_ids[-1], tokenizer.assistant_token_id)
 
     def test_split_digits_keeps_each_digit_separate_and_round_trips(self):
         with tempfile.TemporaryDirectory() as directory:

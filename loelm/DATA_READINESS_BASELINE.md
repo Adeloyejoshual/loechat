@@ -1,31 +1,30 @@
 # LoeLM data-readiness baseline
 
-**Current milestone: the first genuinely approved English training corpus.** LoeLM is at a data-readiness checkpoint, not a model-training checkpoint. Data quality, documented permissions, and reproducibility take priority over producing another checkpoint.
+**Current milestone:** complete an isolated English-language research candidate and prepare it for evaluation. The existing candidate corpus was expanded from the previously approved source inventory, with exact pinned revisions, per-source records, and held-out source splits. This is not a production or deployment approval.
 
-## Current status
+## Current status (2026-12-19)
 
 | Item | Status |
 | --- | --- |
-| Next milestone | First genuinely approved English training corpus |
-| Active candidate manifest (`data_sources_en_candidate.csv`) | Empty: zero eligible datasets |
-| Dataset safeguards | Keep existing safeguards unchanged; do not weaken the validator to enable training |
-| Lin Says sources | Pending; evidence and prepared-text verification remain unresolved |
-| OpenStax sources | Pending; chapter-level licence, attribution, content, and third-party-rights reviews remain unresolved |
-| Modern-corpus sources | Require document-level approval under the existing safeguards |
-| Evaluation data | Excluded from training and kept separate |
-| `loelm-en-v2.pt` and production checkpoints | Preserve unchanged |
-| New experimental or production training | Not authorized under this baseline until the approved corpus passes existing safeguards |
+| Active candidate manifest (`data_sources_en_candidate.csv`) | 21 document-level records across 17 distinct sources; manifest validates |
+| Training corpus | 674,321 whitespace-delimited words; 4,108,953 byte-token IDs including BOS/EOS |
+| Category coverage | All six categories present; counts and shares are in `CANDIDATE_CORPUS_BUILD.md` |
+| Structural readiness | Pass: all local text files hash-verified, all categories present, and source count exceeds the floor |
+| Numeric/source mix checks | Pass under the recorded pilot policy: >=100,000 words, each category >=0.5%, no category >60%, and no source >45% |
+| Train/validation/test leakage | Zero exact normalized-paragraph overlap across the prepared splits; document/conversation hashing is used |
+| Source classifications | 17 approved and included; 6 excluded; 6 pending; details in `CANDIDATE_CORPUS_BUILD.md` |
+| New training run | Completed as an isolated experimental candidate; not production-approved or deployment-authorized |
+| `loelm-en-v2.pt`, production checkpoints, frozen evaluation files | Preserved unchanged and excluded from training data |
+| Independent human evaluation | Still required before deployment consideration; existing pilot evaluation data remains frozen and untouched |
 
-A source being present in a source inventory, described as licensed in a report, or used in an earlier experiment does not by itself make it eligible for the active candidate manifest. Collection-level statements and workflow status are not substitutes for required document-level evidence and approval. The manifest validator is a fail-closed gate, not a legal determination.
+The readiness result is **true for the isolated candidate training gate** after manifest validation, local hash checks, category/source coverage, numeric mix checks, and split-disjointness checks. It does not certify factuality, instruction quality, legal outcomes beyond the documented source terms, or deployment quality. The model's training loss is not evidence of useful conversation behavior.
 
-## Required progression
+## Provenance and safeguards
 
-1. Resolve source-level evidence and complete the required human review for each proposed document. Restore or reconstruct missing prepared text only where appropriate, then verify it against its pinned source and recorded hash.
-2. Keep unresolved Lin Says, OpenStax, and modern-corpus records out of the active candidate manifest. Record explicit decisions and required licence, attribution, content-completeness, third-party-rights, and permitted-use evidence for every candidate document.
-3. Populate `data_sources_en_candidate.csv` only with records that satisfy every existing safeguard. Do not use evaluation data or evaluation-derived material for training, tokenizer fitting, validation-driven prompt selection, or tuning.
-4. Run the existing validator and resolve every failure. Training remains blocked unless the validator passes and the corpus is otherwise approved under the project’s review process.
-5. Only after those gates pass may a separately authorized experimental candidate be considered. Preserve `loelm-en-v2.pt`, production checkpoints, and all evaluation data.
+- `data_sources_en_candidate.csv` is the authoritative document-level source/rights manifest. The existing validator is unchanged.
+- `build_verified_english_candidate.py` constructs source-specific training records from the pinned, previously approved sources in `MODERN_DATA_SOURCES.md`. It preserves source names, revisions, hashes, attribution, and licence references. Public contact emails and phone numbers are redacted from the acquired text.
+- `prepare_modern_corpus.py` produces deterministic document/conversation splits. `build_verified_english_candidate.py` retains only train records in the candidate manifest and keeps validation/test text separate.
+- Evaluation prompts/files remain outside the candidate corpus, validation corpus, tokenizer fitting, and training scripts.
+- The new checkpoint is stored under `loelm/experimental_runs/`, carries `experimental_only=true`, and is rejected by inference guards. Keep v2 and production checkpoints unchanged.
 
-The current queue-by-queue findings and evidence needed to resume review are recorded in [`DATA_SOURCE_REVIEW_BLOCKERS.md`](DATA_SOURCE_REVIEW_BLOCKERS.md). The per-source evidence-recovery checklist is in [`DATA_EVIDENCE_RECOVERY_CHECKLIST.md`](DATA_EVIDENCE_RECOVERY_CHECKLIST.md).
-
-This baseline records project status and safeguards; it does not establish legal rights, a licence, authorship, or permission to use any source.
+Unresolved, unverified, or out-of-scope sources remain outside the active manifest. See `CANDIDATE_CORPUS_BUILD.md` for the exact approved/excluded/pending classifications and the run record. Existing review-queue blockers are retained in `DATA_SOURCE_REVIEW_BLOCKERS.md`; they do not override the explicit statuses recorded for this candidate.

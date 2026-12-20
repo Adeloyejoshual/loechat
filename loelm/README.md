@@ -1,20 +1,10 @@
 # LoeLM
 
-LoeLM is the language-model project behind LoeChat AI. The objective is to
-develop and train model weights from scratch rather than use pretrained
-Qwen, Llama, GPT, or Gemini model weights.
+LoeLM is the language-model project behind LoeChat AI. Its founder and creator is Adeloye Joshua Damilare, who is the author of his original contributions. Third-party materials retain their original authorship, attribution, and licence terms; permissions are recorded per document and do not transfer to unrelated files. The objective is to develop and train model weights from scratch rather than use pretrained Qwen, Llama, GPT, or Gemini model weights.
 
 ## Current data-readiness gate
 
-The next milestone is the **first genuinely approved English training
-corpus**, not another checkpoint. The active candidate manifest currently has
-zero eligible datasets. Lin Says and OpenStax reviews remain unresolved, and
-modern-corpus sources require document-level approval. Evaluation data stays
-separate and excluded from training. Preserve `loelm-en-v2.pt` and production
-checkpoints unchanged; do not start experimental or production training until
-the corpus passes the existing safeguards. Do not weaken the validator to
-start training. See [`DATA_READINESS_BASELINE.md`](DATA_READINESS_BASELINE.md)
-for the current status and required progression.
+The active candidate manifest now contains 21 document-level records across 17 distinct sources and passes the existing structural, hash, category, source-diversity, and split checks. A 5,000-step English research candidate was trained in isolation and is marked experimental-only; it is not approved for production or serving. Preserve `loelm-en-v2.pt`, production checkpoints, and frozen evaluation data unchanged. Independent human evaluation is still required before deployment consideration. Unresolved sources remain pending or excluded. See [`DATA_READINESS_BASELINE.md`](DATA_READINESS_BASELINE.md) and [`CANDIDATE_CORPUS_BUILD.md`](CANDIDATE_CORPUS_BUILD.md) for provenance and current status.
 
 ## Development stages
 

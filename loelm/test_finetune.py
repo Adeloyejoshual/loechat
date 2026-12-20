@@ -17,6 +17,8 @@ from finetune import (
 )
 from model import LoeLM, LoeLMConfig
 from tokenizer import LoeLMTokenizer
+from data_isolation import EXPERIMENTAL_RUN_ROOT
+from checkpoint_guard import reject_experimental_checkpoint
 
 
 def write_valid_manifest(path: Path) -> None:
@@ -136,6 +138,11 @@ class InstructionFineTuneTests(unittest.TestCase):
         self.assertEqual(mask, [0.0] * len(prefix) + [1.0] * (len(answer) + 1))
         self.assertEqual(y[-1], tokenizer.eos_token_id)
 
+    def test_long_assistant_response_is_rejected_instead_of_silently_truncated(self):
+        tokenizer = LoeLMTokenizer()
+        with self.assertRaisesRegex(ValueError, "increase context"):
+            encode_instruction("Q?", "an answer that is much too long", tokenizer, 12)
+
     def test_batch_padding_has_zero_loss_weight(self):
         tokenizer = LoeLMTokenizer()
         rows = [
@@ -150,8 +157,9 @@ class InstructionFineTuneTests(unittest.TestCase):
             real = int(targets[row].ne(tokenizer.pad_token_id).sum())
             self.assertTrue(torch.all(mask[row, real:] == 0))
 
-    def test_tiny_sft_run_writes_loadable_checkpoint(self):
-        with tempfile.TemporaryDirectory() as directory:
+    def test_tiny_sft_run_writes_isolated_experimental_checkpoint(self):
+        EXPERIMENTAL_RUN_ROOT.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=EXPERIMENTAL_RUN_ROOT) as directory:
             root = Path(directory)
             base_path = root / "base.pt"
             train_path = root / "train.jsonl"
@@ -172,15 +180,18 @@ class InstructionFineTuneTests(unittest.TestCase):
                 base_checkpoint=base_path, train_data=train_path,
                 validation_data=validation_path, output=output_path,
                 data_manifest=manifest_path,
-                steps=1, batch_size=1, sequence_length=16,
+                steps=1, batch_size=1, sequence_length=32,
                 learning_rate=1e-4, eval_interval=1, eval_batches=1,
                 seed=2, device="cpu",
             )
-            train(args)
+            train(args, experimental_only=True)
             saved = torch.load(output_path, map_location="cpu", weights_only=True)
             restored = LoeLM.from_checkpoint(str(output_path))
             self.assertEqual(saved["fine_tune_task"],
                              "instruction-response loss masking; only assistant tokens scored")
+            self.assertTrue(saved["experimental_only"])
+            with self.assertRaises(RuntimeError):
+                reject_experimental_checkpoint(saved)
             self.assertEqual(saved["training_data_sha256"], hashlib.sha256(train_path.read_bytes()).hexdigest())
             self.assertEqual(saved["validation_data_sha256"], hashlib.sha256(validation_path.read_bytes()).hexdigest())
             self.assertEqual(saved["data_manifest_sha256"], hashlib.sha256(manifest_path.read_bytes()).hexdigest())
@@ -188,7 +199,7 @@ class InstructionFineTuneTests(unittest.TestCase):
             self.assertEqual(saved["best_checkpoint_step"], saved["best_step"])
             self.assertEqual(restored.config.vocab_size, base_model.config.vocab_size)
             with self.assertRaises(FileExistsError):
-                train(args)
+                train(args, experimental_only=True)
 
 
 if __name__ == "__main__":

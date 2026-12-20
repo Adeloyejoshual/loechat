@@ -1,0 +1,85 @@
+{
+  "artifact_version": "recovery-v3-seed-only",
+  "language": "en",
+  "source_path": "loelm/corpora/basic_english_seed.txt",
+  "source_sha256": "3a5e3075355b4cc2f9d484f328b418f6e0e8a9326110b6ce72b73fe47df263af",
+  "rights_record_path": "loelm/corpora/BASIC_ENGLISH_SEED_RIGHTS.md",
+  "active_manifest_sha256": "f4c278cc083bb8e40a5d594f91d95bf2cfe59ac82964042a0b08d4d930f68f01",
+  "source_manifest_sha256": "d586d55c6a6c60c735c0b93f6572c0d23070fc53daa2f6816b4744966326837d",
+  "source_document_id": "basic-english-seed-v1",
+  "source_license": "First-party permission granted by author Adeloye Joshua Damilare for LoeLM training; not an open license",
+  "permitted_use": "permission-granted",
+  "attribution_required": "yes",
+  "attribution": "Adeloye Joshua Damilare",
+  "split_policy": "deterministic lesson-group SHA-256 modulo-5; seed string loelm-seed-v3:lesson:<lesson-number>; validation lessons withheld from training and tokenizer fit",
+  "split_seed": "loelm-seed-v3:lesson:",
+  "validation_lessons": [
+    "4",
+    "10",
+    "11",
+    "17"
+  ],
+  "training_lessons": [
+    "1",
+    "2",
+    "3",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "12",
+    "13",
+    "14",
+    "15",
+    "16",
+    "18"
+  ],
+  "source_lessons": 18,
+  "source_words": 2247,
+  "sft_rows": 53,
+  "sft_train_rows": 46,
+  "sft_validation_rows": 7,
+  "sft_train_tasks": {
+    "question_answer": 29,
+    "explanation": 6,
+    "conversation": 11
+  },
+  "sft_validation_tasks": {
+    "question_answer": 7
+  },
+  "excluded_sources": [
+    "Taskmaster",
+    "SGD",
+    "BYU Chit-Chat",
+    "MultiWOZ",
+    "Open Yap 1K",
+    "otoSpeech",
+    "Basic English Extension",
+    "all candidate-only/pending sources"
+  ],
+  "artifacts": {
+    "pretrain_train.txt": {
+      "path": "/home/user/loechat/loelm/training_artifacts/recovery-v3/pretrain_train.txt",
+      "sha256": "079428231c32e81b800baa2d8cbed77022e6890699293bd6cfaff714457592f2",
+      "bytes": 9163
+    },
+    "pretrain_validation.txt": {
+      "path": "/home/user/loechat/loelm/training_artifacts/recovery-v3/pretrain_validation.txt",
+      "sha256": "d678735a7c93f1b05b1fb932acc4725bf1b9832d2bc0b7d1dc3d10ef45b18a79",
+      "bytes": 2854
+    },
+    "sft_train.jsonl": {
+      "path": "/home/user/loechat/loelm/training_artifacts/recovery-v3/sft_train.jsonl",
+      "sha256": "79d85daf3359c813f4346befd7546fdc7ac163b35a109a7e3b05b927ba75a854",
+      "bytes": 47603
+    },
+    "sft_validation.jsonl": {
+      "path": "/home/user/loechat/loelm/training_artifacts/recovery-v3/sft_validation.jsonl",
+      "sha256": "199a09d5582c7f8555315dedd32bdcb35346778fa426e2e9dc10fd9428c33953",
+      "bytes": 10288
+    }
+  },
+  "validation_scope": "held-out lessons from the same first-party source file; not source-family-independent and not independent conversational evaluation",
+  "seed_tokenizer_fit_scope": "pretrain_train.txt only; no validation text, test prompts, or evaluation files"
+}

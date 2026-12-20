@@ -14,7 +14,9 @@ except ImportError:
 PAD_TOKEN = "<|pad|>"
 BOS_TOKEN = "<|bos|>"
 EOS_TOKEN = "<|eos|>"
-SPECIAL_TOKENS = [PAD_TOKEN, BOS_TOKEN, EOS_TOKEN]
+USER_TOKEN = "User:"
+ASSISTANT_TOKEN = "Assistant:"
+SPECIAL_TOKENS = [PAD_TOKEN, BOS_TOKEN, EOS_TOKEN, USER_TOKEN, ASSISTANT_TOKEN]
 
 
 class LoeLMBPETokenizer:
@@ -25,6 +27,9 @@ class LoeLMBPETokenizer:
         self.pad_token_id = self._required_id(PAD_TOKEN)
         self.bos_token_id = self._required_id(BOS_TOKEN)
         self.eos_token_id = self._required_id(EOS_TOKEN)
+        # Legacy BPE checkpoints may predate role markers; keep them loadable.
+        self.user_token_id = self.tokenizer.token_to_id(USER_TOKEN)
+        self.assistant_token_id = self.tokenizer.token_to_id(ASSISTANT_TOKEN)
         self.vocab_size = self.tokenizer.get_vocab_size()
 
     def _required_id(self, token: str) -> int:
@@ -65,7 +70,12 @@ class LoeLMBPETokenizer:
                skip_special_tokens: bool = True) -> str:
         if any(not isinstance(token_id, int) for token_id in token_ids):
             raise TypeError("token IDs must be integers")
-        return self.tokenizer.decode(token_ids, skip_special_tokens=skip_special_tokens)
+        # Role delimiters are structural text and must survive normal decoding;
+        # only PAD/BOS/EOS are omitted by default.
+        if skip_special_tokens:
+            token_ids = [token_id for token_id in token_ids
+                         if token_id not in (self.pad_token_id, self.bos_token_id, self.eos_token_id)]
+        return self.tokenizer.decode(token_ids, skip_special_tokens=False)
 
     def save(self, path: str | Path) -> None:
         destination = Path(path)

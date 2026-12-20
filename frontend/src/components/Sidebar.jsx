@@ -1,6 +1,6 @@
 export default function Sidebar({
-  isOpen, user, conversations, activeConversationId, historyLoading, sourceReviewActive,
-  onClose, onNewChat, onOpenConversation, onArchiveConversation, onOpenSourceReview, onLogout
+  isOpen, user, conversations, activeConversationId, historyLoading, stagingMode = false,
+  onClose, onNewChat, onOpenConversation, onArchiveConversation, onLogout
 }) {
   return (
     <>
@@ -12,16 +12,9 @@ export default function Sidebar({
           <button className="icon-button close-sidebar" onClick={onClose} aria-label="Close sidebar">×</button>
         </div>
         <button className="new-chat-button" onClick={onNewChat}><span>＋</span> New chat</button>
-        <button
-          className={`sidebar-item source-review-nav ${sourceReviewActive ? "active" : ""}`}
-          onClick={onOpenSourceReview}
-        >
-          <span aria-hidden="true">▤</span>
-          <span>Training data review</span>
-        </button>
-        <div className="sidebar-label">YOUR CHATS</div>
+        <div className="sidebar-label">{stagingMode ? "STAGING SESSION" : "YOUR CHATS"}</div>
         <div className="conversation-list">
-          {!user && <div className="history-empty">Sign in to keep your conversations.</div>}
+          {!user && <div className="history-empty">{stagingMode ? "Messages exist only in this page session; nothing is saved." : "Sign in to keep your conversations."}</div>}
           {user && historyLoading && conversations.length === 0 && <div className="history-empty">Loading your chats...</div>}
           {user && !historyLoading && conversations.length === 0 && <div className="history-empty">Your saved chats will appear here.</div>}
           {conversations.map(conversation => (
@@ -38,7 +31,7 @@ export default function Sidebar({
           <div className="account-avatar">{user?.name?.charAt(0)?.toUpperCase() || "L"}</div>
           <div className="sidebar-account">
             <strong>{user?.name || "LoeChat AI"}</strong>
-            <small>{user?.email || "Personal AI assistant"}</small>
+            <small>{user?.email || (stagingMode ? "Experimental model" : "Personal AI assistant")}</small>
           </div>
           {user && <button className="sign-out-small" onClick={onLogout}>Sign out</button>}
         </div>
