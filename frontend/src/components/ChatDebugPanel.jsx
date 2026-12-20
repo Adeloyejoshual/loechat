@@ -1,0 +1,70 @@
+import { useState } from "react";
+
+function timeNow() {
+  return new Date().toLocaleTimeString();
+}
+
+function JsonBlock({ value }) {
+  return <pre className="chat-debug-json">{JSON.stringify(value, null, 2)}</pre>;
+}
+
+function DebugSection({ title, tone = "info", children }) {
+  return <section className={`chat-debug-section ${tone}`}><h4>{title}</h4>{children}</section>;
+}
+
+export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, conversationId, lastRequest, lastResponse, lastError, onRetry, retryDisabled }) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  if (collapsed) {
+    return <button className="chat-debug-collapsed" type="button" onClick={() => setCollapsed(false)}>🔎 Show live chat debug</button>;
+  }
+
+  return (
+    <aside className="chat-debug-panel" aria-label="Live chat debug panel">
+      <header className="chat-debug-header">
+        <div><strong>🔎 LIVE CHAT CHECK</strong><span>Request/response diagnostics · private values redacted</span></div>
+        <div className="chat-debug-actions">
+          {lastRequest && <button type="button" onClick={onRetry} disabled={!onRetry || retryDisabled}>Retry last message</button>}
+          <button type="button" className="chat-debug-close" onClick={() => setCollapsed(true)} aria-label="Collapse live chat debug">−</button>
+        </div>
+      </header>
+
+      <DebugSection title="CONFIG">
+        <dl className="chat-debug-rows">
+          <dt>API base</dt><dd>{apiBase}</dd>
+          <dt>Mode</dt><dd>{stagingMode ? "Private experimental staging" : "Saved chat"}</dd>
+          <dt>Authentication</dt><dd>{stagingMode ? "Not used (session-only)" : authenticated ? "Session present (token hidden)" : "Not signed in"}</dd>
+          <dt>Conversation ID</dt><dd>{conversationId || (stagingMode ? "Session-only chat; no persistent ID" : "Created on first message")}</dd>
+          <dt>Privacy</dt><dd>Prompt text, history, auth token, and personal profile fields are hidden from diagnostics and never persisted by the panel.</dd>
+        </dl>
+      </DebugSection>
+
+      {lastRequest && <DebugSection title="LAST REQUEST">
+        <dl className="chat-debug-rows">
+          <dt>URL</dt><dd>{lastRequest.url}</dd>
+          <dt>Method</dt><dd>{lastRequest.method}</dd>
+          <dt>Time</dt><dd>{lastRequest.time}</dd>
+        </dl>
+        <JsonBlock value={lastRequest.payload} />
+      </DebugSection>}
+
+      {lastResponse && <DebugSection title="LAST RESPONSE" tone="success">
+        <dl className="chat-debug-rows">
+          <dt>HTTP status</dt><dd><span className={`chat-debug-status ${lastResponse.status >= 200 && lastResponse.status < 300 ? "ok" : "bad"}`}>{lastResponse.status || "Network"}</span></dd>
+          <dt>Time</dt><dd>{lastResponse.time}</dd>
+        </dl>
+        <JsonBlock value={lastResponse.data} />
+      </DebugSection>}
+
+      {lastError && <DebugSection title="LAST ERROR" tone="error">
+        <dl className="chat-debug-rows">
+          <dt>HTTP status</dt><dd>{lastError.status || "Network / no HTTP response"}</dd>
+          <dt>Time</dt><dd>{lastError.time}</dd>
+          <dt>Error</dt><dd>{lastError.message}</dd>
+        </dl>
+      </DebugSection>}
+
+      {!lastRequest && !lastError && <p className="chat-debug-empty">Waiting for a chat request. Send a message to see endpoint, status, response-check result, and error details.</p>}
+    </aside>
+  );
+}

@@ -5,10 +5,13 @@ import WelcomeScreen from "../components/WelcomeScreen.jsx";
 import MessageList from "../components/MessageList.jsx";
 import ChatComposer from "../components/ChatComposer.jsx";
 import AuthModal from "../components/AuthModal.jsx";
+import ChatDebugPanel from "../components/ChatDebugPanel.jsx";
 import { getCurrentUser, loginUser, logoutUser, registerUser, TOKEN_KEY } from "../services/authService.js";
+import "../styles/chat-debug.css";
 
 const API_BASE = "/api";
 const STAGING_MODE = import.meta.env.VITE_LOECHAT_STAGING_MODE === "true";
+const timeNow = () => new Date().toLocaleTimeString();
 const initialMessage = {
   id: "welcome",
   role: "system",
@@ -30,7 +33,12 @@ async function apiRequest(path, options = {}) {
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.message || "The request could not be completed.");
+    const error = new Error(data.message || "The request could not be completed.");
+    error.status = response.status;
+    throw error;
+  }
+  if (data && typeof data === "object") {
+    Object.defineProperty(data, "_httpStatus", { value: response.status, enumerable: false });
   }
   return data;
 }
@@ -51,6 +59,10 @@ export default function HomePage() {
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [lastRequest, setLastRequest] = useState(null);
+  const [lastResponse, setLastResponse] = useState(null);
+  const [lastError, setLastError] = useState(null);
+  const [lastSubmittedMessage, setLastSubmittedMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -216,23 +228,40 @@ export default function HomePage() {
     }
   }
 
-  async function sendMessage(event) {
-    event.preventDefault();
-    const message = input.trim();
+  async function sendMessage(event, retryContent = "") {
+    event?.preventDefault?.();
+    const message = (retryContent || input).trim();
     if (!message || loading) return;
+    setLastSubmittedMessage(message);
+    setLastError(null);
+    setLastResponse(null);
 
     if (STAGING_MODE) {
       setInput("");
       setError("");
       setLoading(true);
+      const history = messages.filter(item => item.id !== "welcome" && ["user", "assistant"].includes(item.role)).slice(-6);
+      const requestPath = "/staging/generate";
+      setLastRequest({
+        url: `${API_BASE}${requestPath}`,
+        method: "POST",
+        time: timeNow(),
+        payload: { content: "[redacted]", contentCharacters: message.length, historyTurns: history.length, historyContents: "[redacted]" }
+      });
       try {
-        const result = await apiRequest("/staging/generate", {
+        const result = await apiRequest(requestPath, {
           method: "POST",
           body: JSON.stringify({
             content: message,
             history: messages.filter(item => item.id !== "welcome" && ["user", "assistant"].includes(item.role))
               .slice(-6).map(item => ({ role: item.role, content: item.content }))
           })
+        });
+        setLastResponse({
+          status: result._httpStatus,
+          time: timeNow(),
+          data: { success: result.success, source: result.source, model: result.model, generatedTokens: result.generatedTokens,
+            outputCharacters: typeof result.text === "string" ? result.text.length : 0, responseCheck: result.responseCheck }
         });
         if (result.source !== "model-generated" || typeof result.text !== "string") {
           throw new Error("Staging did not return an explicitly model-generated response.");
@@ -244,6 +273,7 @@ export default function HomePage() {
             content: result.text, generatedTokens: result.generatedTokens, qualityCheck: result.responseCheck }
         ]);
       } catch (err) {
+        setLastError({ status: err.status, time: timeNow(), message: err.message || "The staging request failed." });
         setError(`The staging model request failed: ${err.message}`);
         setInput(message);
       } finally {
@@ -261,6 +291,9 @@ export default function HomePage() {
     setInput("");
     setError("");
     setLoading(true);
+    if (!activeConversationId) {
+      setLastRequest({ url: `${API_BASE}/conversations`, method: "POST", time: timeNow(), payload: { title: "New chat" } });
+    }
 
     try {
       let conversationId = activeConversationId;
@@ -275,19 +308,29 @@ export default function HomePage() {
         setConversations(previous => [created.conversation, ...previous]);
       }
 
-      const generated = await apiRequest(
-        `/ai/conversations/${conversationId}`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            content: message,
-            history: messages
-              .filter(item => item.id !== "welcome")
-              .slice(-6)
-              .map(item => ({ role: item.role, content: item.content }))
-          })
-        }
-      );
+      const requestPath = `/ai/conversations/${conversationId}`;
+      const history = messages
+        .filter(item => item.id !== "welcome")
+        .slice(-6)
+        .map(item => ({ role: item.role, content: item.content }));
+      setLastRequest({
+        url: `${API_BASE}${requestPath}`,
+        method: "POST",
+        time: timeNow(),
+        payload: { content: "[redacted]", contentCharacters: message.length,
+          historyTurns: history.length, historyContents: "[redacted]", conversationId }
+      });
+      const generated = await apiRequest(requestPath, {
+        method: "POST",
+        body: JSON.stringify({ content: message, history })
+      });
+      setLastResponse({
+        status: generated._httpStatus,
+        time: timeNow(),
+        data: { success: generated.success, model: generated.model,
+          userMessageId: generated.userMessage?.id, assistantMessageId: generated.assistantMessage?.id,
+          conversationId: generated.conversation?.id, responseCheck: generated.responseCheck }
+      });
 
       setMessages(previous => [
         ...previous.filter(item => item.id !== "welcome"),
@@ -316,6 +359,7 @@ export default function HomePage() {
         return [updated, ...previous.filter(item => item.id !== conversationId)];
       });
     } catch (err) {
+      setLastError({ status: err.status, time: timeNow(), message: err.message || "The chat request failed." });
       setError(`Your message could not be saved: ${err.message}`);
       setInput(message);
     } finally {
@@ -368,6 +412,18 @@ export default function HomePage() {
               <MessageList messages={messages} loading={loading} stagingMode={STAGING_MODE} />
             )}
           </section>
+
+          <ChatDebugPanel
+            apiBase={API_BASE}
+            stagingMode={STAGING_MODE}
+            authenticated={Boolean(user)}
+            conversationId={activeConversationId}
+            lastRequest={lastRequest}
+            lastResponse={lastResponse}
+            lastError={lastError}
+            onRetry={lastSubmittedMessage ? () => sendMessage(null, lastSubmittedMessage) : null}
+            retryDisabled={loading}
+          />
 
           <ChatComposer
             input={input}
