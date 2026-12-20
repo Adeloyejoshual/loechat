@@ -1,5 +1,6 @@
 import { getDatabasePool } from "../config/database.js";
 import { generateWithLoeLM } from "../services/aiService.js";
+import { getBuiltInReply } from "../services/builtinReplies.js";
 import { assessGeneratedText } from "../services/outputQuality.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -59,15 +60,23 @@ export async function generateChatResponse(req, res, next) {
   }
 
   try {
-    const generated = await generateWithLoeLM(buildPrompt(req.body?.history, content));
+    const builtInReply = getBuiltInReply(content);
+    const generated = builtInReply || await generateWithLoeLM(buildPrompt(req.body?.history, content));
     const generatedText = generated.text?.trim() || "";
     const quality = assessGeneratedText(generatedText);
-    const responseCheck = {
-      status: quality.degenerate ? "degraded" : "basic-check-passed",
-      reason: quality.reason,
-      checkedAt: new Date().toISOString(),
-      scope: "repetition smoke check only; not factuality, safety, or full conversation evaluation"
-    };
+    const responseCheck = builtInReply
+      ? {
+          status: "template-response",
+          reason: "recognized greeting; built-in reply used",
+          checkedAt: new Date().toISOString(),
+          scope: "A fixed greeting response was used; LoeLM was not called."
+        }
+      : {
+          status: quality.degenerate ? "degraded" : "basic-check-passed",
+          reason: quality.reason,
+          checkedAt: new Date().toISOString(),
+          scope: "repetition smoke check only; not factuality, safety, or full conversation evaluation"
+        };
     const assistantText = quality.degenerate
       ? "I’m sorry—LoeChat’s current model produced an incoherent response. This research model is not ready for reliable chat yet. Please try again later."
       : generatedText;
