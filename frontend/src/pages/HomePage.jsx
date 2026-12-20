@@ -266,7 +266,8 @@ export default function HomePage() {
           id: generated.assistantMessage.id,
           role: generated.assistantMessage.role,
           content: generated.assistantMessage.content,
-          createdAt: generated.assistantMessage.created_at
+          createdAt: generated.assistantMessage.created_at,
+          qualityCheck: generated.responseCheck
         }
       ]);
 

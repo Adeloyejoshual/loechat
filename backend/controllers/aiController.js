@@ -62,6 +62,12 @@ export async function generateChatResponse(req, res, next) {
     const generated = await generateWithLoeLM(buildPrompt(req.body?.history, content));
     const generatedText = generated.text?.trim() || "";
     const quality = assessGeneratedText(generatedText);
+    const responseCheck = {
+      status: quality.degenerate ? "degraded" : "basic-check-passed",
+      reason: quality.reason,
+      checkedAt: new Date().toISOString(),
+      scope: "repetition smoke check only; not factuality, safety, or full conversation evaluation"
+    };
     const assistantText = quality.degenerate
       ? "I’m sorry—LoeChat’s current model produced an incoherent response. This research model is not ready for reliable chat yet. Please try again later."
       : generatedText;
@@ -121,6 +127,7 @@ export async function generateChatResponse(req, res, next) {
       return res.status(201).json({
         success: true,
         model: generated.model,
+        responseCheck,
         userMessage: userResult.rows[0],
         assistantMessage: assistantResult.rows[0],
         conversation: {

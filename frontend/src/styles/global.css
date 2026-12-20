@@ -381,6 +381,38 @@ button {
   padding: 10px 45px;
 }
 
+.response-health-check {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid #3b3833;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.response-health-check strong {
+  font-size: 11px;
+}
+
+.response-health-check span {
+  color: #b7b0a8;
+}
+
+.response-health-check.degraded {
+  border-color: #75403b;
+  background: #2d1d1b;
+  color: #f4a49a;
+}
+
+.response-health-check.basic-passed {
+  border-color: #6b5129;
+  background: #302719;
+  color: #f2ca7b;
+}
+
 .error-message {
   color: #ff9b8d;
   background: #3b211e;
