@@ -1,6 +1,6 @@
 import { getDatabasePool } from "../config/database.js";
 import { generateWithLoeLM } from "../services/aiService.js";
-import { getBuiltInReply } from "../services/builtinReplies.js";
+import { getBuiltInReply } from "../services/replies/builtinReplies.js";
 import { assessGeneratedText } from "../services/outputQuality.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
