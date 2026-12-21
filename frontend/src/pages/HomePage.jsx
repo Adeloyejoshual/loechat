@@ -7,11 +7,17 @@ import ChatComposer from "../components/ChatComposer.jsx";
 import AuthModal from "../components/AuthModal.jsx";
 import ChatDebugPanel from "../components/ChatDebugPanel.jsx";
 import { getCurrentUser, loginUser, logoutUser, registerUser, TOKEN_KEY } from "../services/authService.js";
+import { conversationIdFromPath, conversationPath } from "../services/conversationPath.js";
 import "../styles/chat-debug.css";
 
 const API_BASE = "/api";
 const STAGING_MODE = import.meta.env.VITE_LOECHAT_STAGING_MODE === "true";
 const timeNow = () => new Date().toLocaleTimeString();
+function setConversationUrl(conversationId, replace = false) {
+  const path = conversationPath(conversationId);
+  const method = replace ? "replaceState" : "pushState";
+  window.history[method]({}, "", path);
+}
 const initialMessage = {
   id: "welcome",
   role: "system",
@@ -64,6 +70,7 @@ export default function HomePage() {
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
+  const [initialPathConversationId] = useState(() => conversationIdFromPath(window.location.pathname));
   const [historyLoading, setHistoryLoading] = useState(false);
   const [lastRequest, setLastRequest] = useState(null);
   const [lastResponse, setLastResponse] = useState(null);
@@ -97,8 +104,28 @@ export default function HomePage() {
 
     setHistoryLoading(true);
     apiRequest("/conversations")
-      .then(data => {
-        if (active) setConversations(data.conversations || []);
+      .then(async data => {
+        if (!active) return;
+        setConversations(data.conversations || []);
+        if (initialPathConversationId) {
+          try {
+            const conversationData = await apiRequest(`/conversations/${initialPathConversationId}/messages`);
+            if (!active) return;
+            setActiveConversationId(conversationData.conversation.id);
+            const loadedMessages = (conversationData.messages || []).map(message => ({
+              id: message.id,
+              role: message.role,
+              content: message.content,
+              createdAt: message.created_at
+            }));
+            setMessages(loadedMessages.length ? loadedMessages : [initialMessage]);
+            setConversationUrl(conversationData.conversation.id, true);
+          } catch (error) {
+            if (!active) return;
+            setConversationUrl(null, true);
+            setError(`Could not open this conversation: ${error.message}`);
+          }
+        }
       })
       .catch(err => {
         if (active) setError(`Could not load chat history: ${err.message}`);
@@ -145,6 +172,7 @@ export default function HomePage() {
   }
 
   async function logout() {
+    setConversationUrl(null);
     try {
       await logoutUser();
     } catch {
@@ -161,6 +189,7 @@ export default function HomePage() {
   }
 
   async function startNewChat() {
+    setConversationUrl(null);
     setError("");
     setInput("");
     setSidebarOpen(false);
@@ -196,7 +225,7 @@ export default function HomePage() {
     }
   }
 
-  async function openConversation(conversationId) {
+  async function openConversation(conversationId, { syncPath = true } = {}) {
     if (!user || loading) return;
 
     setHistoryLoading(true);
@@ -206,6 +235,7 @@ export default function HomePage() {
     try {
       const data = await apiRequest(`/conversations/${conversationId}/messages`);
       setActiveConversationId(data.conversation.id);
+      if (syncPath) setConversationUrl(data.conversation.id);
       const loadedMessages = (data.messages || []).map(message => ({
         id: message.id,
         role: message.role,
@@ -220,6 +250,21 @@ export default function HomePage() {
     }
   }
 
+  useEffect(() => {
+    if (STAGING_MODE) return undefined;
+    const handlePopState = () => {
+      const conversationId = conversationIdFromPath(window.location.pathname);
+      if (conversationId && user) {
+        openConversation(conversationId, { syncPath: false });
+      } else if (!conversationId) {
+        setActiveConversationId(null);
+        setMessages([initialMessage]);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [user?.id, loading]);
+
   async function archiveConversation(conversationId, event) {
     event.stopPropagation();
     try {
@@ -227,6 +272,7 @@ export default function HomePage() {
       setConversations(previous => previous.filter(item => item.id !== conversationId));
       if (activeConversationId === conversationId) {
         setActiveConversationId(null);
+        setConversationUrl(null);
         setMessages([initialMessage]);
       }
     } catch (err) {
@@ -324,6 +370,7 @@ export default function HomePage() {
         });
         conversationId = created.conversation.id;
         setActiveConversationId(conversationId);
+        setConversationUrl(conversationId);
         setConversations(previous => [created.conversation, ...previous]);
       }
 
@@ -425,7 +472,6 @@ export default function HomePage() {
           user={user}
           pageTitle="LoeChat AI"
           stagingMode={STAGING_MODE}
-          conversationId={activeConversationId}
           onOpenMenu={() => setSidebarOpen(true)}
           onSignIn={() => openAuth("login")}
           onLogout={logout}
