@@ -14,7 +14,7 @@ function utf8Prefix(text, maxBytes) {
   return result;
 }
 
-export function buildPrompt(history, currentMessage) {
+export function buildPrompt(history, currentMessage, webContext = "") {
   const safeHistory = Array.isArray(history)
     ? history
         .filter(item =>
@@ -40,6 +40,14 @@ export function buildPrompt(history, currentMessage) {
   const currentTurn = USER_PREFIX + boundedMessage;
   const currentPrompt = currentTurn + ASSISTANT_SUFFIX;
   let remainingBytes = MAX_MODEL_INPUT_BYTES - Buffer.byteLength(currentPrompt, "utf8");
+  const contextPrefix = "Web: ";
+  const contextAvailableBytes = Math.max(0, remainingBytes - (webContext ? Buffer.byteLength(contextPrefix, "utf8") + 1 : 0));
+  const boundedWebContext = webContext && contextAvailableBytes > 0
+    ? utf8Prefix(webContext, contextAvailableBytes)
+    : "";
+  const contextBlock = boundedWebContext ? contextPrefix + boundedWebContext : "";
+  const webContextBytes = Buffer.byteLength(contextBlock, "utf8");
+  if (contextBlock) remainingBytes -= webContextBytes + 1;
   const includedHistory = [];
 
   // Preserve the current user turn first. Add only the newest complete history
@@ -68,6 +76,9 @@ export function buildPrompt(history, currentMessage) {
     limitBytes: MAX_MODEL_INPUT_BYTES,
     truncated: bytesSent < bytesBeforeLimit,
     currentMessageTruncated,
+    webContextIncluded: Boolean(contextBlock),
+    webContextBytes,
+    webContextTruncated: Boolean(webContext) && boundedWebContext.length < webContext.length,
     historyTurnsAvailable: safeHistory.length,
     historyTurnsIncluded: includedHistory.length,
     historyTurnsOmitted: safeHistory.length - includedHistory.length
