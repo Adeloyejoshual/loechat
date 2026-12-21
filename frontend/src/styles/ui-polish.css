@@ -242,6 +242,7 @@ body {
 }
 
 .message-content > strong {
+  display: block;
   color: #e9eee7;
   font-size: 13px;
   letter-spacing: -.01em;
