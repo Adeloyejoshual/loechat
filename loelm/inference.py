@@ -129,7 +129,7 @@ def generate(request: GenerateRequest):
             effective_top_k = 1 if request.temperature == 0.0 else request.top_k
             output = model.generate(input_tensor, max_new_tokens=effective_max_new_tokens,
                 temperature=effective_temp, top_k=effective_top_k,
-                eos_token_id=tokenizer.eos_token_id)
+                eos_token_id=tokenizer.eos_token_id, min_new_tokens=1)
         new_token_ids = output[0, len(prompt_ids):].tolist()
         eos_reached = tokenizer.eos_token_id in new_token_ids
         generated_text = tokenizer.decode(new_token_ids).strip()
