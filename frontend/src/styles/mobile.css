@@ -1,0 +1,427 @@
+/* Mobile-first viewport behavior: fixed app shell, scrollable transcript and history drawer. */
+@media (max-width: 700px) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  body {
+    min-width: 320px;
+    overscroll-behavior: none;
+  }
+
+  .app-shell {
+    display: block;
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .main-panel {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .topbar {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: calc(58px + env(safe-area-inset-top));
+    padding: max(8px, env(safe-area-inset-top)) 13px 8px;
+  }
+
+  .menu-button {
+    display: grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border: 1px solid #303a32;
+    border-radius: 12px;
+    background: #1a201b;
+    color: #e5ebe4;
+    font-size: 18px;
+  }
+
+  .topbar-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .model-selector {
+    min-width: 0;
+    gap: 7px;
+  }
+
+  .model-selector strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+
+  .model-badge {
+    flex: 0 0 auto;
+    padding: 3px 8px;
+    font-size: 9px;
+  }
+
+  .conversation-id {
+    min-width: 0;
+    gap: 4px;
+    font-size: 9px;
+  }
+
+  .conversation-id > span {
+    display: none;
+  }
+
+  .conversation-id code {
+    max-width: min(38vw, 150px);
+    font-size: 9px;
+  }
+
+  .conversation-id button {
+    flex: 0 0 auto;
+    padding: 3px 6px;
+    font-size: 9px;
+  }
+
+  .account-control {
+    flex: 0 0 auto;
+    padding: 0;
+  }
+
+  .profile-button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .auth-open-button {
+    flex: 0 0 auto;
+    padding: 9px 12px;
+    font-size: 11px;
+  }
+
+  .sidebar {
+    position: fixed;
+    z-index: 30;
+    inset: 0 auto 0 0;
+    display: flex;
+    width: min(320px, calc(100vw - 48px));
+    height: 100dvh;
+    min-height: 0;
+    padding: max(16px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+    overflow: hidden;
+    transform: translateX(-105%);
+    transition: transform .22s ease;
+  }
+
+  .sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+
+  .mobile-overlay {
+    position: fixed;
+    z-index: 29;
+    inset: 0;
+    display: block;
+    background: rgb(0 0 0 / 58%);
+    backdrop-filter: blur(2px);
+  }
+
+  .brand {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    padding: 5px 6px 19px;
+  }
+
+  .close-sidebar {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    margin-left: auto;
+    place-items: center;
+    border: 1px solid #303a32;
+    border-radius: 10px;
+    color: #d6ded5;
+    font-size: 23px;
+  }
+
+  .new-chat-button {
+    flex: 0 0 auto;
+    min-height: 46px;
+  }
+
+  .sidebar-label {
+    flex: 0 0 auto;
+    margin: 23px 9px 11px;
+  }
+
+  .chat-history-search {
+    flex: 0 0 auto;
+    min-height: 43px;
+    margin-bottom: 8px;
+  }
+
+  .conversation-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
+  }
+
+  .conversation-open {
+    min-height: 44px;
+  }
+
+  .conversation-archive {
+    width: 40px;
+    height: 40px;
+    opacity: 1;
+  }
+
+  .sidebar-bottom {
+    flex: 0 0 auto;
+    padding-bottom: 4px;
+  }
+
+  .chat-area {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-bottom: 18px;
+  }
+
+  .welcome-screen {
+    width: 100%;
+    margin: auto;
+    padding: 30px 18px 26px;
+  }
+
+  .welcome-logo {
+    margin-bottom: 19px;
+  }
+
+  .welcome-screen h1 {
+    font-size: clamp(24px, 7vw, 30px);
+    line-height: 1.15;
+  }
+
+  .welcome-screen > p {
+    margin: 11px auto 22px;
+    font-size: 13px;
+  }
+
+  .suggestion-grid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .suggestion-grid button {
+    min-height: 68px;
+    padding: 12px 15px;
+  }
+
+  .messages {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 22px 15px 27px;
+  }
+
+  .message-row {
+    width: 100%;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+
+  .message-content {
+    min-width: 0;
+  }
+
+  .message-content p {
+    max-width: 100%;
+    font-size: 14px;
+    line-height: 1.68;
+    overflow-wrap: anywhere;
+  }
+
+  .message-row.user .message-content p {
+    max-width: 100%;
+    padding: 10px 12px;
+  }
+
+  .response-health-check {
+    flex-direction: column;
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+  }
+
+  .composer-area {
+    position: relative;
+    z-index: 5;
+    width: 100%;
+    max-width: none;
+    flex: 0 0 auto;
+    padding: 7px 10px max(10px, env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgb(16 19 17 / 90%), #101311 18%);
+  }
+
+  .composer {
+    padding: 10px 11px 9px;
+    border-radius: 17px;
+  }
+
+  .composer textarea {
+    display: block;
+    min-height: 44px;
+    max-height: 132px;
+    font-size: 16px;
+  }
+
+  .composer-bottom {
+    gap: 8px;
+  }
+
+  .composer-note {
+    max-width: calc(100% - 52px);
+    font-size: 9px;
+    line-height: 1.35;
+  }
+
+  .send-button {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+  }
+
+  .web-search-toggle {
+    gap: 7px;
+    min-height: 32px;
+    margin-top: 7px;
+    font-size: 11px;
+  }
+
+  .web-search-toggle small {
+    flex-basis: 100%;
+    margin-left: 21px;
+    font-size: 9px;
+  }
+
+  .disclaimer {
+    margin: 6px 0 0;
+    font-size: 9px;
+  }
+
+  .chat-debug-collapsed {
+    flex: 0 0 auto;
+    max-width: calc(100% - 20px);
+    margin: 3px auto 0;
+    padding: 6px 10px;
+  }
+
+  .chat-debug-panel {
+    flex: 0 1 auto;
+    max-height: 25dvh;
+    margin: 4px 8px;
+    padding: 8px;
+    overflow: auto;
+  }
+
+  .chat-debug-header {
+    top: -8px;
+    margin: -8px -8px 8px;
+    padding: 8px;
+  }
+
+  .auth-toast {
+    position: fixed;
+    top: calc(65px + env(safe-area-inset-top));
+    right: 10px;
+  }
+
+  .error-message {
+    max-height: 20dvh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .conversation-id code {
+    max-width: 28vw;
+  }
+
+  .topbar {
+    gap: 8px;
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+
+  .menu-button {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .model-selector strong {
+    font-size: 13px;
+  }
+
+  .messages {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+}
+
+@media (max-height: 600px) and (max-width: 700px) {
+  .welcome-screen {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+
+  .welcome-logo {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    font-size: 22px;
+  }
+
+  .welcome-screen > p {
+    margin-bottom: 14px;
+  }
+
+  .suggestion-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .suggestion-grid button {
+    min-height: 58px;
+    padding: 9px 10px;
+  }
+
+  .suggestion-grid span {
+    font-size: 10px;
+  }
+}
