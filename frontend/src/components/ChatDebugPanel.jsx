@@ -13,12 +13,12 @@ function DebugSection({ title, tone = "info", children }) {
 }
 
 export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, conversationId, lastRequest, lastResponse, lastError, onRetry, retryDisabled }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const responseCheck = lastResponse?.data?.responseCheck;
   const qualityFlagged = responseCheck?.status === "degraded" || responseCheck?.modelDiagnostics?.reliability_status === "flagged";
 
   if (collapsed) {
-    return <button className="chat-debug-collapsed" type="button" onClick={() => setCollapsed(false)}>🔎 Show live chat debug</button>;
+    return <button className="chat-debug-collapsed" type="button" aria-expanded="false" onClick={() => setCollapsed(false)}><span className="diagnostics-dot" />Diagnostics <span className="diagnostics-hint">Private values hidden</span><span className="diagnostics-open">Open ↗</span></button>;
   }
 
   return (
@@ -68,6 +68,7 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
             {Number.isFinite(responseCheck.generation.request_latency_ms) && <><dt>Model request</dt><dd>{responseCheck.generation.request_latency_ms} ms</dd></>}
             {Number.isFinite(responseCheck.generation.latency_ms) && <><dt>Generation</dt><dd>{responseCheck.generation.latency_ms} ms</dd></>}
             {Number.isFinite(responseCheck.generation.prompt_tokens_used) && <><dt>Prompt context</dt><dd>{responseCheck.generation.prompt_tokens_used}/{responseCheck.generation.prompt_tokens_before_truncation} tokens used{responseCheck.generation.prompt_truncated ? ` (${responseCheck.generation.prompt_tokens_removed} removed)` : ""}</dd><dt>Stop condition</dt><dd>{responseCheck.generation.eos_reached ? "EOS" : responseCheck.generation.hit_token_limit ? "Token cap (no EOS)" : "Unknown"}</dd></>}
+            {Number.isFinite(responseCheck.generation.max_new_tokens_requested) && <><dt>Completion token cap</dt><dd>{responseCheck.generation.max_new_tokens} effective / {responseCheck.generation.max_new_tokens_requested} requested{responseCheck.generation.generation_budget_limited_by_context ? " (bounded to preserve prompt)" : ""}</dd></>}
           </>}
           <dt>Time</dt><dd>{lastResponse.time}</dd>
         </dl>

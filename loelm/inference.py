@@ -17,12 +17,14 @@ try:
     from .conversation_format import format_assistant_prompt
     from .tokenizer import tokenizer_from_checkpoint
     from .quality_diagnostics import build_inference_diagnostics, diagnose_generated_text
+    from .generation_budget import bound_generation_budget, fit_prompt_to_context
 except ImportError:
     from checkpoint_guard import reject_experimental_checkpoint, require_pt_checkpoint
     from model import LoeLM
     from conversation_format import format_assistant_prompt
     from tokenizer import tokenizer_from_checkpoint
     from quality_diagnostics import build_inference_diagnostics, diagnose_generated_text
+    from generation_budget import bound_generation_budget, fit_prompt_to_context
 
 _checkpoint_setting = os.getenv("LOELM_CHECKPOINT_PATH", "").strip()
 # No checkpoint is implicitly approved: explicitly select one for research use.
@@ -113,15 +115,19 @@ def generate(request: GenerateRequest):
     full_prompt_ids = tokenizer.encode(formatted_prompt, add_bos=True)
     if not full_prompt_ids:
         full_prompt_ids = [tokenizer.bos_token_id]
-    prompt_limit = model.config.max_sequence_length - 1
-    prompt_ids = full_prompt_ids[-prompt_limit:]
+    prompt_ids = fit_prompt_to_context(
+        full_prompt_ids, tokenizer.bos_token_id, model.config.max_sequence_length
+    )
     input_tensor = torch.tensor([prompt_ids], dtype=torch.long)
+    effective_max_new_tokens = bound_generation_budget(
+        request.max_new_tokens, len(prompt_ids), model.config.max_sequence_length
+    )
     started = time.perf_counter()
     try:
         with torch.inference_mode():
             effective_temp = 1.0 if request.temperature == 0.0 else request.temperature
             effective_top_k = 1 if request.temperature == 0.0 else request.top_k
-            output = model.generate(input_tensor, max_new_tokens=request.max_new_tokens,
+            output = model.generate(input_tensor, max_new_tokens=effective_max_new_tokens,
                 temperature=effective_temp, top_k=effective_top_k,
                 eos_token_id=tokenizer.eos_token_id)
         new_token_ids = output[0, len(prompt_ids):].tolist()
@@ -141,7 +147,8 @@ def generate(request: GenerateRequest):
         prompt_tokens_used=len(prompt_ids),
         context_window_tokens=model.config.max_sequence_length,
         generated_tokens=len(new_token_ids),
-        max_new_tokens=request.max_new_tokens,
+        max_new_tokens=effective_max_new_tokens,
+        max_new_tokens_requested=request.max_new_tokens,
         eos_reached=eos_reached,
         temperature_requested=request.temperature,
         temperature_used=effective_temp,

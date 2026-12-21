@@ -91,6 +91,7 @@ def build_inference_diagnostics(
     context_window_tokens: int,
     generated_tokens: int,
     max_new_tokens: int,
+    max_new_tokens_requested: int | None = None,
     eos_reached: bool,
     temperature_requested: float,
     temperature_used: float,
@@ -120,6 +121,11 @@ def build_inference_diagnostics(
             "prompt_tokens_removed": tokens_removed,
             "generated_tokens": generated_tokens,
             "max_new_tokens": max_new_tokens,
+            "max_new_tokens_requested": max_new_tokens_requested if max_new_tokens_requested is not None else max_new_tokens,
+            "generation_budget_limited_by_context": (
+                max_new_tokens_requested is not None and max_new_tokens < max_new_tokens_requested
+            ),
+            "prompt_preserved_during_generation": True,
             "hit_token_limit": hit_token_limit,
             "eos_reached": eos_reached,
             "temperature_requested": temperature_requested,

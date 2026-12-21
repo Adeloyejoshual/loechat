@@ -1,15 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getBuiltInReply } from "./builtinReplies.js";
+import { getBuiltInReply, isSimpleGreeting, shouldUseWebSearch } from "./builtinReplies.js";
 
-test("returns an explicit template reply for a plain greeting", () => {
-  const result = getBuiltInReply("Hey");
-  assert.equal(result.kind, "template-response");
-  assert.match(result.text, /ready to chat/);
-  assert.equal(result.model, "LoeChat built-in greeting");
+test("greetings are sent to LoeLM rather than answered with a fixed template", () => {
+  for (const message of ["Hey", "hello!", "Hi there", "Good morning", "How are you?"]) {
+    assert.equal(isSimpleGreeting(message), true, message);
+    assert.equal(getBuiltInReply(message), null, message);
+    assert.equal(shouldUseWebSearch(message, true), false, message);
+  }
 });
 
-test("recognizes common greeting variants", () => {
+test("search skips greetings and built-ins but remains available for substantive prompts", () => {
+  for (const message of ["A", "Thanks", "Good"]) {
+    assert.equal(shouldUseWebSearch(message, true), false, message);
+  }
+  assert.equal(shouldUseWebSearch("Where is Lagos?", true), true);
+  assert.equal(shouldUseWebSearch("Where is Lagos?", false), false);
+});
+
+test("recognizes common greeting variants without manufacturing replies", () => {
   for (const message of [
     "hello!",
     "Hi there",
@@ -17,7 +26,8 @@ test("recognizes common greeting variants", () => {
     "Hello! How are you doing today? I'm happy to chat with you.",
     "How are you?"
   ]) {
-    assert.equal(getBuiltInReply(message)?.kind, "template-response", message);
+    assert.equal(isSimpleGreeting(message), true, message);
+    assert.equal(getBuiltInReply(message), null, message);
   }
 });
 
@@ -39,11 +49,10 @@ test("responds to an exact positive acknowledgement without invoking LoeLM", () 
   }
 });
 
-test("uses a professional tone for formal greetings and assistance requests", () => {
+test("routes formal greetings to LoeLM while retaining a fixed assistance clarification", () => {
   for (const message of ["Good morning.", "Good afternoon!", "Good evening"]) {
-    const result = getBuiltInReply(message);
-    assert.equal(result?.model, "LoeChat built-in professional greeting", message);
-    assert.match(result?.text ?? "", /How may I assist you today/);
+    assert.equal(isSimpleGreeting(message), true, message);
+    assert.equal(getBuiltInReply(message), null, message);
   }
 
   const assistance = getBuiltInReply("I need assistance");

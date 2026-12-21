@@ -9,8 +9,10 @@ import authRoutes from "./backend/routes/auth.js";
 import conversationRoutes from "./backend/routes/conversations.js";
 import aiRoutes from "./backend/routes/ai.js";
 import stagingRoutes from "./backend/routes/staging.js";
+import knowledgeRoutes from "./backend/routes/knowledge.js";
 import errorHandler from "./backend/middleware/errorHandler.js";
 import { isWebSearchConfigured } from "./backend/services/webSearchService.js";
+import { startKnowledgeAutonomyWorker } from "./backend/services/knowledgeAutonomyWorker.js";
 
 dotenv.config();
 
@@ -58,6 +60,7 @@ app.get("/api", (req, res) => {
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/conversations", conversationRoutes);
+app.use("/api/knowledge", knowledgeRoutes);
 
 app.get("/api/ai/status", (req, res) => {
   res.json({
@@ -106,5 +109,6 @@ app.use(errorHandler);
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`LoeChat AI running on port ${PORT}`);
+  if (startKnowledgeAutonomyWorker()) console.log("Knowledge autonomy worker enabled.");
   console.log(`Frontend build: ${fs.existsSync(frontendPath) ? "available" : "not found"}`);
 });
