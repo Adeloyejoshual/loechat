@@ -1,4 +1,14 @@
-export default function ChatComposer({ input, onInputChange, onSubmit, loading, user, error, stagingMode = false }) {
+export default function ChatComposer({
+  input,
+  onInputChange,
+  onSubmit,
+  loading,
+  user,
+  error,
+  stagingMode = false,
+  webSearchEnabled = false,
+  onWebSearchChange = () => {}
+}) {
   return (
     <footer className="composer-area">
       {error && <div className="error-message">{error}</div>}
@@ -20,6 +30,18 @@ export default function ChatComposer({ input, onInputChange, onSubmit, loading, 
           <span className="composer-note">{stagingMode ? "Ephemeral staging session; messages are not saved." : "Your messages are saved to your LoeChat account."}</span>
           <button className="send-button" type="submit" disabled={!input.trim() || loading} aria-label="Send message">↑</button>
         </div>
+        {!stagingMode && user && (
+          <label className="web-search-toggle">
+            <input
+              type="checkbox"
+              checked={webSearchEnabled}
+              onChange={event => onWebSearchChange(event.target.checked)}
+              disabled={loading}
+            />
+            <span>Search the web</span>
+            <small>Uses current web results and shows sources</small>
+          </label>
+        )}
       </form>
       <p className="disclaimer">LoeChat AI can make mistakes. Verify important information.</p>
     </footer>
