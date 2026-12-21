@@ -65,6 +65,16 @@ test("handles common thanks and farewell turns with built-in replies", () => {
   }
 });
 
+test("asks for clarification on a single-letter message without claiming it was model-generated", () => {
+  const result = getBuiltInReply("A");
+  assert.equal(result?.model, "LoeChat built-in clarification");
+  assert.equal(result?.kind, "template-response");
+  assert.match(result?.text ?? "", /received the letter “A”/);
+  assert.match(result?.text ?? "", /choosing an option/);
+  assert.equal(getBuiltInReply("AB"), null);
+  assert.equal(getBuiltInReply("A is my answer"), null);
+});
+
 test("normalizes Unicode punctuation and spacing in simple messages", () => {
   const bored = getBuiltInReply("  I’m   bored.  ");
   assert.equal(bored?.model, "LoeChat built-in boredom");

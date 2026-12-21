@@ -23,7 +23,7 @@ export default function MessageList({ messages, loading, stagingMode = false }) 
                   {message.qualityCheck.status === "degraded"
                     ? "Live response check: flagged"
                     : message.qualityCheck.status === "template-response"
-                      ? "Built-in greeting reply"
+                      ? (message.qualityCheck.templateLabel || "Built-in reply")
                       : "Live response check: basic check passed"}
                 </strong>
                 <span>

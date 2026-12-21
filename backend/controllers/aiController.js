@@ -69,9 +69,10 @@ export async function generateChatResponse(req, res, next) {
     const responseCheck = builtInReply
       ? {
           status: "template-response",
-          reason: "recognized greeting; built-in reply used",
+          reason: `${generated.model} used; LoeLM was not called`,
+          templateLabel: generated.model,
           checkedAt: new Date().toISOString(),
-          scope: "A fixed greeting response was used; LoeLM was not called."
+          scope: "A fixed built-in response was used; LoeLM was not called."
         }
       : {
           status: degraded ? "degraded" : "basic-check-passed",

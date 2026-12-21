@@ -70,6 +70,14 @@ export function getBuiltInReply(message) {
     .replace(/\s+/g, " ");
   if (!normalized) return null;
 
+  if (/^\p{L}$/u.test(normalized)) {
+    return {
+      text: `I received the letter “${normalized}”. Are you asking about the letter, choosing an option, or did you mean to send more?`,
+      model: "LoeChat built-in clarification",
+      kind: "template-response"
+    };
+  }
+
   if (GREETING_PATTERNS.some(pattern => pattern.test(normalized))) {
     return {
       text: "Hey! I'm here and ready to chat. What would you like to talk about?",
