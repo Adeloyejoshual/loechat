@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { conversationPath } from "../services/conversationPath.js";
 
 function timeNow() {
   return new Date().toLocaleTimeString();
@@ -36,7 +37,9 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
           <dt>API base</dt><dd>{apiBase}</dd>
           <dt>Mode</dt><dd>{stagingMode ? "Private experimental staging" : "Saved chat"}</dd>
           <dt>Authentication</dt><dd>{stagingMode ? "Not used (session-only)" : authenticated ? "Session present (token hidden)" : "Not signed in"}</dd>
-          <dt>Conversation ID</dt><dd>{conversationId || (stagingMode ? "Session-only chat; no persistent ID" : "Created on first message")}</dd>
+          <dt>Conversation URL</dt><dd>{conversationId
+            ? <a href={conversationPath(conversationId)}>{window.location.origin}{conversationPath(conversationId)}</a>
+            : (stagingMode ? "Session-only chat; no persistent URL" : "Created on first message")}</dd>
           <dt>Privacy</dt><dd>Prompt text, history, auth token, and personal profile fields are hidden from diagnostics and never persisted by the panel.</dd>
         </dl>
       </DebugSection>
