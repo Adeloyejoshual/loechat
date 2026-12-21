@@ -1,5 +1,41 @@
 const MODEL_TIMEOUT_MS = 90000;
 
+function validUpstreamCode(value) {
+  return typeof value === "string" && /^LOELM_[A-Z0-9_]{2,60}$/.test(value) ? value : null;
+}
+
+function upstreamFailure(response, data) {
+  const upstreamCode = validUpstreamCode(data?.detail?.code);
+  const error = new Error(
+    response.status === 401
+      ? "The LoeLM model service rejected its credentials."
+      : upstreamCode === "LOELM_OUT_OF_MEMORY"
+        ? "LoeLM ran out of memory while generating the answer."
+        : upstreamCode === "LOELM_NOT_READY"
+          ? "LoeLM is temporarily not ready to generate an answer."
+          : upstreamCode === "LOELM_EMPTY_OUTPUT"
+            ? "LoeLM returned an empty answer."
+            : response.status >= 500
+              ? "The LoeLM inference service failed while generating the answer."
+              : "The LoeLM inference service rejected the generation request."
+  );
+  error.code = response.status === 401
+    ? "AI_MODEL_AUTH_REJECTED"
+    : upstreamCode === "LOELM_OUT_OF_MEMORY"
+      ? "AI_MODEL_OUT_OF_MEMORY"
+      : upstreamCode === "LOELM_NOT_READY"
+        ? "AI_MODEL_NOT_READY"
+        : upstreamCode === "LOELM_EMPTY_OUTPUT"
+          ? "AI_MODEL_EMPTY_OUTPUT"
+          : response.status >= 500
+            ? "AI_MODEL_GENERATION_FAILED"
+            : "AI_MODEL_REQUEST_REJECTED";
+  error.status = response.status === 401 ? 502 : (response.status >= 500 ? 503 : 502);
+  error.upstreamStatus = response.status;
+  error.upstreamCode = upstreamCode;
+  return error;
+}
+
 function parseEnvNumber(name, fallback, min, max) {
   const raw = Number(process.env[name]);
   if (!Number.isFinite(raw)) return fallback;
@@ -21,35 +57,48 @@ export async function generateWithLoeLM(prompt) {
   const topK = Math.round(parseEnvNumber("AI_MODEL_TOP_K", 10, 1, 100000));
 
   let response;
+  let data;
   const requestStarted = performance.now();
-  try {
-    const endpoint = modelUrl.replace(/\/+$/, "") + "/generate";
-    response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-LoeLM-API-Key": apiKey },
-      body: JSON.stringify({
-        prompt,
-        max_new_tokens: maxNewTokens,
-        temperature,
-        top_k: topK
-      }),
-      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS)
-    });
-  } catch (cause) {
-    const error = new Error("The LoeLM model service could not be reached.");
-    error.code = "AI_MODEL_UNAVAILABLE";
-    error.status = 503;
-    error.cause = cause;
-    throw error;
-  }
+  const endpoint = modelUrl.replace(/\/+$/, "") + "/generate";
+  const requestBody = JSON.stringify({
+    prompt,
+    max_new_tokens: maxNewTokens,
+    temperature,
+    top_k: topK
+  });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-LoeLM-API-Key": apiKey },
+        body: requestBody,
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS)
+      });
+    } catch (cause) {
+      const error = new Error("The LoeLM model service could not be reached.");
+      error.code = "AI_MODEL_UNAVAILABLE";
+      error.status = 503;
+      error.cause = cause;
+      throw error;
+    }
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || data.success !== true || typeof data.text !== "string") {
-    const error = new Error(response.status === 401
-      ? "The LoeLM model service rejected its credentials."
-      : "The LoeLM model could not generate a response.");
-    error.code = response.status === 401 ? "AI_MODEL_AUTH_REJECTED" : "AI_MODEL_GENERATION_FAILED";
-    error.status = response.status === 401 ? 502 : (response.status >= 500 ? 503 : 502);
+    data = await response.json().catch(() => null);
+    // A service that is still loading has not started inference, so one brief
+    // retry is safe. Do not retry OOM or generation exceptions; that can amplify load.
+    const notReady = data?.detail?.code === "LOELM_NOT_READY" || data?.detail === "LoeLM is not ready.";
+    if (attempt === 0 && response.status === 503 && notReady) {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      continue;
+    }
+    break;
+  }
+  if (!response.ok) throw upstreamFailure(response, data);
+  if (!data || data.success !== true || typeof data.text !== "string" || !data.text.trim()) {
+    const error = new Error("The LoeLM inference service returned an invalid or empty response.");
+    error.code = "AI_MODEL_INVALID_RESPONSE";
+    error.status = 502;
+    error.upstreamStatus = response.status;
+    error.upstreamCode = validUpstreamCode(data?.detail?.code);
     throw error;
   }
   const requestLatencyMs = Math.round(performance.now() - requestStarted);

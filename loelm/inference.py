@@ -110,7 +110,7 @@ def generate(request: GenerateRequest):
     model = getattr(app.state, "model", None)
     tokenizer = getattr(app.state, "tokenizer", None)
     if model is None or tokenizer is None:
-        raise HTTPException(status_code=503, detail="LoeLM is not ready.")
+        raise HTTPException(status_code=503, detail={"code": "LOELM_NOT_READY", "message": "LoeLM is not ready."})
     formatted_prompt = format_assistant_prompt(request.prompt)
     full_prompt_ids = tokenizer.encode(formatted_prompt, add_bos=True)
     if not full_prompt_ids:
@@ -134,11 +134,23 @@ def generate(request: GenerateRequest):
         eos_reached = tokenizer.eos_token_id in new_token_ids
         generated_text = tokenizer.decode(new_token_ids).strip()
     except Exception as error:
-        print(f"[loelm] Generation failed: {type(error).__name__}: {error}")
-        raise HTTPException(status_code=500, detail="LoeLM generation failed.") from error
+        error_name = type(error).__name__
+        error_message = str(error).lower()
+        oom_error = (
+            "outofmemory" in error_name.lower()
+            or "out of memory" in error_message
+            or "cannot allocate memory" in error_message
+            or "can't allocate memory" in error_message
+        )
+        failure_code = "LOELM_OUT_OF_MEMORY" if oom_error else "LOELM_GENERATION_EXCEPTION"
+        # Keep exception details in service logs only; do not return prompt or tensor data.
+        print(f"[loelm] Generation failed: {failure_code} ({error_name})")
+        public_message = "LoeLM ran out of memory." if oom_error else "LoeLM generation failed."
+        raise HTTPException(status_code=503 if oom_error else 500,
+                            detail={"code": failure_code, "message": public_message}) from error
     elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
     if not generated_text:
-        raise HTTPException(status_code=502, detail="LoeLM generated an empty response.")
+        raise HTTPException(status_code=502, detail={"code": "LOELM_EMPTY_OUTPUT", "message": "LoeLM generated an empty response."})
 
     text_diagnostics = diagnose_generated_text(generated_text)
     diagnostics = build_inference_diagnostics(

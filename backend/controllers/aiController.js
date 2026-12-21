@@ -93,6 +93,8 @@ export async function generateChatResponse(req, res, next) {
           success: false,
           error: error.code,
           message: error.message,
+          upstreamStatus: error.upstreamStatus || null,
+          upstreamCode: error.upstreamCode || null,
           webSearch: {
             attempted: Boolean(webSearch),
             succeeded: Boolean(webSearch),

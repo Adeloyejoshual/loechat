@@ -84,6 +84,8 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
         <dl className="chat-debug-rows">
           <dt>HTTP status</dt><dd>{lastError.status || "Network / no HTTP response"}</dd>
           {lastError.code && <><dt>Error code</dt><dd>{lastError.code}</dd></>}
+          {lastError.upstreamStatus && <><dt>LoeLM service HTTP</dt><dd>{lastError.upstreamStatus}</dd></>}
+          {lastError.upstreamCode && <><dt>LoeLM service code</dt><dd>{lastError.upstreamCode}</dd></>}
           {lastError.webSearch?.attempted && <><dt>Web search</dt><dd>{lastError.webSearch.succeeded ? `Search succeeded · ${lastError.webSearch.resultCount} result(s)` : "Search failed before model response"}</dd></>}
           <dt>Time</dt><dd>{lastError.time}</dd>
           <dt>Error</dt><dd>{lastError.message}</dd>

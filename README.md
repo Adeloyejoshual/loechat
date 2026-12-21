@@ -17,6 +17,10 @@ LoeLM is a research prototype trained 100% from scratch (no hosted LLM API and n
 
 The current environment and data are enough for experiments, not for a professional-grade model. That requires substantially more lawful and varied training data, suitable GPU compute, and multiple evaluation/tuning cycles. The project should report that limitation rather than label a small checkpoint professional.
 
+## Deploying LoeLM inference
+
+The Node chat backend requires a separately running LoeLM inference service. See [`loelm/DEPLOYMENT.md`](loelm/DEPLOYMENT.md) for the Dockerfile, required matching service secrets, private-service setup, readiness checks, and a live generation smoke test. A deployment is not verified until that smoke test and an end-to-end chat request succeed on the actual hosting plan.
+
 ## Backend runtime configuration
 
 - Set `DATABASE_URL` to the supported CockroachDB/PostgreSQL-compatible database. Database connections require TLS certificate validation; use `DATABASE_CA_CERT` when a private CA is required.

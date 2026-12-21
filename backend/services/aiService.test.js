@@ -53,6 +53,43 @@ test("reports model service outages with a safe, specific error code", async () 
   }
 });
 
+test("retries once only when inference explicitly reports not-ready", async () => {
+  process.env.AI_MODEL_URL = "http://model.test";
+  process.env.AI_MODEL_API_KEY = "test-key";
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    if (calls === 1) return new Response(JSON.stringify({ detail: { code: "LOELM_NOT_READY" } }), { status: 503 });
+    return new Response(JSON.stringify({ success: true, text: "A reply.", diagnostics: { signals: [] } }), { status: 200 });
+  };
+  try {
+    const result = await generateWithLoeLM("prompt");
+    assert.equal(result.text, "A reply.");
+    assert.equal(calls, 2);
+  } finally {
+    restoreEnvironment();
+  }
+});
+
+test("maps specific inference failures without surfacing arbitrary upstream details", async () => {
+  process.env.AI_MODEL_URL = "http://model.test";
+  process.env.AI_MODEL_API_KEY = "test-key";
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: {
+    code: "LOELM_OUT_OF_MEMORY", message: "private upstream internals"
+  } }), { status: 503 });
+  try {
+    await assert.rejects(generateWithLoeLM("prompt"), error => {
+      assert.equal(error.code, "AI_MODEL_OUT_OF_MEMORY");
+      assert.equal(error.upstreamStatus, 503);
+      assert.equal(error.upstreamCode, "LOELM_OUT_OF_MEMORY");
+      assert.doesNotMatch(error.message, /private upstream internals/);
+      return true;
+    });
+  } finally {
+    restoreEnvironment();
+  }
+});
+
 test("does not treat an invalid checkpoint digest as model identity", async () => {
   process.env.AI_MODEL_URL = "http://model.test";
   process.env.AI_MODEL_API_KEY = "test-key";
