@@ -15,6 +15,11 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
+  throw new Error("TRUST_PROXY_HOPS must be an integer from 0 to 5.");
+}
+if (trustProxyHops > 0) app.set("trust proxy", trustProxyHops);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,7 +30,18 @@ if (process.env.LOECHAT_STAGING_MODE === "1") {
   // Same-origin app/API only during staging; avoid wildcard CORS on the experimental route.
   app.use(cors({ origin: false }));
 } else {
-  app.use(cors());
+  const allowedOrigins = new Set([
+    process.env.RENDER_EXTERNAL_URL,
+    ...(process.env.CORS_ORIGINS || "").split(",").map(origin => origin.trim())
+  ].filter(Boolean).map(origin => origin.replace(/\/$/, "")));
+  app.use(cors({
+    origin(origin, callback) {
+      // Non-browser clients do not send Origin; browser calls must be same-origin
+      // or explicitly listed in CORS_ORIGINS (Render URL is included automatically).
+      if (!origin || allowedOrigins.has(origin.replace(/\/$/, ""))) return callback(null, true);
+      return callback(new Error("Origin is not allowed by CORS."));
+    }
+  }));
 }
 app.use(express.json({ limit: "2mb" }));
 
