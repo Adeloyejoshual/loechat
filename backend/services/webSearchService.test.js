@@ -4,7 +4,7 @@ import { buildPrompt } from "./promptBuilder.js";
 import { searchWeb } from "./webSearchService.js";
 
 test("buildPrompt includes compact web context without exceeding the legacy model budget", () => {
-  const result = buildPrompt([], "What is the latest update?", "A new policy was announced by the government this morning.");
+  const result = buildPrompt([], "What is the latest update?", "A new policy was announced by the government this morning. A new policy was announced by the government this morning. A new policy was announced by the government this morning. A new policy was announced by the government this morning. A new policy was announced by the government this morning. ");
   assert.match(result.prompt, /Web:/);
   assert.match(result.prompt, /What is the latest update\?/);
   assert.ok(Buffer.byteLength(result.prompt, "utf8") <= 127);
