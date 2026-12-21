@@ -5,7 +5,7 @@ export default function MessageList({ messages, loading, stagingMode = false }) 
         <div key={message.id} className={`message-row ${message.role}`}>
           <div className="message-avatar">{message.role === "system" ? "S" : message.role === "assistant" ? "L" : "Y"}</div>
           <div className="message-content">
-            <strong>{message.role === "system" ? "System" : message.role === "assistant" ? (message.source === "model-generated" ? `${message.model || "LoeLM"} · model-generated` : "LoeChat") : "You"}</strong>
+            <strong>{message.role === "system" ? "System" : message.role === "assistant" ? (message.source === "model-generated" ? `${message.model || "LoeLM"} · model-generated` : message.source === "built-in" ? "LoeChat built-in" : "Assistant") : "You"}</strong>
             <p>{message.content}</p>
             {Array.isArray(message.webSources) && message.webSources.length > 0 && (
               <div className="web-sources">
@@ -19,6 +19,7 @@ export default function MessageList({ messages, loading, stagingMode = false }) 
               </div>
             )}
             {message.source === "model-generated" && <small className="model-origin-note">Raw LoeLM output · {message.generatedTokens} generated tokens</small>}
+            {message.role === "assistant" && !message.source && <small className="model-origin-note">Saved response · generation details are unavailable for this message.</small>}
             {message.role === "assistant" && message.qualityCheck && (
               <div
                 className={`response-health-check ${
