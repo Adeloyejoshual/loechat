@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 function timeNow() {
   return new Date().toLocaleTimeString();
@@ -86,6 +86,7 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
           {lastError.code && <><dt>Error code</dt><dd>{lastError.code}</dd></>}
           {lastError.upstreamStatus && <><dt>LoeLM service HTTP</dt><dd>{lastError.upstreamStatus}</dd></>}
           {lastError.upstreamCode && <><dt>LoeLM service code</dt><dd>{lastError.upstreamCode}</dd></>}
+          {lastError.upstreamDiagnostics && Object.entries(lastError.upstreamDiagnostics).map(([key, value]) => <Fragment key={key}><dt>{key.replaceAll("_", " ")}</dt><dd>{value}</dd></Fragment>)}
           {lastError.webSearch?.attempted && <><dt>Web search</dt><dd>{lastError.webSearch.succeeded ? `Search succeeded · ${lastError.webSearch.resultCount} result(s)` : "Search failed before model response"}</dd></>}
           <dt>Time</dt><dd>{lastError.time}</dd>
           <dt>Error</dt><dd>{lastError.message}</dd>

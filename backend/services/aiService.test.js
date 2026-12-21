@@ -90,6 +90,46 @@ test("maps specific inference failures without surfacing arbitrary upstream deta
   }
 });
 
+test("preserves only numeric, safe empty-generation diagnostics from LoeLM", async () => {
+  process.env.AI_MODEL_URL = "http://model.test";
+  process.env.AI_MODEL_API_KEY = "test-key";
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: {
+    code: "LOELM_EMPTY_OUTPUT", generated_tokens: 1, eos_position: null,
+    latency_ms: 12.5, prompt_tokens_used: 127, prompt: "must not pass through"
+  } }), { status: 502 });
+  try {
+    await assert.rejects(generateWithLoeLM("prompt"), error => {
+      assert.equal(error.code, "AI_MODEL_EMPTY_OUTPUT");
+      assert.deepEqual(error.upstreamDiagnostics, {
+        generated_tokens: 1, latency_ms: 12.5, prompt_tokens_used: 127
+      });
+      assert.equal(JSON.stringify(error.upstreamDiagnostics).includes("must not pass through"), false);
+      return true;
+    });
+  } finally {
+    restoreEnvironment();
+  }
+});
+
+test("rejects a successful upstream response with only whitespace as invalid empty output", async () => {
+  process.env.AI_MODEL_URL = "http://model.test";
+  process.env.AI_MODEL_API_KEY = "test-key";
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: true,
+    text: "   ",
+    generated_tokens: 1
+  }), { status: 200 });
+  try {
+    await assert.rejects(generateWithLoeLM("prompt"), error => {
+      assert.equal(error.code, "AI_MODEL_INVALID_RESPONSE");
+      assert.equal(error.status, 502);
+      return true;
+    });
+  } finally {
+    restoreEnvironment();
+  }
+});
+
 test("does not treat an invalid checkpoint digest as model identity", async () => {
   process.env.AI_MODEL_URL = "http://model.test";
   process.env.AI_MODEL_API_KEY = "test-key";

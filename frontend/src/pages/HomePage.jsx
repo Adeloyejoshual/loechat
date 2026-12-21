@@ -38,6 +38,7 @@ async function apiRequest(path, options = {}) {
     error.code = data.error || null;
     error.upstreamStatus = data.upstreamStatus || null;
     error.upstreamCode = data.upstreamCode || null;
+    error.upstreamDiagnostics = data.upstreamDiagnostics || null;
     error.webSearch = data.webSearch || null;
     throw error;
   }
@@ -382,7 +383,7 @@ export default function HomePage() {
       });
     } catch (err) {
       const safeMessage = err.message || "The chat request failed.";
-      setLastError({ status: err.status, code: err.code, upstreamStatus: err.upstreamStatus, upstreamCode: err.upstreamCode, webSearch: err.webSearch, time: timeNow(), message: safeMessage });
+      setLastError({ status: err.status, code: err.code, upstreamStatus: err.upstreamStatus, upstreamCode: err.upstreamCode, upstreamDiagnostics: err.upstreamDiagnostics, webSearch: err.webSearch, time: timeNow(), message: safeMessage });
       if (err.webSearch?.attempted && err.webSearch.succeeded) {
         setError(`Web search returned ${err.webSearch.resultCount} result(s), but LoeLM could not finish the answer: ${safeMessage}`);
       } else if (err.webSearch?.attempted) {
@@ -464,6 +465,7 @@ export default function HomePage() {
             webSearchEnabled={webSearchEnabled}
             onWebSearchChange={setWebSearchEnabled}
             error={error}
+            fallbackSources={lastError?.webSearch?.results || []}
           />
         </>
       </main>

@@ -468,6 +468,13 @@ button {
   margin-bottom: 10px;
 }
 
+.error-message > p { margin: 0; }
+.fallback-sources { margin-top: 10px; color: #f4d7d2; }
+.fallback-sources ul { margin: 6px 0 0; padding-left: 20px; }
+.fallback-sources li { margin: 7px 0; }
+.fallback-sources a { color: #b8d8ff; overflow-wrap: anywhere; }
+.fallback-sources li p { margin: 3px 0; color: #d0b7b2; font-weight: 400; }
+
 .mobile-overlay {
   display: none;
 }

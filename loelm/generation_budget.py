@@ -1,13 +1,20 @@
 """Generation budget helpers that keep the complete prompt in model context."""
 
 
-def fit_prompt_to_context(full_prompt_ids: list[int], bos_token_id: int, context_window_tokens: int) -> list[int]:
-    """Keep BOS and the newest prompt suffix while reserving one generation slot."""
+def fit_prompt_to_context(
+    full_prompt_ids: list[int],
+    bos_token_id: int,
+    context_window_tokens: int,
+    reserved_generation_tokens: int = 32,
+) -> list[int]:
+    """Keep BOS and the newest prompt suffix while reserving reply capacity."""
     if context_window_tokens < 3:
         raise ValueError("context_window_tokens must be at least three")
     if not full_prompt_ids:
         raise ValueError("prompt token IDs cannot be empty")
-    max_prompt_tokens = context_window_tokens - 1
+    if reserved_generation_tokens < 1 or reserved_generation_tokens >= context_window_tokens:
+        raise ValueError("reserved_generation_tokens must fit within the context window")
+    max_prompt_tokens = context_window_tokens - reserved_generation_tokens
     if len(full_prompt_ids) <= max_prompt_tokens:
         return list(full_prompt_ids)
     if full_prompt_ids[0] != bos_token_id:
