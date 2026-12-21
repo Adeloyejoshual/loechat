@@ -214,6 +214,18 @@ To inspect a short generation sample:
 python -m loelm.evaluate --data loelm/data/training.txt --checkpoint loelm/checkpoints/loelm-small.pt --device cpu --sample-prompt "Hello" --sample-tokens 60
 ```
 
+## Live Python check against a running LoeLM service
+
+Start the protected LoeLM inference service with its explicitly selected checkpoint and `LOELM_API_KEY` (see `inference.py`). Then set the URL to that inference service—not the LoeChat web app—and provide the same API key without committing it:
+
+```bash
+export AI_MODEL_URL=http://127.0.0.1:8124
+export AI_MODEL_API_KEY='your-existing-32-character-or-longer-LoeLM-key'
+printf 'A\n' | python loelm/live_check.py
+```
+
+`live_check.py` calls `/health` and authenticated `/generate`, then prints the loaded experiment/checkpoint hash, raw generated response, and inference diagnostics. It does not print the prompt or key and does not call an external model API. For a remote service, use its private HTTPS inference URL and keep the key in a secret manager or local environment, never in source control. A diagnostic flag indicates a mechanical symptom; a clean check does not establish that the answer is meaningful or correct.
+
 A randomly initialized or barely trained checkpoint may produce meaningless
 text. Do not deploy it to users as an AI assistant. Treat validation loss as a
 model-selection signal, not a safety or capability score. Keep a separate test
