@@ -1,12 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getBuiltInReply } from "./builtinReplies.js";
+import { getBuiltInReply, shouldUseWebSearch } from "./builtinReplies.js";
 
 test("returns an explicit template reply for a plain greeting", () => {
   const result = getBuiltInReply("Hey");
   assert.equal(result.kind, "template-response");
   assert.match(result.text, /ready to chat/);
   assert.equal(result.model, "LoeChat built-in greeting");
+});
+
+test("does not search the web for built-in greetings, but searches substantive prompts when enabled", () => {
+  for (const message of ["Hey", "A", "Thanks", "Good morning"]) {
+    assert.equal(shouldUseWebSearch(message, true), false, message);
+  }
+  assert.equal(shouldUseWebSearch("Where is Lagos?", true), true);
+  assert.equal(shouldUseWebSearch("Where is Lagos?", false), false);
 });
 
 test("recognizes common greeting variants", () => {

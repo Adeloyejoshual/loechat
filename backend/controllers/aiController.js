@@ -1,6 +1,6 @@
 import { getDatabasePool } from "../config/database.js";
 import { generateWithLoeLM } from "../services/aiService.js";
-import { getBuiltInReply } from "../services/replies/builtinReplies.js";
+import { getBuiltInReply, shouldUseWebSearch } from "../services/replies/builtinReplies.js";
 import { assessGeneratedText } from "../services/outputQuality.js";
 import { buildPrompt } from "../services/promptBuilder.js";
 import { searchWeb } from "../services/webSearchService.js";
@@ -56,8 +56,12 @@ export async function generateChatResponse(req, res, next) {
       });
     }
 
-    const webSearch = req.body?.webSearch === true ? await searchWeb(content) : null;
-    const builtInReply = webSearch ? null : getBuiltInReply(content);
+    const builtInReply = getBuiltInReply(content);
+    // Greetings and other fixed, narrow built-ins are not search queries. This
+    // also prevents irrelevant web sources and unnecessary model calls for turns like "Hey".
+    const webSearch = shouldUseWebSearch(content, req.body?.webSearch)
+      ? await searchWeb(content)
+      : null;
     const modelInput = builtInReply ? null : buildPrompt(req.body?.history, content, webSearch?.context || "");
     const generated = builtInReply || await generateWithLoeLM(modelInput.prompt);
     const generatedText = generated.text?.trim() || "";

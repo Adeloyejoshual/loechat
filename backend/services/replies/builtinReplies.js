@@ -115,3 +115,8 @@ export function getBuiltInReply(message) {
 
   return null;
 }
+
+/** Search is reserved for substantive prompts, never a fixed built-in turn. */
+export function shouldUseWebSearch(message, enabled) {
+  return enabled === true && getBuiltInReply(message) === null;
+}
