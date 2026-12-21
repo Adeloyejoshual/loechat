@@ -1,4 +1,10 @@
-const MAX_MODEL_INPUT_BYTES = 127; // 128-byte v2 context minus the BOS token.
+const MAX_MODEL_INPUT_BYTES = 127; // Hard safeguard: 128-token context minus BOS.
+const MODEL_CONTEXT_TOKENS = 128;
+const RESERVED_GENERATION_TOKENS = 32;
+const EFFECTIVE_INPUT_BYTES = Math.min(
+  MAX_MODEL_INPUT_BYTES,
+  MODEL_CONTEXT_TOKENS - 1 - RESERVED_GENERATION_TOKENS
+);
 const USER_PREFIX = "User: ";
 const ASSISTANT_SUFFIX = "\nAssistant:";
 
@@ -31,7 +37,7 @@ export function buildPrompt(history, currentMessage, webContext = "") {
 
   const originalCurrentTurn = USER_PREFIX + currentMessage;
   const completePrompt = [...safeHistory, originalCurrentTurn, "Assistant:"].join("\n");
-  const availableMessageBytes = MAX_MODEL_INPUT_BYTES -
+  const availableMessageBytes = EFFECTIVE_INPUT_BYTES -
     Buffer.byteLength(USER_PREFIX, "utf8") - Buffer.byteLength(ASSISTANT_SUFFIX, "utf8");
   const currentMessageBytes = Buffer.byteLength(currentMessage, "utf8");
   const boundedMessage = currentMessageBytes > availableMessageBytes
@@ -39,7 +45,7 @@ export function buildPrompt(history, currentMessage, webContext = "") {
     : currentMessage;
   const currentTurn = USER_PREFIX + boundedMessage;
   const currentPrompt = currentTurn + ASSISTANT_SUFFIX;
-  let remainingBytes = MAX_MODEL_INPUT_BYTES - Buffer.byteLength(currentPrompt, "utf8");
+  let remainingBytes = EFFECTIVE_INPUT_BYTES - Buffer.byteLength(currentPrompt, "utf8");
   const contextPrefix = "Web: ";
   const contextAvailableBytes = Math.max(0, remainingBytes - (webContext ? Buffer.byteLength(contextPrefix, "utf8") + 1 : 0));
   const boundedWebContext = webContext && contextAvailableBytes > 0
@@ -75,7 +81,9 @@ export function buildPrompt(history, currentMessage, webContext = "") {
     charactersSent: prompt.length,
     bytesBeforeLimit,
     bytesSent,
-    limitBytes: MAX_MODEL_INPUT_BYTES,
+    limitBytes: EFFECTIVE_INPUT_BYTES,
+    hardLimitBytes: MAX_MODEL_INPUT_BYTES,
+    reservedGenerationTokens: RESERVED_GENERATION_TOKENS,
     truncated: bytesSent < bytesBeforeLimit,
     currentMessageTruncated,
     webContextIncluded: Boolean(contextBlock),

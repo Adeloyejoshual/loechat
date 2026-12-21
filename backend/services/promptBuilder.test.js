@@ -9,7 +9,10 @@ test("prioritizes the current turn and reports omitted history without leaking t
   }));
   history.push({ role: "system", content: "must not be included" });
   const result = buildPrompt(history, "A");
-  assert.ok(result.bytesSent <= 127);
+  assert.ok(result.bytesSent <= result.limitBytes);
+  assert.ok(result.limitBytes <= result.hardLimitBytes);
+  assert.equal(result.reservedGenerationTokens, 32);
+  assert.equal(result.limitBytes, 95);
   assert.equal(result.prompt.endsWith("User: A\nAssistant:"), true);
   assert.equal(result.prompt.includes("system"), false);
   assert.equal(result.historyTurnsIncluded < result.historyTurnsAvailable, true);

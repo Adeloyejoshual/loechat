@@ -111,6 +111,9 @@ test("web context remains inside the existing 127-byte model prompt budget", () 
   assert.match(result.prompt, /Web:/);
   assert.match(result.prompt, /What is the latest update\?/);
   assert.ok(Buffer.byteLength(result.prompt, "utf8") <= 127);
+  assert.ok(result.bytesSent <= result.limitBytes);
+  assert.equal(result.hardLimitBytes, 127);
+  assert.equal(result.reservedGenerationTokens, 32);
   assert.equal(result.webContextIncluded, true);
   assert.equal(result.webContextTruncated, true);
 });

@@ -116,7 +116,10 @@ def generate(request: GenerateRequest):
     if not full_prompt_ids:
         full_prompt_ids = [tokenizer.bos_token_id]
     prompt_ids = fit_prompt_to_context(
-        full_prompt_ids, tokenizer.bos_token_id, model.config.max_sequence_length
+        full_prompt_ids,
+        tokenizer.bos_token_id,
+        model.config.max_sequence_length,
+        reserved_generation_tokens=min(32, model.config.max_sequence_length - 1),
     )
     input_tensor = torch.tensor([prompt_ids], dtype=torch.long)
     effective_max_new_tokens = bound_generation_budget(
@@ -129,9 +132,11 @@ def generate(request: GenerateRequest):
             effective_top_k = 1 if request.temperature == 0.0 else request.top_k
             output = model.generate(input_tensor, max_new_tokens=effective_max_new_tokens,
                 temperature=effective_temp, top_k=effective_top_k,
-                eos_token_id=tokenizer.eos_token_id, min_new_tokens=1)
+                eos_token_id=tokenizer.eos_token_id,
+                min_new_tokens=min(8, effective_max_new_tokens))
         new_token_ids = output[0, len(prompt_ids):].tolist()
         eos_reached = tokenizer.eos_token_id in new_token_ids
+        eos_position = new_token_ids.index(tokenizer.eos_token_id) if eos_reached else None
         generated_text = tokenizer.decode(new_token_ids).strip()
     except Exception as error:
         error_name = type(error).__name__
@@ -150,7 +155,21 @@ def generate(request: GenerateRequest):
                             detail={"code": failure_code, "message": public_message}) from error
     elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
     if not generated_text:
-        raise HTTPException(status_code=502, detail={"code": "LOELM_EMPTY_OUTPUT", "message": "LoeLM generated an empty response."})
+        print(
+            "[loelm] Empty decoded output: "
+            f"generated_tokens={len(new_token_ids)} eos_position={eos_position} "
+            f"elapsed_ms={elapsed_ms} prompt_tokens={len(prompt_ids)} "
+            f"generation_budget={effective_max_new_tokens}"
+        )
+        raise HTTPException(status_code=502, detail={
+            "code": "LOELM_EMPTY_OUTPUT",
+            "message": "LoeLM generated no visible text.",
+            "generated_tokens": len(new_token_ids),
+            "eos_position": eos_position,
+            "latency_ms": elapsed_ms,
+            "prompt_tokens_used": len(prompt_ids),
+            "generation_budget": effective_max_new_tokens,
+        })
 
     text_diagnostics = diagnose_generated_text(generated_text)
     diagnostics = build_inference_diagnostics(

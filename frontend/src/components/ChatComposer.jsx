@@ -5,13 +5,23 @@ export default function ChatComposer({
   loading,
   user,
   error,
+  fallbackSources = [],
   stagingMode = false,
   webSearchEnabled = false,
   onWebSearchChange = () => {}
 }) {
   return (
     <footer className="composer-area">
-      {error && <div className="error-message">{error}</div>}
+      {error && <div className="error-message" role="alert">
+        <p>{error}</p>
+        {fallbackSources.length > 0 && <div className="fallback-sources">
+          <strong>Search sources (LoeLM did not generate an answer)</strong>
+          <ul>{fallbackSources.map((source, index) => <li key={`${source.url}-${index}`}>
+            <a href={source.url} target="_blank" rel="noreferrer">{source.title || source.domain || source.url}</a>
+            {source.description && <p>{source.description}</p>}
+          </li>)}</ul>
+        </div>}
+      </div>}
       <form className="composer" onSubmit={onSubmit}>
         <textarea
           value={input}

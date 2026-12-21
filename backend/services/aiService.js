@@ -33,6 +33,14 @@ function upstreamFailure(response, data) {
   error.status = response.status === 401 ? 502 : (response.status >= 500 ? 503 : 502);
   error.upstreamStatus = response.status;
   error.upstreamCode = upstreamCode;
+  const detail = data?.detail;
+  if (detail && typeof detail === "object") {
+    error.upstreamDiagnostics = Object.fromEntries(
+      ["generated_tokens", "eos_position", "latency_ms", "prompt_tokens_used", "generation_budget"]
+        .filter(key => Number.isFinite(detail[key]))
+        .map(key => [key, detail[key]])
+    );
+  }
   return error;
 }
 

@@ -95,10 +95,15 @@ export async function generateChatResponse(req, res, next) {
           message: error.message,
           upstreamStatus: error.upstreamStatus || null,
           upstreamCode: error.upstreamCode || null,
+          upstreamDiagnostics: error.upstreamDiagnostics || null,
           webSearch: {
             attempted: Boolean(webSearch),
             succeeded: Boolean(webSearch),
-            resultCount: webSearch?.results?.length || 0
+            resultCount: webSearch?.results?.length || 0,
+            results: (webSearch?.results || []).map(({ title, url, description, domain }) => ({
+              title, url, description, domain
+            })),
+            contextIncluded: Boolean(modelInput?.webContextIncluded)
           }
         });
       }
@@ -144,6 +149,8 @@ export async function generateChatResponse(req, res, next) {
             bytes_before_limit: modelInput.bytesBeforeLimit,
             bytes_sent: modelInput.bytesSent,
             limit_bytes: modelInput.limitBytes,
+            hard_limit_bytes: modelInput.hardLimitBytes,
+            reserved_generation_tokens: modelInput.reservedGenerationTokens,
             truncated: modelInput.truncated,
             current_message_truncated: modelInput.currentMessageTruncated,
             history_turns_available: modelInput.historyTurnsAvailable,

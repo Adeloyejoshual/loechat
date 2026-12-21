@@ -11,9 +11,14 @@ class GenerationBudgetTests(unittest.TestCase):
     def test_prompt_truncation_preserves_bos_and_newest_user_context(self):
         full = [257, *range(200)]
         fitted = fit_prompt_to_context(full, 257, 128)
-        self.assertEqual(len(fitted), 127)
+        self.assertEqual(len(fitted), 96)
         self.assertEqual(fitted[0], 257)
-        self.assertEqual(fitted[1:], list(range(200))[-126:])
+        self.assertEqual(fitted[1:], list(range(200))[-95:])
+        self.assertGreaterEqual(128 - len(fitted), 32)
+
+    def test_short_prompts_are_not_changed_when_reply_reserve_fits(self):
+        prompt = [257, *range(20)]
+        self.assertEqual(fit_prompt_to_context(prompt, 257, 128), prompt)
 
     def test_keeps_requested_cap_when_it_fits(self):
         self.assertEqual(bound_generation_budget(40, 20, 128), 40)
