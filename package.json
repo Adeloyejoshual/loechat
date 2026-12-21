@@ -8,7 +8,11 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "check": "node --check server.js",
-    "test": "node --test backend/services/*.test.js"
+    "test": "node --test backend/services/*.test.js",
+    "knowledge:migrate:test": "node backend/database/migrate-knowledge.js",
+    "knowledge:rollback:test": "node backend/database/rollback-knowledge-test.js",
+    "test:knowledge:integration": "node --test backend/database/knowledge.integration.test.js",
+    "knowledge:dataset:export": "node backend/database/export-knowledge-dataset.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

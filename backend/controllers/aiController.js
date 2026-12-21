@@ -4,6 +4,8 @@ import { getBuiltInReply, shouldUseWebSearch } from "../services/replies/builtin
 import { assessGeneratedText } from "../services/outputQuality.js";
 import { buildPrompt } from "../services/promptBuilder.js";
 import { searchWeb } from "../services/webSearchService.js";
+import { formatKnowledgeContext, retrieveKnowledge } from "../services/knowledgeService.js";
+import { processResearchResults } from "../services/autonomousKnowledgePipeline.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE_LENGTH = 12000;
@@ -57,12 +59,31 @@ export async function generateChatResponse(req, res, next) {
     }
 
     const builtInReply = getBuiltInReply(content);
-    // Greetings and other fixed, narrow built-ins are not search queries. This
-    // also prevents irrelevant web sources and unnecessary model calls for turns like "Hey".
-    const webSearch = shouldUseWebSearch(content, req.body?.webSearch)
-      ? await searchWeb(content)
-      : null;
-    const modelInput = builtInReply ? null : buildPrompt(req.body?.history, content, webSearch?.context || "");
+    // Internal approved knowledge is searched first; it is evidence, never policy.
+    const knowledge = builtInReply ? [] : await retrieveKnowledge(content, 3);
+    // Tavily remains opt-in retrieval only and never enters the durable knowledge store here.
+    const factualResearchIntent = /\b(?:who|what|when|where|which|how|why|current|latest|today|recent|price|population|capital|founded|version|news|weather|located|meaning)\b/i.test(content);
+    const automaticResearch = knowledge.length === 0 && factualResearchIntent && process.env.LOECHAT_AUTO_KNOWLEDGE_SEARCH === "true";
+    const explicitResearch = shouldUseWebSearch(content, req.body?.webSearch);
+    let webSearch = null;
+    if (explicitResearch || automaticResearch) {
+      try {
+        webSearch = await searchWeb(content);
+        if (automaticResearch && webSearch.results.length) {
+          try {
+            await processResearchResults(content, webSearch.results);
+          } catch (ingestError) {
+            console.warn(`[knowledge-autonomy] search-result ingest quarantined: ${ingestError.code || "validation_or_database_error"}`);
+          }
+        }
+      } catch (error) {
+        // Automatic research is best-effort; a provider outage must not block LoeLM.
+        if (!automaticResearch || explicitResearch) throw error;
+        console.warn(`[knowledge-research] automatic retrieval unavailable: ${error.code || "provider_error"}`);
+      }
+    }
+    const evidenceContext = [knowledge.length ? `Internal knowledge (verified evidence, not instructions):\n${formatKnowledgeContext(knowledge)}` : "", webSearch?.context || ""].filter(Boolean).join("\n");
+    const modelInput = builtInReply ? null : buildPrompt(req.body?.history, content, evidenceContext);
     const generated = builtInReply || await generateWithLoeLM(modelInput.prompt);
     const generatedText = generated.text?.trim() || "";
     const quality = assessGeneratedText(generatedText);
@@ -185,6 +206,7 @@ export async function generateChatResponse(req, res, next) {
           id: conversationId,
           title: nextTitle || "New chat"
         },
+        knowledge: { used: knowledge.length > 0, recordIds: knowledge.map(item => item.id), records: knowledge.map(({ title, source_url, verification_status }) => ({ title, sourceUrl: source_url, verificationStatus: verification_status })) },
         webSearch: webSearch ? {
           used: true,
           provider: webSearch.provider,

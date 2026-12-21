@@ -19,6 +19,28 @@ class GenerationDiagnosticsTests(unittest.TestCase):
         self.assertIn("possible-word-fragment", result["signals"])
         self.assertEqual(result["possible_prefix_fragment_pairs"], 1)
 
+    def test_reports_effective_generation_cap_when_prompt_uses_context(self):
+        result = build_inference_diagnostics(
+            diagnose_generated_text("A short reply."),
+            prompt_tokens_before_truncation=20,
+            prompt_tokens_used=20,
+            context_window_tokens=128,
+            generated_tokens=108,
+            max_new_tokens=108,
+            max_new_tokens_requested=120,
+            eos_reached=False,
+            temperature_requested=0.2,
+            temperature_used=0.2,
+            top_k_requested=10,
+            top_k_used=10,
+            latency_ms=12.0,
+        )
+        generation = result["generation"]
+        self.assertEqual(generation["max_new_tokens_requested"], 120)
+        self.assertEqual(generation["max_new_tokens"], 108)
+        self.assertTrue(generation["generation_budget_limited_by_context"])
+        self.assertTrue(generation["prompt_preserved_during_generation"])
+
     def test_reports_context_truncation_and_token_cap_as_inference_signals(self):
         # Text analysis remains neutral; generation metadata is added by inference.py.
         result = diagnose_generated_text("A short answer.")
@@ -59,6 +81,9 @@ class GenerationDiagnosticsTests(unittest.TestCase):
         ])
         self.assertEqual(result["generation"]["prompt_tokens_removed"], 83)
         self.assertEqual(result["generation"]["top_k_used"], 1)
+        self.assertEqual(result["generation"]["max_new_tokens_requested"], 48)
+        self.assertFalse(result["generation"]["generation_budget_limited_by_context"])
+        self.assertTrue(result["generation"]["prompt_preserved_during_generation"])
         self.assertNotIn("prompt", result["generation"])
 
 

@@ -6,6 +6,7 @@ __pycache__/
 .env.*
 !.env.example
 !.env.render.example
+!.env.knowledge-test.example
 dist/
 coverage/
 *.log

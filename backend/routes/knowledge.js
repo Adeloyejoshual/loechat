@@ -1,0 +1,15 @@
+import { Router } from "express";
+import requireAuth from "../middleware/authMiddleware.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
+import * as controller from "../controllers/knowledgeController.js";
+const router=Router();
+router.use(requireAuth,createRateLimiter({limit:60,windowMs:60_000,key:req=>req.auth?.user?.id||req.ip,code:"KNOWLEDGE_RATE_LIMIT"}));
+router.get("/search",controller.search);
+router.get("/records/:id",controller.getRecord);
+router.get("/records/:id/history",controller.history);
+router.post("/candidates",controller.submit);
+router.get("/review-queue",controller.queue);
+router.post("/candidates/:id/approve",controller.review);
+router.post("/records/:id/verify",controller.verify);
+router.post("/records/:id/outdated",controller.markOutdated);
+export default router;
