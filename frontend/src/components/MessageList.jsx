@@ -7,6 +7,17 @@ export default function MessageList({ messages, loading, stagingMode = false }) 
           <div className="message-content">
             <strong>{message.role === "system" ? "System" : message.role === "assistant" ? (message.source === "model-generated" ? `${message.model || "LoeLM"} · model-generated` : "LoeChat") : "You"}</strong>
             <p>{message.content}</p>
+            {Array.isArray(message.webSources) && message.webSources.length > 0 && (
+              <div className="web-sources">
+                <strong>Web sources</strong>
+                {message.webSources.map((source, index) => (
+                  <a key={source.url || index} href={source.url} target="_blank" rel="noopener noreferrer">
+                    <span>{index + 1}. {source.title}</span>
+                    <small>{source.domain}</small>
+                  </a>
+                ))}
+              </div>
+            )}
             {message.source === "model-generated" && <small className="model-origin-note">Raw LoeLM output · {message.generatedTokens} generated tokens</small>}
             {message.role === "assistant" && message.qualityCheck && (
               <div
