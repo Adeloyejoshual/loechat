@@ -94,8 +94,14 @@ export async function generateChatResponse(req, res, next) {
           applicationInput: modelInput ? {
             characters_before_limit: modelInput.charactersBeforeLimit,
             characters_sent: modelInput.charactersSent,
-            limit_characters: modelInput.limit,
-            truncated: modelInput.truncated
+            bytes_before_limit: modelInput.bytesBeforeLimit,
+            bytes_sent: modelInput.bytesSent,
+            limit_bytes: modelInput.limitBytes,
+            truncated: modelInput.truncated,
+            current_message_truncated: modelInput.currentMessageTruncated,
+            history_turns_available: modelInput.historyTurnsAvailable,
+            history_turns_included: modelInput.historyTurnsIncluded,
+            history_turns_omitted: modelInput.historyTurnsOmitted
           } : null,
           generation: modelDiagnostics?.generation || null,
           modelDiagnostics,

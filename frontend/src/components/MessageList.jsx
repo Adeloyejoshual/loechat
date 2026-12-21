@@ -37,6 +37,9 @@ export default function MessageList({ messages, loading, stagingMode = false }) 
                   {message.qualityCheck.generation?.prompt_truncated &&
                     ` Prompt truncated: ${message.qualityCheck.generation.prompt_tokens_removed} tokens removed to fit context.`}
                   {message.qualityCheck.generation?.hit_token_limit && " Generation reached its token limit without EOS."}
+                  {message.qualityCheck.applicationInput?.history_turns_omitted > 0 &&
+                    ` Older conversation history omitted to fit the model context (${message.qualityCheck.applicationInput.history_turns_omitted} turns).`}
+                  {message.qualityCheck.applicationInput?.current_message_truncated && " The current message was shortened to fit the model context."}
                   {message.qualityCheck.metrics?.possiblePrefixFragmentPairs > 0 &&
                     ` Possible clipped-word patterns: ${message.qualityCheck.metrics.possiblePrefixFragmentPairs}.`}
                 </span>
