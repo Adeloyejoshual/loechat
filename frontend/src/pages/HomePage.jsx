@@ -35,6 +35,8 @@ async function apiRequest(path, options = {}) {
   if (!response.ok) {
     const error = new Error(data.message || "The request could not be completed.");
     error.status = response.status;
+    error.code = data.error || null;
+    error.webSearch = data.webSearch || null;
     throw error;
   }
   if (data && typeof data === "object") {
@@ -343,7 +345,8 @@ export default function HomePage() {
         time: timeNow(),
         data: { success: generated.success, model: generated.model,
           userMessageId: generated.userMessage?.id, assistantMessageId: generated.assistantMessage?.id,
-          conversationId: generated.conversation?.id, responseCheck: generated.responseCheck }
+          conversationId: generated.conversation?.id, responseCheck: generated.responseCheck,
+          webSearch: generated.webSearch ? { attempted: generated.webSearch.used === true, succeeded: generated.webSearch.used === true, provider: generated.webSearch.provider || null, resultCount: generated.webSearch.results?.length || 0, contextIncluded: generated.webSearch.contextIncluded || false } : { attempted: webSearchEnabled, succeeded: false, resultCount: 0 } }
       });
 
       setMessages(previous => [
@@ -376,8 +379,15 @@ export default function HomePage() {
         return [updated, ...previous.filter(item => item.id !== conversationId)];
       });
     } catch (err) {
-      setLastError({ status: err.status, time: timeNow(), message: err.message || "The chat request failed." });
-      setError(`Your message could not be saved: ${err.message}`);
+      const safeMessage = err.message || "The chat request failed.";
+      setLastError({ status: err.status, code: err.code, webSearch: err.webSearch, time: timeNow(), message: safeMessage });
+      if (err.webSearch?.attempted && err.webSearch.succeeded) {
+        setError(`Web search returned ${err.webSearch.resultCount} result(s), but LoeLM could not finish the answer: ${safeMessage}`);
+      } else if (err.webSearch?.attempted) {
+        setError(`Web search could not be completed: ${safeMessage}`);
+      } else {
+        setError(`Your message could not be saved: ${safeMessage}`);
+      }
       setInput(message);
     } finally {
       setLoading(false);

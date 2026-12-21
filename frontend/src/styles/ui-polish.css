@@ -241,11 +241,43 @@ body {
   flex: 1;
 }
 
-.message-content > strong {
+.message-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 24px;
+}
+
+.message-heading > strong {
   display: block;
   color: #e9eee7;
   font-size: 13px;
   letter-spacing: -.01em;
+}
+
+.message-copy-button {
+  min-height: 27px;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #839084;
+  font-size: 10px;
+  opacity: 0;
+  transition: opacity .15s ease, color .15s ease, border-color .15s ease, background .15s ease;
+}
+
+.message-row:hover .message-copy-button,
+.message-copy-button:focus-visible,
+.message-copy-button[aria-label="Message copied"] {
+  opacity: 1;
+}
+
+.message-copy-button:hover,
+.message-copy-button[aria-label="Message copied"] {
+  border-color: #3e4a40;
+  background: #202720;
+  color: #f2a475;
 }
 
 .message-content p {
@@ -436,6 +468,8 @@ input:focus-visible {
 
 /* Keep large chat histories scrollable within the viewport. */
 .sidebar {
+  user-select: none;
+  -webkit-user-select: none;
   position: sticky;
   top: 0;
   height: 100dvh;

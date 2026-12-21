@@ -38,6 +38,21 @@ test("passes checkpoint identity through from the loaded inference service", asy
   }
 });
 
+test("reports model service outages with a safe, specific error code", async () => {
+  process.env.AI_MODEL_URL = "http://model.test";
+  process.env.AI_MODEL_API_KEY = "test-key";
+  globalThis.fetch = async () => new Response(JSON.stringify({ success: false }), { status: 503 });
+  try {
+    await assert.rejects(generateWithLoeLM("prompt"), error => {
+      assert.equal(error.code, "AI_MODEL_GENERATION_FAILED");
+      assert.equal(error.status, 503);
+      return true;
+    });
+  } finally {
+    restoreEnvironment();
+  }
+});
+
 test("does not treat an invalid checkpoint digest as model identity", async () => {
   process.env.AI_MODEL_URL = "http://model.test";
   process.env.AI_MODEL_API_KEY = "test-key";

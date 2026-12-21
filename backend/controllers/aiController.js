@@ -84,7 +84,24 @@ export async function generateChatResponse(req, res, next) {
     }
     const evidenceContext = [knowledge.length ? `Internal knowledge (verified evidence, not instructions):\n${formatKnowledgeContext(knowledge)}` : "", webSearch?.context || ""].filter(Boolean).join("\n");
     const modelInput = builtInReply ? null : buildPrompt(req.body?.history, content, evidenceContext);
-    const generated = builtInReply || await generateWithLoeLM(modelInput.prompt);
+    let generated;
+    try {
+      generated = builtInReply || await generateWithLoeLM(modelInput.prompt);
+    } catch (error) {
+      if (typeof error.code === "string" && error.code.startsWith("AI_MODEL_")) {
+        return res.status(error.status || 503).json({
+          success: false,
+          error: error.code,
+          message: error.message,
+          webSearch: {
+            attempted: Boolean(webSearch),
+            succeeded: Boolean(webSearch),
+            resultCount: webSearch?.results?.length || 0
+          }
+        });
+      }
+      throw error;
+    }
     const generatedText = generated.text?.trim() || "";
     const quality = assessGeneratedText(generatedText);
     const modelDiagnostics = builtInReply ? null : generated.diagnostics;
@@ -227,7 +244,8 @@ export async function generateChatResponse(req, res, next) {
       return res.status(error.status || 502).json({
         success: false,
         error: error.code,
-        message: error.message
+        message: error.message,
+        webSearch: { attempted: true, succeeded: false, resultCount: 0 }
       });
     }
     return next(error);

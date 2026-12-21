@@ -259,6 +259,21 @@
     min-width: 0;
   }
 
+  .message-heading {
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .message-copy-button {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 4px 9px;
+    border-color: #303a32;
+    background: #171c18;
+    color: #aeb9ae;
+    opacity: 1;
+  }
+
   .message-content p {
     max-width: 100%;
     font-size: 14px;

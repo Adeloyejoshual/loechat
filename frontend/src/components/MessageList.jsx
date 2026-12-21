@@ -1,11 +1,34 @@
+import { useState } from "react";
+
 export default function MessageList({ messages, loading, stagingMode = false }) {
+  const [copiedId, setCopiedId] = useState(null);
+
+  async function copyMessage(message) {
+    try {
+      await navigator.clipboard.writeText(String(message.content || ""));
+      setCopiedId(message.id);
+      window.setTimeout(() => setCopiedId(current => current === message.id ? null : current), 1400);
+    } catch {
+      setCopiedId(null);
+    }
+  }
+
   return (
     <div className="messages">
       {messages.map(message => (
         <div key={message.id} className={`message-row ${message.role}`}>
           <div className="message-avatar">{message.role === "system" ? "S" : message.role === "assistant" ? "L" : "Y"}</div>
           <div className="message-content">
-            <strong>{message.role === "system" ? "System" : message.role === "assistant" ? (message.source === "model-generated" ? `${message.model || "LoeLM"} · model-generated` : message.source === "built-in" ? "LoeChat built-in" : "Assistant") : "You"}</strong>
+            <div className="message-heading">
+              <strong>{message.role === "system" ? "System" : message.role === "assistant" ? (message.source === "model-generated" ? `${message.model || "LoeLM"} · model-generated` : message.source === "built-in" ? "LoeChat built-in" : "Assistant") : "You"}</strong>
+              <button
+                className="message-copy-button"
+                type="button"
+                onClick={() => copyMessage(message)}
+                aria-label={copiedId === message.id ? "Message copied" : "Copy this message only"}
+                title="Copy this message only"
+              >{copiedId === message.id ? "Copied" : "Copy"}</button>
+            </div>
             <p>{message.content}</p>
             {Array.isArray(message.webSources) && message.webSources.length > 0 && (
               <div className="web-sources">

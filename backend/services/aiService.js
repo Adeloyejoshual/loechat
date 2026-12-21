@@ -11,6 +11,7 @@ export async function generateWithLoeLM(prompt) {
   const apiKey = process.env.AI_MODEL_API_KEY?.trim();
   if (!modelUrl || !apiKey) {
     const error = new Error("The LoeLM model service is not configured.");
+    error.code = "AI_MODEL_NOT_CONFIGURED";
     error.status = 503;
     throw error;
   }
@@ -36,6 +37,7 @@ export async function generateWithLoeLM(prompt) {
     });
   } catch (cause) {
     const error = new Error("The LoeLM model service could not be reached.");
+    error.code = "AI_MODEL_UNAVAILABLE";
     error.status = 503;
     error.cause = cause;
     throw error;
@@ -46,6 +48,7 @@ export async function generateWithLoeLM(prompt) {
     const error = new Error(response.status === 401
       ? "The LoeLM model service rejected its credentials."
       : "The LoeLM model could not generate a response.");
+    error.code = response.status === 401 ? "AI_MODEL_AUTH_REJECTED" : "AI_MODEL_GENERATION_FAILED";
     error.status = response.status === 401 ? 502 : (response.status >= 500 ? 503 : 502);
     throw error;
   }
