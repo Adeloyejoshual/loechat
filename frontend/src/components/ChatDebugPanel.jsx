@@ -64,6 +64,11 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
             <dt>History included</dt><dd>{responseCheck.applicationInput.history_turns_included}/{responseCheck.applicationInput.history_turns_available} turns</dd>
             {responseCheck.applicationInput.current_message_truncated && <><dt>Current message</dt><dd>Truncated to fit model context</dd></>}
           </>}
+          {lastResponse.data?.webSearch && <>
+            <dt>Web search</dt><dd>{lastResponse.data.webSearch.attempted ? lastResponse.data.webSearch.succeeded ? `Completed · ${lastResponse.data.webSearch.resultCount} result(s)` : "No results returned" : "Not requested"}</dd>
+            {lastResponse.data.webSearch.provider && <><dt>Provider</dt><dd>{lastResponse.data.webSearch.provider}</dd></>}
+            {lastResponse.data.webSearch.contextIncluded && <><dt>Search context</dt><dd>Included in LoeLM prompt</dd></>}
+          </>}
           {responseCheck?.generation && <>
             {Number.isFinite(responseCheck.generation.request_latency_ms) && <><dt>Model request</dt><dd>{responseCheck.generation.request_latency_ms} ms</dd></>}
             {Number.isFinite(responseCheck.generation.latency_ms) && <><dt>Generation</dt><dd>{responseCheck.generation.latency_ms} ms</dd></>}
@@ -78,6 +83,8 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
       {lastError && <DebugSection title="LAST ERROR" tone="error">
         <dl className="chat-debug-rows">
           <dt>HTTP status</dt><dd>{lastError.status || "Network / no HTTP response"}</dd>
+          {lastError.code && <><dt>Error code</dt><dd>{lastError.code}</dd></>}
+          {lastError.webSearch?.attempted && <><dt>Web search</dt><dd>{lastError.webSearch.succeeded ? `Search succeeded · ${lastError.webSearch.resultCount} result(s)` : "Search failed before model response"}</dd></>}
           <dt>Time</dt><dd>{lastError.time}</dd>
           <dt>Error</dt><dd>{lastError.message}</dd>
         </dl>
