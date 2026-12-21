@@ -60,9 +60,11 @@ export function buildPrompt(history, currentMessage, webContext = "") {
     remainingBytes -= requiredBytes;
   }
 
-  const prompt = includedHistory.length
-    ? `${includedHistory.join("\n")}\n${currentPrompt}`
-    : currentPrompt;
+  const promptParts = [];
+  if (contextBlock) promptParts.push(contextBlock);
+  if (includedHistory.length) promptParts.push(includedHistory.join("\n"));
+  promptParts.push(currentPrompt);
+  const prompt = promptParts.join("\n");
   const bytesBeforeLimit = Buffer.byteLength(completePrompt, "utf8");
   const bytesSent = Buffer.byteLength(prompt, "utf8");
   const currentMessageTruncated = boundedMessage !== currentMessage;
