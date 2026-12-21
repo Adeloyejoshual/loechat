@@ -1,30 +1,44 @@
 import { createHash } from "node:crypto";
 import { getDatabasePool } from "../config/database.js";
 
+let knowledgeSchemaUnavailable = false;
+export const isMissingKnowledgeSchema = error => ["42P01", "3F000"].includes(error?.code);
 const STOP = new Set(["about", "after", "again", "also", "been", "being", "could", "does", "from", "have", "into", "just", "more", "most", "other", "some", "than", "that", "them", "there", "these", "they", "this", "those", "what", "when", "where", "which", "with", "would", "your"]);
 export function knowledgeTerms(text) {
   return [...new Set((String(text).toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter(term => !STOP.has(term)))].slice(0, 32);
 }
 
 export async function retrieveKnowledge(query, limit = 3) {
+  if (knowledgeSchemaUnavailable) return [];
   const terms = knowledgeTerms(query);
   if (!terms.length) return [];
-  const result = await getDatabasePool().query(
-    `SELECT r.id, r.title, r.topic, r.category, r.active_version, r.next_review_at,
-            v.concise_summary, v.source_url, v.source_title, v.verification_status,
-            v.last_verified_at, v.usage_permission,
-            count(t.term)::INT AS overlap,
-            CASE WHEN r.next_review_at < now() THEN 0.5 ELSE 1 END AS freshness
-     FROM loechat.knowledge_record_terms t
-     JOIN loechat.knowledge_records r ON r.id=t.record_id
-     JOIN loechat.knowledge_versions v ON v.record_id=r.id AND v.version_number=r.active_version
-     WHERE t.term = ANY($1::TEXT[]) AND r.record_status='approved'
-       AND v.verification_status IN ('verified','corroborated')
-     GROUP BY r.id, v.id
-     ORDER BY (count(t.term) * CASE WHEN r.next_review_at < now() THEN 0.5 ELSE 1 END) DESC,
-              v.last_verified_at DESC NULLS LAST
-     LIMIT $2`, [terms, Math.min(5, Math.max(1, limit))]);
-  return result.rows;
+  try {
+    const result = await getDatabasePool().query(
+      `SELECT r.id, r.title, r.topic, r.category, r.active_version, r.next_review_at,
+              v.concise_summary, v.source_url, v.source_title, v.verification_status,
+              v.last_verified_at, v.usage_permission,
+              count(t.term)::INT AS overlap,
+              CASE WHEN r.next_review_at < now() THEN 0.5 ELSE 1 END AS freshness
+       FROM loechat.knowledge_record_terms t
+       JOIN loechat.knowledge_records r ON r.id=t.record_id
+       JOIN loechat.knowledge_versions v ON v.record_id=r.id AND v.version_number=r.active_version
+       WHERE t.term = ANY($1::TEXT[]) AND r.record_status='approved'
+         AND v.verification_status IN ('verified','corroborated')
+       GROUP BY r.id, v.id
+       ORDER BY (count(t.term) * CASE WHEN r.next_review_at < now() THEN 0.5 ELSE 1 END) DESC,
+                v.last_verified_at DESC NULLS LAST
+       LIMIT $2`, [terms, Math.min(5, Math.max(1, limit))]);
+    return result.rows;
+  } catch (error) {
+    // Knowledge is an optional augmentation: pre-migration databases must keep
+    // ordinary chat available while returning no internal records.
+    if (isMissingKnowledgeSchema(error)) {
+      knowledgeSchemaUnavailable = true;
+      console.warn("[knowledge] schema is not installed; internal retrieval disabled until service restart after migration.");
+      return [];
+    }
+    throw error;
+  }
 }
 
 export function formatKnowledgeContext(records) {
