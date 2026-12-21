@@ -59,6 +59,11 @@ export default function ChatDebugPanel({ apiBase, stagingMode, authenticated, co
             <dt>Checkpoint SHA-256</dt><dd className="chat-debug-hash" title={responseCheck.modelIdentity.checkpointSha256 || "Not returned"}>{responseCheck.modelIdentity.checkpointSha256 || "Not returned by model service"}</dd>
           </>}
           {responseCheck?.signals?.length > 0 && <><dt>Signals</dt><dd>{responseCheck.signals.join(", ")}</dd></>}
+          {responseCheck?.applicationInput && <>
+            <dt>Prompt sent by app</dt><dd>{responseCheck.applicationInput.bytes_sent}/{responseCheck.applicationInput.limit_bytes} bytes</dd>
+            <dt>History included</dt><dd>{responseCheck.applicationInput.history_turns_included}/{responseCheck.applicationInput.history_turns_available} turns</dd>
+            {responseCheck.applicationInput.current_message_truncated && <><dt>Current message</dt><dd>Truncated to fit model context</dd></>}
+          </>}
           {responseCheck?.generation && <>
             {Number.isFinite(responseCheck.generation.request_latency_ms) && <><dt>Model request</dt><dd>{responseCheck.generation.request_latency_ms} ms</dd></>}
             {Number.isFinite(responseCheck.generation.latency_ms) && <><dt>Generation</dt><dd>{responseCheck.generation.latency_ms} ms</dd></>}

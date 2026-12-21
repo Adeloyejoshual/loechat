@@ -1,4 +1,18 @@
-const MAX_MODEL_INPUT_LENGTH = 3000;
+const MAX_MODEL_INPUT_BYTES = 127; // 128-byte v2 context minus the BOS token.
+const USER_PREFIX = "User: ";
+const ASSISTANT_SUFFIX = "\nAssistant:";
+
+function utf8Prefix(text, maxBytes) {
+  let result = "";
+  let usedBytes = 0;
+  for (const character of text) {
+    const characterBytes = Buffer.byteLength(character, "utf8");
+    if (usedBytes + characterBytes > maxBytes) break;
+    result += character;
+    usedBytes += characterBytes;
+  }
+  return result;
+}
 
 export function buildPrompt(history, currentMessage) {
   const safeHistory = Array.isArray(history)
@@ -15,15 +29,47 @@ export function buildPrompt(history, currentMessage) {
         )
     : [];
 
-  safeHistory.push("User: " + currentMessage);
-  safeHistory.push("Assistant:");
-  const completePrompt = safeHistory.join("\n");
-  const prompt = completePrompt.slice(-MAX_MODEL_INPUT_LENGTH);
+  const originalCurrentTurn = USER_PREFIX + currentMessage;
+  const completePrompt = [...safeHistory, originalCurrentTurn, "Assistant:"].join("\n");
+  const availableMessageBytes = MAX_MODEL_INPUT_BYTES -
+    Buffer.byteLength(USER_PREFIX, "utf8") - Buffer.byteLength(ASSISTANT_SUFFIX, "utf8");
+  const currentMessageBytes = Buffer.byteLength(currentMessage, "utf8");
+  const boundedMessage = currentMessageBytes > availableMessageBytes
+    ? utf8Prefix(currentMessage, availableMessageBytes)
+    : currentMessage;
+  const currentTurn = USER_PREFIX + boundedMessage;
+  const currentPrompt = currentTurn + ASSISTANT_SUFFIX;
+  let remainingBytes = MAX_MODEL_INPUT_BYTES - Buffer.byteLength(currentPrompt, "utf8");
+  const includedHistory = [];
+
+  // Preserve the current user turn first. Add only the newest complete history
+  // turns that fit, rather than letting inference silently discard prompt head.
+  for (let index = safeHistory.length - 1; index >= 0; index -= 1) {
+    const entry = safeHistory[index];
+    const requiredBytes = Buffer.byteLength(entry, "utf8") + 1;
+    if (requiredBytes > remainingBytes) break;
+    includedHistory.unshift(entry);
+    remainingBytes -= requiredBytes;
+  }
+
+  const prompt = includedHistory.length
+    ? `${includedHistory.join("\n")}\n${currentPrompt}`
+    : currentPrompt;
+  const bytesBeforeLimit = Buffer.byteLength(completePrompt, "utf8");
+  const bytesSent = Buffer.byteLength(prompt, "utf8");
+  const currentMessageTruncated = boundedMessage !== currentMessage;
+
   return {
     prompt,
     charactersBeforeLimit: completePrompt.length,
     charactersSent: prompt.length,
-    truncated: prompt.length < completePrompt.length,
-    limit: MAX_MODEL_INPUT_LENGTH
+    bytesBeforeLimit,
+    bytesSent,
+    limitBytes: MAX_MODEL_INPUT_BYTES,
+    truncated: bytesSent < bytesBeforeLimit,
+    currentMessageTruncated,
+    historyTurnsAvailable: safeHistory.length,
+    historyTurnsIncluded: includedHistory.length,
+    historyTurnsOmitted: safeHistory.length - includedHistory.length
   };
 }
