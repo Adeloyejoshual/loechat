@@ -61,6 +61,31 @@ class LoeLMModelTests(unittest.TestCase):
         self.assertEqual(tuple(generated.shape), (1, 6))
         self.assertTrue(torch.equal(generated[:, :3], prompt))
 
+    def test_min_new_tokens_prevents_immediate_eos_but_allows_eos_afterward(self):
+        with torch.no_grad():
+            self.model.language_head.weight.zero_()
+            self.model.language_head.bias.fill_(-10)
+            self.model.language_head.bias[258] = 10
+            self.model.language_head.bias[65] = 5
+
+        generated = self.model.generate(
+            torch.tensor([[257]], dtype=torch.long),
+            max_new_tokens=3,
+            min_new_tokens=1,
+            temperature=1.0,
+            top_k=1,
+            eos_token_id=258,
+        )
+        self.assertEqual(generated[0, 1:].tolist(), [65, 258])
+
+    def test_min_new_tokens_must_not_exceed_maximum(self):
+        with self.assertRaises(ValueError):
+            self.model.generate(
+                torch.tensor([[257]], dtype=torch.long),
+                max_new_tokens=1,
+                min_new_tokens=2,
+            )
+
     def test_rejects_sequence_longer_than_config(self):
         input_ids = torch.randint(0, self.config.vocab_size, (1, 17))
         with self.assertRaises(ValueError):

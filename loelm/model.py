@@ -278,6 +278,7 @@ class LoeLM(nn.Module):
         temperature: float = 1.0,
         top_k: int | None = 50,
         eos_token_id: int | None = None,
+        min_new_tokens: int = 0,
     ) -> torch.Tensor:
         """Generate tokens autoregressively from a prompt.
 
@@ -288,6 +289,8 @@ class LoeLM(nn.Module):
             raise ValueError("input_ids must be a non-empty 2D tensor")
         if max_new_tokens < 0:
             raise ValueError("max_new_tokens cannot be negative")
+        if min_new_tokens < 0 or min_new_tokens > max_new_tokens:
+            raise ValueError("min_new_tokens must be between zero and max_new_tokens")
         if temperature <= 0:
             raise ValueError("temperature must be greater than zero")
         if top_k is not None and top_k <= 0:
@@ -298,10 +301,13 @@ class LoeLM(nn.Module):
         generated = input_ids
 
         try:
-            for _ in range(max_new_tokens):
+            for generated_count in range(max_new_tokens):
                 context = generated[:, -self.config.max_sequence_length :]
                 logits = self(context)["logits"]
                 next_token_logits = logits[:, -1, :] / temperature
+
+                if eos_token_id is not None and generated_count < min_new_tokens:
+                    next_token_logits[:, eos_token_id] = float("-inf")
 
                 if top_k is not None:
                     k = min(top_k, next_token_logits.size(-1))
