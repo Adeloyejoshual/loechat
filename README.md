@@ -16,3 +16,11 @@ LoeLM is a research prototype trained 100% from scratch (no hosted LLM API and n
 6. **Deploy only local weights.** Package the selected LoeLM checkpoint and inference runtime on owned or controlled hardware. No third-party model API is required or used for generation.
 
 The current environment and data are enough for experiments, not for a professional-grade model. That requires substantially more lawful and varied training data, suitable GPU compute, and multiple evaluation/tuning cycles. The project should report that limitation rather than label a small checkpoint professional.
+
+## Backend runtime configuration
+
+- Set `DATABASE_URL` to the supported CockroachDB/PostgreSQL-compatible database. Database connections require TLS certificate validation; use `DATABASE_CA_CERT` when a private CA is required.
+- Set `AI_MODEL_URL` and `AI_MODEL_API_KEY` for the internal LoeLM inference service. The chat backend does not download or hot-reload model weights; restart the inference process to load a changed checkpoint.
+- Keep `LOECHAT_STAGING_MODE` off for normal service. If private staging is enabled, configure a random `LOECHAT_STAGING_ACCESS_KEY` of at least 32 characters. The staging UI prompts for this key and retains it only in the current browser tab's session storage.
+- If deployed behind a reverse proxy, set `TRUST_PROXY_HOPS` to the exact trusted proxy count so IP-based request limits use the correct client address. The default is `0`; do not set this to an arbitrary value.
+- A `.env` value cannot rename a Render service URL or map an Arena path. A custom hostname requires control of the domain and its DNS plus a custom-domain mapping at the hosting/provider layer. If `arena.ai` is fronting the app, configure its reverse proxy to route the requested path to Render; `CORS_ORIGINS` only controls browser origins and does not create that route.

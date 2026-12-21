@@ -126,7 +126,7 @@ export async function login(req, res, next) {
   const email = normalizeEmail(req.body?.email);
   const password = req.body?.password;
 
-  if (!email || typeof password !== "string" || !password || email.length > 320) {
+  if (!email || typeof password !== "string" || !password || password.length > 128 || email.length > 320) {
     return res.status(400).json({
       success: false,
       error: "INVALID_CREDENTIALS",

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { generateWithLoeLM } from "../services/aiService.js";
 import { assessGeneratedText } from "../services/outputQuality.js";
+import requireStagingAccess from "../middleware/stagingAccess.js";
 
 const router = Router();
 const buckets = new Map();
@@ -54,7 +55,7 @@ router.get("/health", async (_req, res) => {
   }
 });
 
-router.post("/generate", rateLimit, async (req, res) => {
+router.post("/generate", requireStagingAccess, rateLimit, async (req, res) => {
   const content = typeof req.body?.content === "string" ? req.body.content.trim() : "";
   if (!content) return res.status(400).json({ success: false, error: "EMPTY_MESSAGE", message: "Enter a message to test LoeLM." });
   if (content.length > 1200) return res.status(413).json({ success: false, error: "MESSAGE_TOO_LONG", message: "Staging test messages are limited to 1,200 characters." });

@@ -237,9 +237,20 @@ export default function HomePage() {
     setLastResponse(null);
 
     if (STAGING_MODE) {
-      setInput("");
       setError("");
       setLoading(true);
+      let stagingAccessKey = sessionStorage.getItem("LOECHAT_STAGING_ACCESS_KEY") || "";
+      if (!stagingAccessKey) {
+        stagingAccessKey = window.prompt("Enter the private staging access key (kept only in this browser tab):") || "";
+        if (!stagingAccessKey.trim()) {
+          setError("A staging access key is required to send messages in private staging.");
+          setLoading(false);
+          return;
+        }
+        stagingAccessKey = stagingAccessKey.trim();
+        sessionStorage.setItem("LOECHAT_STAGING_ACCESS_KEY", stagingAccessKey);
+      }
+      setInput("");
       const history = messages.filter(item => item.id !== "welcome" && ["user", "assistant"].includes(item.role)).slice(-6);
       const requestPath = "/staging/generate";
       setLastRequest({
@@ -251,6 +262,7 @@ export default function HomePage() {
       try {
         const result = await apiRequest(requestPath, {
           method: "POST",
+          headers: { "X-LoeChat-Staging-Key": stagingAccessKey },
           body: JSON.stringify({
             content: message,
             history: messages.filter(item => item.id !== "welcome" && ["user", "assistant"].includes(item.role))
@@ -273,6 +285,7 @@ export default function HomePage() {
             content: result.text, generatedTokens: result.generatedTokens, qualityCheck: result.responseCheck }
         ]);
       } catch (err) {
+        if (err.status === 401) sessionStorage.removeItem("LOECHAT_STAGING_ACCESS_KEY");
         setLastError({ status: err.status, time: timeNow(), message: err.message || "The staging request failed." });
         setError(`The staging model request failed: ${err.message}`);
         setInput(message);

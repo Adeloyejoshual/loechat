@@ -2,33 +2,13 @@ import { getDatabasePool } from "../config/database.js";
 import { generateWithLoeLM } from "../services/aiService.js";
 import { getBuiltInReply } from "../services/replies/builtinReplies.js";
 import { assessGeneratedText } from "../services/outputQuality.js";
+import { buildPrompt } from "../services/promptBuilder.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE_LENGTH = 12000;
-const MAX_MODEL_INPUT_LENGTH = 3000;
 
 function validUuid(value) {
   return typeof value === "string" && UUID_PATTERN.test(value);
-}
-
-function buildPrompt(history, currentMessage) {
-  const safeHistory = Array.isArray(history)
-    ? history
-        .filter(item =>
-          item &&
-          (item.role === "user" || item.role === "assistant") &&
-          typeof item.content === "string"
-        )
-        .slice(-6)
-        .map(item =>
-          (item.role === "user" ? "User: " : "Assistant: ") +
-          item.content.slice(0, 700)
-        )
-    : [];
-
-  safeHistory.push("User: " + currentMessage);
-  safeHistory.push("Assistant:");
-  return safeHistory.join("\n").slice(-MAX_MODEL_INPUT_LENGTH);
 }
 
 export async function generateChatResponse(req, res, next) {
@@ -60,8 +40,24 @@ export async function generateChatResponse(req, res, next) {
   }
 
   try {
+    // Reject nonexistent, archived, or foreign conversations before spending model time.
+    // Ownership is checked again under lock in the persistence transaction below.
+    const ownedConversation = await getDatabasePool().query(
+      "SELECT id FROM loechat.conversations " +
+      "WHERE id = $1 AND user_id = $2 AND is_archived = false LIMIT 1",
+      [conversationId, req.auth.user.id]
+    );
+    if (!ownedConversation.rows[0]) {
+      return res.status(404).json({
+        success: false,
+        error: "CONVERSATION_NOT_FOUND",
+        message: "This conversation could not be found."
+      });
+    }
+
     const builtInReply = getBuiltInReply(content);
-    const generated = builtInReply || await generateWithLoeLM(buildPrompt(req.body?.history, content));
+    const modelInput = builtInReply ? null : buildPrompt(req.body?.history, content);
+    const generated = builtInReply || await generateWithLoeLM(modelInput.prompt);
     const generatedText = generated.text?.trim() || "";
     const quality = assessGeneratedText(generatedText);
     const modelDiagnostics = builtInReply ? null : generated.diagnostics;
@@ -95,6 +91,12 @@ export async function generateChatResponse(req, res, next) {
             experimentLabel: generated.experimentLabel || null,
             checkpointSha256: generated.checkpointSha256 || null
           },
+          applicationInput: modelInput ? {
+            characters_before_limit: modelInput.charactersBeforeLimit,
+            characters_sent: modelInput.charactersSent,
+            limit_characters: modelInput.limit,
+            truncated: modelInput.truncated
+          } : null,
           generation: modelDiagnostics?.generation || null,
           modelDiagnostics,
           checkedAt: new Date().toISOString(),
