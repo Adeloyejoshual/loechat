@@ -10,6 +10,7 @@ import conversationRoutes from "./backend/routes/conversations.js";
 import aiRoutes from "./backend/routes/ai.js";
 import stagingRoutes from "./backend/routes/staging.js";
 import errorHandler from "./backend/middleware/errorHandler.js";
+import { isWebSearchConfigured } from "./backend/services/webSearchService.js";
 
 dotenv.config();
 
@@ -63,6 +64,8 @@ app.get("/api/ai/status", (req, res) => {
     success: true,
     configured: Boolean(process.env.AI_MODEL_URL && process.env.AI_MODEL_API_KEY),
     model: process.env.AI_MODEL || null,
+    webSearchConfigured: isWebSearchConfigured(),
+    webSearchProvider: isWebSearchConfigured() ? "Tavily Search" : null,
     status: process.env.AI_MODEL_URL && process.env.AI_MODEL_API_KEY
       ? "configuration_present"
       : "not_configured"

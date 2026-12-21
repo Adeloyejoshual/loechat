@@ -46,6 +46,7 @@ async function apiRequest(path, options = {}) {
 export default function HomePage() {
   const [messages, setMessages] = useState([initialMessage]);
   const [input, setInput] = useState("");
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState("");
@@ -331,11 +332,11 @@ export default function HomePage() {
         method: "POST",
         time: timeNow(),
         payload: { content: "[redacted]", contentCharacters: message.length,
-          historyTurns: history.length, historyContents: "[redacted]", conversationId }
+          historyTurns: history.length, historyContents: "[redacted]", conversationId, webSearch: webSearchEnabled }
       });
       const generated = await apiRequest(requestPath, {
         method: "POST",
-        body: JSON.stringify({ content: message, history })
+        body: JSON.stringify({ content: message, history, webSearch: webSearchEnabled })
       });
       setLastResponse({
         status: generated._httpStatus,
@@ -360,7 +361,8 @@ export default function HomePage() {
           createdAt: generated.assistantMessage.created_at,
           source: generated.responseCheck?.status === "template-response" ? "built-in" : "model-generated",
           model: generated.model,
-          qualityCheck: generated.responseCheck
+          qualityCheck: generated.responseCheck,
+          webSources: generated.webSearch?.results || []
         }
       ]);
 
@@ -447,6 +449,8 @@ export default function HomePage() {
             loading={loading}
             user={user}
             stagingMode={STAGING_MODE}
+            webSearchEnabled={webSearchEnabled}
+            onWebSearchChange={setWebSearchEnabled}
             error={error}
           />
         </>

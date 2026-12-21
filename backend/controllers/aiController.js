@@ -3,6 +3,7 @@ import { generateWithLoeLM } from "../services/aiService.js";
 import { getBuiltInReply } from "../services/replies/builtinReplies.js";
 import { assessGeneratedText } from "../services/outputQuality.js";
 import { buildPrompt } from "../services/promptBuilder.js";
+import { searchWeb } from "../services/webSearchService.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE_LENGTH = 12000;
@@ -55,8 +56,9 @@ export async function generateChatResponse(req, res, next) {
       });
     }
 
-    const builtInReply = getBuiltInReply(content);
-    const modelInput = builtInReply ? null : buildPrompt(req.body?.history, content);
+    const webSearch = req.body?.webSearch === true ? await searchWeb(content) : null;
+    const builtInReply = webSearch ? null : getBuiltInReply(content);
+    const modelInput = builtInReply ? null : buildPrompt(req.body?.history, content, webSearch?.context || "");
     const generated = builtInReply || await generateWithLoeLM(modelInput.prompt);
     const generatedText = generated.text?.trim() || "";
     const quality = assessGeneratedText(generatedText);
@@ -102,7 +104,10 @@ export async function generateChatResponse(req, res, next) {
             current_message_truncated: modelInput.currentMessageTruncated,
             history_turns_available: modelInput.historyTurnsAvailable,
             history_turns_included: modelInput.historyTurnsIncluded,
-            history_turns_omitted: modelInput.historyTurnsOmitted
+            history_turns_omitted: modelInput.historyTurnsOmitted,
+            web_context_included: modelInput.webContextIncluded,
+            web_context_bytes: modelInput.webContextBytes,
+            web_context_truncated: modelInput.webContextTruncated
           } : null,
           generation: modelDiagnostics?.generation || null,
           modelDiagnostics,
@@ -175,7 +180,15 @@ export async function generateChatResponse(req, res, next) {
         conversation: {
           id: conversationId,
           title: nextTitle || "New chat"
-        }
+        },
+        webSearch: webSearch ? {
+          used: true,
+          provider: webSearch.provider,
+          query: webSearch.query,
+          results: webSearch.results,
+          contextIncluded: Boolean(modelInput?.webContextIncluded),
+          contextTruncated: Boolean(modelInput?.webContextTruncated)
+        } : { used: false }
       });
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
@@ -184,6 +197,13 @@ export async function generateChatResponse(req, res, next) {
       client.release();
     }
   } catch (error) {
+    if (typeof error.code === "string" && error.code.startsWith("WEB_SEARCH")) {
+      return res.status(error.status || 502).json({
+        success: false,
+        error: error.code,
+        message: error.message
+      });
+    }
     return next(error);
   }
 }
