@@ -1,0 +1,70 @@
+"""Train the LoeLM V1 byte-level BPE tokenizer (8,192 vocab, User:/Assistant: markers).
+
+Reuses loelm.bpe_tokenizer.train_bpe_tokenizer directly and refuses evaluation
+or experimental-only inputs.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+LOELM_ROOT = Path(__file__).resolve().parent.parent
+if str(LOELM_ROOT) not in sys.path:
+    sys.path.insert(0, str(LOELM_ROOT))
+
+from bpe_tokenizer import LoeLMBPETokenizer, train_bpe_tokenizer
+from data_isolation import reject_evaluation_training_input
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--train-text",
+        type=Path,
+        required=True,
+        help="Deduplicated, rights-approved UTF-8 training split text (never val/test).",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("loelm/artifacts/v1/tokenizer-8192.json"),
+        help="Destination JSON path for the trained LoeLM V1 tokenizer.",
+    )
+    parser.add_argument("--vocab-size", type=int, default=8192)
+    parser.add_argument("--min-frequency", type=int, default=2)
+    parser.add_argument(
+        "--split-digits",
+        action="store_true",
+        help="Split ASCII digits 0-9 into individual tokens.",
+    )
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    reject_evaluation_training_input(args.train_text, "LoeLM V1 tokenizer training corpus")
+
+    report = train_bpe_tokenizer(
+        corpus_path=args.train_text,
+        output_path=args.output,
+        vocab_size=args.vocab_size,
+        min_frequency=args.min_frequency,
+        split_digits=args.split_digits,
+    )
+
+    # Extra V1 verification: role markers and EOS must exist as dedicated tokens.
+    tok = LoeLMBPETokenizer.from_file(args.output)
+    if tok.user_token_id is None or tok.assistant_token_id is None:
+        raise RuntimeError("Trained tokenizer is missing User:/Assistant: role tokens.")
+    report["user_token_id"] = tok.user_token_id
+    report["assistant_token_id"] = tok.assistant_token_id
+
+    meta_path = args.output.with_suffix(".metadata.json")
+    meta_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

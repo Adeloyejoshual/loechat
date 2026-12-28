@@ -1,0 +1,71 @@
+# LoeLM V1 Unified Development Pipeline
+
+Single primary English model lineage (`LoeLM-V1`), trained from scratch with zero paid AI API dependencies.
+
+## Specifications
+- **Architecture:** Decoder-only Transformer (`loelm/model.py`)
+- **Parameters:** ~10,183,680 (`vocab=8192`, `ctx=512`, `dim=320`, `heads=5`, `layers=6`)
+- **Tokenizer:** Byte-level BPE (`vocab_size=8192`) with `PAD`, `BOS`, `EOS`, `User:`, `Assistant:`
+- **Conversation format:** `loelm/conversation_format.py` (`User: ...\nAssistant:`)
+- **Protected backups (never overwritten):** `loelm/checkpoints/loelm-en-v2.pt`, `loelm/checkpoints/loelm-en-first.pt`
+
+## Files
+- `loelm/v1/config.py` — Unified model & training configuration, protected checkpoint guard, excluded-source guard.
+- `loelm/v1/prepare_dataset_v1.py` — Strict pretraining dataset builder: requires `dataset_name`, `file_name`, `source_url`, `rights_review_status=approved`, `language_code=en`, and valid 64-hex `content_sha256` matching file bytes; excludes Taskmaster/banned sources; filters low-quality text; deduplicates by SHA-256; splits at document level; checks leakage.
+- `loelm/v1/prepare_sft_dataset_v1.py` — Multi-turn SFT dataset builder: accepts `{prompt, response}` or `{messages: [{role, content}, ...]}`, rejects malformed/empty/duplicated/unapproved/excluded/eval-contaminated rows, splits at conversation level, writes `sft_train.jsonl`, `sft_validation.jsonl`, and `sft_dataset_report.json`.
+- `loelm/v1/train_tokenizer_v1.py` — BPE tokenizer trainer (`vocab_size=8192`) fitted on `train.txt` only.
+- `loelm/v1/train_v1.py` — GPU-ready pretraining script (auto GPU detection, BF16/FP16/FP32, grad accum, grad clipping, warmup + cosine LR, atomic checkpointing, exact `--resume`, JSONL metrics).
+- `loelm/v1/finetune_v1.py` — GPU-ready SFT runner reusing `loelm/finetune.py` (`read_jsonl`, `encode_instruction`): assistant-only masked loss including EOS, atomic checkpointing, exact `--resume`, inference-compatible checkpoint format.
+- `loelm/v1/LoeLM_V1_Colab.ipynb` — Google Colab GPU notebook with Drive persistence for pretraining, SFT, generation testing, and blind evaluation.
+- `loelm/v1/test_v1_pipeline.py` — Automated CPU smoke & integration tests.
+- `loelm/v1/DATASET_ACQUISITION.md` — Verified Phase 2 dataset catalog, licenses, exclusions, storage & GPU estimates.
+- `loelm/v1/dataset_manifest_v1_template.csv` — Strict SHA-256 acquisition manifest template (fails closed until locally hashed and approved).
+
+## Execution Order
+```bash
+# 1. CPU smoke & integration tests
+.venv/bin/python -m unittest loelm.v1.test_v1_pipeline -v
+
+# 2. Prepare clean, Taskmaster-free pretraining dataset (strict SHA-256 provenance)
+python loelm/v1/prepare_dataset_v1.py \
+  --manifest loelm/data_sources_en_candidate.csv \
+  --payload-dir /content/drive/MyDrive/loelm_v1/raw_payloads \
+  --output-dir /content/drive/MyDrive/loelm_v1/dataset
+
+# 3. Train BPE tokenizer on train.txt ONLY
+python loelm/v1/train_tokenizer_v1.py \
+  --train-text /content/drive/MyDrive/loelm_v1/dataset/train.txt \
+  --output /content/drive/MyDrive/loelm_v1/tokenizer/tokenizer-8192.json \
+  --vocab-size 8192
+
+# 4. Pretrain on GPU (add --resume .../latest.pt after Colab disconnect)
+python loelm/v1/train_v1.py \
+  --train-text /content/drive/MyDrive/loelm_v1/dataset/train.txt \
+  --val-text /content/drive/MyDrive/loelm_v1/dataset/validation.txt \
+  --tokenizer /content/drive/MyDrive/loelm_v1/tokenizer/tokenizer-8192.json \
+  --checkpoint-dir /content/drive/MyDrive/loelm_v1/checkpoints \
+  --device auto --precision auto --micro-batch-size 8 --grad-accum 4 --max-steps 20000
+
+# 5. Prepare multi-turn SFT dataset
+python loelm/v1/prepare_sft_dataset_v1.py \
+  --input /content/drive/MyDrive/loelm_v1/raw_sft.jsonl \
+  --output-dir /content/drive/MyDrive/loelm_v1/sft_dataset
+
+# 6. Supervised fine-tuning (add --resume .../latest_sft.pt after Colab disconnect)
+python loelm/v1/finetune_v1.py \
+  --base-checkpoint /content/drive/MyDrive/loelm_v1/checkpoints/best.pt \
+  --train-jsonl /content/drive/MyDrive/loelm_v1/sft_dataset/sft_train.jsonl \
+  --val-jsonl /content/drive/MyDrive/loelm_v1/sft_dataset/sft_validation.jsonl \
+  --checkpoint-dir /content/drive/MyDrive/loelm_v1/sft_checkpoints \
+  --device auto --precision auto --micro-batch-size 4 --grad-accum 4 --max-steps 2000
+
+# 7. Blind evaluation (existing repo tools)
+python -m loelm.evaluate_prompts \
+  --checkpoint /content/drive/MyDrive/loelm_v1/sft_checkpoints/best_sft.pt \
+  --prompts loelm/evaluation/conversation.jsonl \
+  --device auto --max-new-tokens 80
+```
+
+## Tested vs. Untested
+- **Tested on CPU:** Config, protected checkpoint guards, strict provenance rejections, Taskmaster exclusion, quality filter, dedup, leak checks, BPE tokenizer training/round-trip/role markers, pretraining save & exact resume, SFT dataset prep, pretrain → SFT load → SFT save/resume → inference-compatible checkpoint load & generation.
+- **Not yet tested (requires GPU & real corpus):** Full ~10M parameter pretraining run, CUDA BF16/FP16 `GradScaler` execution path, large-scale SFT quality, and blind human conversation scores.
