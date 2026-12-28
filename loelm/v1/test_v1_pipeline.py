@@ -138,6 +138,10 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
             self.assertEqual(report["rejected_reasons"].get("duplicate_document"), 1)
             total_docs = sum(s["documents"] for s in report["splits"].values())
             self.assertEqual(total_docs, 24)
+            # Every paragraph from the single source file must stay in the exact same split.
+            non_empty_splits = [name for name, s in report["splits"].items() if s["documents"] > 0]
+            self.assertEqual(len(non_empty_splits), 1)
+            self.assertEqual(report["splits"][non_empty_splits[0]]["source_documents"], 1)
 
     def test_tokenizer_train_save_resume_and_generate_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -318,6 +322,7 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
             self.assertEqual(sft_report["rejected_reasons"].get("excluded_source"), 1)
             self.assertEqual(sft_report["rejected_reasons"].get("rights_not_approved:pending"), 1)
             self.assertEqual(sft_report["rejected_reasons"].get("malformed_or_empty"), 1)
+            self.assertEqual(sft_report["rejected_reasons"].get("evaluation_contamination"), 1)
 
             cfg = LoeLMV1Config(
                 vocab_size=tok.vocab_size, max_sequence_length=64, embedding_dimension=32,
@@ -362,6 +367,65 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 out = loaded_model.generate(in_ids, max_new_tokens=8, temperature=0.8, top_k=10,
                                             eos_token_id=loaded_tok.eos_token_id)
             self.assertIsInstance(loaded_tok.decode(out[0, in_ids.shape[1]:].tolist()), str)
+
+    def test_train_rejects_empty_data_and_resume_mismatches(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            train_txt = root / "train.txt"
+            val_txt = root / "val.txt"
+            empty_txt = root / "empty.txt"
+            tok_path = root / "tok.json"
+            tok2_path = root / "tok2.json"
+            ckpt_dir = root / "ckpts"
+
+            train_txt.write_text(_sample_english_corpus(repeats=10), encoding="utf-8")
+            val_txt.write_text(_sample_english_corpus(repeats=4), encoding="utf-8")
+            empty_txt.write_text("   \n", encoding="utf-8")
+            alt_txt = root / "alt.txt"
+            alt_txt.write_text("Completely different astronomy vocabulary: nebula pulsar quasar galaxy comet orbit.\n" * 6, encoding="utf-8")
+            train_bpe_tokenizer(train_txt, tok_path, vocab_size=512, min_frequency=2)
+            train_bpe_tokenizer(alt_txt, tok2_path, vocab_size=512, min_frequency=2)
+            tok = LoeLMBPETokenizer.from_file(tok_path)
+
+            base_cfg = LoeLMV1Config(
+                vocab_size=tok.vocab_size, max_sequence_length=32, embedding_dimension=32,
+                attention_heads=4, transformer_layers=2, dropout=0.0,
+                micro_batch_size=2, gradient_accumulation_steps=1, max_steps=1,
+                warmup_steps=1, eval_interval=1, eval_batches=1, save_interval=1,
+                log_interval=1, precision="fp32", seed=3,
+            )
+
+            # Empty train / val data must fail closed.
+            with self.assertRaises(ValueError):
+                train(train_text=empty_txt, val_text=val_txt, tokenizer_path=tok_path,
+                      checkpoint_dir=ckpt_dir, cfg=base_cfg, device_name="cpu")
+            with self.assertRaises(ValueError):
+                train(train_text=train_txt, val_text=empty_txt, tokenizer_path=tok_path,
+                      checkpoint_dir=ckpt_dir, cfg=base_cfg, device_name="cpu")
+
+            res = train(train_text=train_txt, val_text=val_txt, tokenizer_path=tok_path,
+                        checkpoint_dir=ckpt_dir, cfg=base_cfg, device_name="cpu")
+
+            # Architecture mismatch on resume must fail closed.
+            wrong_arch = LoeLMV1Config(
+                vocab_size=tok.vocab_size, max_sequence_length=32, embedding_dimension=64,
+                attention_heads=4, transformer_layers=2, dropout=0.0,
+                micro_batch_size=2, gradient_accumulation_steps=1, max_steps=2,
+                warmup_steps=1, eval_interval=1, eval_batches=1, save_interval=1,
+                log_interval=1, precision="fp32", seed=3,
+            )
+            with self.assertRaises(ValueError) as ctx:
+                train(train_text=train_txt, val_text=val_txt, tokenizer_path=tok_path,
+                      checkpoint_dir=ckpt_dir, cfg=wrong_arch, device_name="cpu",
+                      resume_path=Path(res["latest_checkpoint"]))
+            self.assertIn("architecture mismatch", str(ctx.exception))
+
+            # Tokenizer mismatch on resume must fail closed.
+            with self.assertRaises(ValueError) as ctx2:
+                train(train_text=train_txt, val_text=val_txt, tokenizer_path=tok2_path,
+                      checkpoint_dir=ckpt_dir, cfg=base_cfg, device_name="cpu",
+                      resume_path=Path(res["latest_checkpoint"]))
+            self.assertIn("tokenizer", str(ctx2.exception).lower())
 
 
 if __name__ == "__main__":

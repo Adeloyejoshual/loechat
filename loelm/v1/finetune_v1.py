@@ -100,15 +100,22 @@ def _eval_sft(
     precision: str,
 ) -> float:
     model.eval()
-    losses: list[float] = []
+    total_weighted_loss = 0.0
+    total_supervised_tokens = 0.0
     for i in range(0, len(val_encoded), batch_size):
         batch = val_encoded[i : i + batch_size]
         x, y, m = _collate_batch(batch, pad_id, device)
+        batch_tokens = float(m.sum().item())
+        if batch_tokens <= 0.0:
+            continue
         with autocast_context(device, precision):
             loss = model(x, y, loss_mask=m)["loss"]
-        losses.append(float(loss.item()))
+        total_weighted_loss += float(loss.item()) * batch_tokens
+        total_supervised_tokens += batch_tokens
     model.train()
-    return sum(losses) / max(1, len(losses))
+    if total_supervised_tokens <= 0.0:
+        raise ValueError("SFT validation dataset contains zero supervised non-padding tokens.")
+    return total_weighted_loss / total_supervised_tokens
 
 
 def finetune_v1(
