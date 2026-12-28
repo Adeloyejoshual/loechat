@@ -52,13 +52,13 @@ def _load_eval_prompts(evaluation_dir: Path | None) -> set[str]:
     return prompts
 
 
-def _extract_prompt_and_response(row: dict[str, Any]) -> tuple[str, str] | None:
-    """Accept either {prompt, response} or {messages: [{role, content}, ...]}."""
+def _extract_prompt_and_response(row: dict[str, Any]) -> tuple[list[str], str, str] | None:
+    """Return (raw_user_prompts, formatted_prompt, response) for {prompt, response} or {messages}."""
     if isinstance(row.get("prompt"), str) and isinstance(row.get("response"), str):
         p, r = row["prompt"].strip(), row["response"].strip()
         if not p or not r:
             return None
-        return format_assistant_prompt(p), r
+        return [p], format_assistant_prompt(p), r
 
     messages = row.get("messages")
     if isinstance(messages, list) and len(messages) >= 2:
@@ -68,12 +68,14 @@ def _extract_prompt_and_response(row: dict[str, Any]) -> tuple[str, str] | None:
         if not response:
             return None
         history_parts: list[str] = []
+        raw_user_prompts: list[str] = []
         for msg in messages[:-1]:
             role = str(msg.get("role", "")).strip().lower()
             content = str(msg.get("content", "")).strip()
             if not content:
                 return None
             if role == "user":
+                raw_user_prompts.append(content)
                 history_parts.append(f"{USER_MARKER} {content}")
             elif role == "assistant":
                 history_parts.append(f"{ASSISTANT_MARKER} {content}")
@@ -82,7 +84,7 @@ def _extract_prompt_and_response(row: dict[str, Any]) -> tuple[str, str] | None:
         if not history_parts or not history_parts[-1].startswith(USER_MARKER):
             return None
         transcript = "\n".join(history_parts) + f"\n{ASSISTANT_MARKER}"
-        return transcript, response
+        return raw_user_prompts, transcript, response
 
     return None
 
@@ -141,9 +143,9 @@ def build_sft_dataset(
         if extracted is None:
             rejected["malformed_or_empty"] += 1
             continue
-        prompt, response = extracted
+        raw_user_prompts, prompt, response = extracted
 
-        if _norm(prompt) in eval_prompts:
+        if any(_norm(up) in eval_prompts for up in raw_user_prompts) or _norm(prompt) in eval_prompts:
             rejected["evaluation_contamination"] += 1
             continue
 

@@ -113,6 +113,7 @@ def build_dataset(
     seen_hashes: set[str] = set()
     splits: dict[str, list[str]] = {"train": [], "validation": [], "test": []}
     split_hashes: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+    split_source_docs: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
 
     accepted_by_source: Counter[str] = Counter()
     words_by_source: Counter[str] = Counter()
@@ -182,9 +183,14 @@ def build_dataset(
             rejected_reasons["invalid_utf8"] += 1
             continue
 
-        # Split large source files into paragraph/document blocks for dedup & document-level splitting.
+        # Assign one split per original source document so paragraphs from the
+        # same source file never cross train / validation / test boundaries.
+        source_doc_id = (row.get("document_id") or f"{dataset_name}:{file_name}").strip()
+        split_name = assign_split(source_doc_id, seed=seed)
+
+        # Split large source files into paragraph/document blocks for dedup & quality filtering.
         blocks = [b.strip() for b in re.split(r"\n{2,}", text) if b.strip()]
-        for idx, block in enumerate(blocks):
+        for block in blocks:
             reason = is_low_quality_document(block)
             if reason is not None:
                 rejected_reasons[reason] += 1
@@ -196,22 +202,30 @@ def build_dataset(
                 continue
             seen_hashes.add(doc_hash)
 
-            # Group by dataset_name + block hash prefix so identical docs never leak.
-            split_name = assign_split(f"{dataset_name}:{doc_hash}", seed=seed)
             splits[split_name].append(block)
             split_hashes[split_name].add(doc_hash)
+            split_source_docs[split_name].add(source_doc_id)
             accepted_by_source[dataset_name] += 1
             words_by_source[dataset_name] += len(block.split())
             bytes_by_source[dataset_name] += len(block.encode("utf-8"))
 
-    # Verify zero cross-split leakage.
+    # Verify zero cross-split leakage (both source-document IDs and text hashes).
     train_val = split_hashes["train"] & split_hashes["validation"]
     train_test = split_hashes["train"] & split_hashes["test"]
     val_test = split_hashes["validation"] & split_hashes["test"]
     if train_val or train_test or val_test:
         raise RuntimeError(
-            f"Data leakage detected across splits: train/val={len(train_val)}, "
+            f"Text-hash leakage detected across splits: train/val={len(train_val)}, "
             f"train/test={len(train_test)}, val/test={len(val_test)}"
+        )
+
+    src_train_val = split_source_docs["train"] & split_source_docs["validation"]
+    src_train_test = split_source_docs["train"] & split_source_docs["test"]
+    src_val_test = split_source_docs["validation"] & split_source_docs["test"]
+    if src_train_val or src_train_test or src_val_test:
+        raise RuntimeError(
+            f"Source-document leakage detected across splits: train/val={len(src_train_val)}, "
+            f"train/test={len(src_train_test)}, val/test={len(src_val_test)}"
         )
 
     tokenizer = None
@@ -226,6 +240,7 @@ def build_dataset(
         out_file.write_text(joined, encoding="utf-8")
         stat: dict[str, Any] = {
             "path": str(out_file),
+            "source_documents": len(split_source_docs[split_name]),
             "documents": len(docs),
             "words": len(joined.split()),
             "bytes": len(joined.encode("utf-8")),

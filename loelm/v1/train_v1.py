@@ -218,14 +218,41 @@ def train(
             f"Tokenizer vocab_size ({tokenizer.vocab_size}) != model vocab_size ({model_cfg.vocab_size})."
         )
 
+    if cfg.micro_batch_size < 1:
+        raise ValueError(f"micro_batch_size must be >= 1, got {cfg.micro_batch_size}.")
+    if cfg.gradient_accumulation_steps < 1:
+        raise ValueError(
+            f"gradient_accumulation_steps must be >= 1, got {cfg.gradient_accumulation_steps}."
+        )
+    if cfg.max_steps < 1:
+        raise ValueError(f"max_steps must be >= 1, got {cfg.max_steps}.")
+
+    train_raw = train_text.read_text(encoding="utf-8")
+    if not train_raw.strip():
+        raise ValueError(f"Training data is empty: {train_text}")
+    val_raw = val_text.read_text(encoding="utf-8")
+    if not val_raw.strip():
+        raise ValueError(f"Validation data is empty: {val_text}")
+
     train_tokens = torch.tensor(
-        tokenizer.encode_training_text(train_text.read_text(encoding="utf-8")),
+        tokenizer.encode_training_text(train_raw),
         dtype=torch.long,
     )
     val_tokens = torch.tensor(
-        tokenizer.encode_training_text(val_text.read_text(encoding="utf-8")),
+        tokenizer.encode_training_text(val_raw),
         dtype=torch.long,
     )
+
+    for split_label, tok_tensor in (("training", train_tokens), ("validation", val_tokens)):
+        if tok_tensor.numel() <= model_cfg.max_sequence_length + 1:
+            raise ValueError(
+                f"{split_label.capitalize()} dataset ({tok_tensor.numel()} tokens) is too small "
+                f"for sequence_length={model_cfg.max_sequence_length}."
+            )
+        if int(tok_tensor.min().item()) < 0 or int(tok_tensor.max().item()) >= model_cfg.vocab_size:
+            raise ValueError(
+                f"{split_label.capitalize()} dataset contains token IDs outside [0, {model_cfg.vocab_size})."
+            )
 
     model = LoeLM(model_cfg).to(device)
     optimizer = build_optimizer(model, cfg)
@@ -238,12 +265,40 @@ def train(
         if not resume_path.is_file():
             raise FileNotFoundError(f"Resume checkpoint not found: {resume_path}")
         ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
+        if not isinstance(ckpt, dict):
+            raise ValueError(f"Resume checkpoint is not a valid dict: {resume_path}")
+        for required_key in ("model_state_dict", "optimizer_state_dict", "step", "best_val_loss"):
+            if required_key not in ckpt:
+                raise ValueError(f"Resume checkpoint is missing required field: {required_key}")
+        saved_cfg = ckpt.get("config") or ckpt.get("model_config")
+        if not isinstance(saved_cfg, dict):
+            raise ValueError("Resume checkpoint is missing model configuration.")
+        for field in (
+            "vocab_size",
+            "max_sequence_length",
+            "embedding_dimension",
+            "attention_heads",
+            "transformer_layers",
+        ):
+            if saved_cfg.get(field) != getattr(model_cfg, field):
+                raise ValueError(
+                    f"Checkpoint architecture mismatch on '{field}': "
+                    f"checkpoint={saved_cfg.get(field)} vs current={getattr(model_cfg, field)}."
+                )
+        saved_tok_cfg = ckpt.get("tokenizer_config")
+        if isinstance(saved_tok_cfg, dict) and saved_tok_cfg.get("type") == "bpe":
+            try:
+                saved_tok = LoeLMBPETokenizer.from_json(saved_tok_cfg["serialized"])
+            except Exception as exc:
+                raise ValueError("Resume checkpoint contains an unreadable tokenizer config.") from exc
+            if saved_tok.vocab_size != tokenizer.vocab_size or saved_tok.to_json() != tokenizer.to_json():
+                raise ValueError("Resume checkpoint tokenizer does not match the provided --tokenizer.")
         model.load_state_dict(ckpt["model_state_dict"])
         optimizer.load_state_dict(ckpt["optimizer_state_dict"])
         if scaler is not None and ckpt.get("scaler_state_dict") is not None:
             scaler.load_state_dict(ckpt["scaler_state_dict"])
-        start_step = int(ckpt.get("step", 0))
-        best_val_loss = float(ckpt.get("best_val_loss", float("inf")))
+        start_step = int(ckpt["step"])
+        best_val_loss = float(ckpt["best_val_loss"])
         if ckpt.get("rng_state_python") is not None:
             random.setstate(ckpt["rng_state_python"])
         if ckpt.get("rng_state_torch") is not None:

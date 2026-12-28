@@ -61,21 +61,36 @@ class LoeLMModelTests(unittest.TestCase):
         self.assertEqual(tuple(generated.shape), (1, 6))
         self.assertTrue(torch.equal(generated[:, :3], prompt))
 
-    def test_min_new_tokens_prevents_immediate_eos_but_allows_eos_afterward(self):
-        with torch.no_grad():
-            self.model.language_head.weight.zero_()
-            self.model.language_head.bias.fill_(-10)
-            self.model.language_head.bias[258] = 10
-            self.model.language_head.bias[65] = 5
+    def test_language_head_is_bias_free_and_weight_tied(self):
+        self.assertIsNone(self.model.language_head.bias)
+        self.assertIs(self.model.language_head.weight, self.model.token_embedding.weight)
 
-        generated = self.model.generate(
-            torch.tensor([[257]], dtype=torch.long),
-            max_new_tokens=3,
-            min_new_tokens=1,
-            temperature=1.0,
-            top_k=1,
-            eos_token_id=258,
-        )
+    def test_min_new_tokens_prevents_immediate_eos_but_allows_eos_afterward(self):
+        original_forward = self.model.forward
+
+        def fixed_logits_forward(input_ids, target_ids=None, loss_mask=None):
+            batch_size, seq_len = input_ids.shape
+            logits = torch.full(
+                (batch_size, seq_len, self.config.vocab_size),
+                -10.0,
+                device=input_ids.device,
+            )
+            logits[..., 258] = 10.0
+            logits[..., 65] = 5.0
+            return {"logits": logits, "loss": None}
+
+        self.model.forward = fixed_logits_forward
+        try:
+            generated = self.model.generate(
+                torch.tensor([[257]], dtype=torch.long),
+                max_new_tokens=3,
+                min_new_tokens=1,
+                temperature=1.0,
+                top_k=1,
+                eos_token_id=258,
+            )
+        finally:
+            self.model.forward = original_forward
         self.assertEqual(generated[0, 1:].tolist(), [65, 258])
 
     def test_min_new_tokens_must_not_exceed_maximum(self):
