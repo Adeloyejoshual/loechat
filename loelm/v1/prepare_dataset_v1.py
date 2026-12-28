@@ -1,0 +1,282 @@
+"""Clean English dataset preparation and validation pipeline for LoeLM V1.
+
+Features:
+- Reads a rights-reviewed CSV manifest (only approved rows with language=en).
+- Explicitly rejects Taskmaster and other excluded sources.
+- Removes corrupted / low-quality documents (replacement chars, non-printable
+  ratio, minimum length, excessive repetition).
+- Deduplicates documents by normalized SHA-256 hash.
+- Performs deterministic document-level train / validation / test splitting.
+- Verifies zero document-hash or normalized-text overlap across splits.
+- Tracks per-source document counts, word counts, byte counts, and optional
+  tokenizer token counts.
+- Never fabricates or silently alters training text.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+LOELM_ROOT = Path(__file__).resolve().parent.parent
+if str(LOELM_ROOT) not in sys.path:
+    sys.path.insert(0, str(LOELM_ROOT))
+
+from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
+from v1.config import is_excluded_source
+
+_WHITESPACE_RE = re.compile(r"\s+")
+_SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+def normalize_for_hash(text: str) -> str:
+    return _WHITESPACE_RE.sub(" ", text.strip().lower())
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def is_low_quality_document(
+    text: str,
+    *,
+    min_chars: int = 80,
+    min_words: int = 15,
+    max_replacement_ratio: float = 0.01,
+    max_non_printable_ratio: float = 0.02,
+    min_alpha_ratio: float = 0.45,
+) -> str | None:
+    """Return a rejection reason if a document is corrupted or low-quality, else None."""
+    stripped = text.strip()
+    if len(stripped) < min_chars:
+        return f"too_short_chars({len(stripped)}<{min_chars})"
+    words = stripped.split()
+    if len(words) < min_words:
+        return f"too_short_words({len(words)}<{min_words})"
+
+    total = len(stripped)
+    replacement_count = stripped.count("\ufffd")
+    if replacement_count / total > max_replacement_ratio:
+        return "corrupted_replacement_chars"
+
+    non_printable = sum(1 for ch in stripped if not ch.isprintable() and ch not in "\n\r\t")
+    if non_printable / total > max_non_printable_ratio:
+        return "high_non_printable_ratio"
+
+    alpha = sum(1 for ch in stripped if ch.isalpha())
+    if alpha / total < min_alpha_ratio:
+        return "low_alpha_ratio"
+
+    # Reject documents where a single token dominates (degenerate repetition).
+    if len(words) >= 40:
+        _, top_count = Counter(w.lower() for w in words).most_common(1)[0]
+        if top_count / len(words) > 0.35:
+            return "excessive_word_repetition"
+
+    return None
+
+
+def assign_split(doc_key: str, *, val_mod: int = 10, test_mod: int = 20, seed: str = "loelm-v1") -> str:
+    """Deterministic document-level split assignment (85% train, 10% val, 5% test)."""
+    digest = hashlib.sha256(f"{seed}:{doc_key}".encode("utf-8")).hexdigest()
+    bucket = int(digest[:8], 16) % 20
+    if bucket == 0:
+        return "test"
+    if bucket in (1, 2):
+        return "validation"
+    return "train"
+
+
+def build_dataset(
+    *,
+    manifest_path: Path,
+    payload_dir: Path,
+    output_dir: Path,
+    tokenizer_path: Path | None = None,
+    seed: str = "loelm-v1",
+) -> dict[str, Any]:
+    reject_evaluation_training_input(manifest_path, "LoeLM V1 dataset manifest")
+    reject_experimental_training_input(manifest_path, "LoeLM V1 dataset manifest")
+    if not manifest_path.is_file():
+        raise FileNotFoundError(f"Manifest not found: {manifest_path}")
+    if not payload_dir.is_dir():
+        raise FileNotFoundError(f"Payload directory not found: {payload_dir}")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    seen_hashes: set[str] = set()
+    splits: dict[str, list[str]] = {"train": [], "validation": [], "test": []}
+    split_hashes: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
+
+    accepted_by_source: Counter[str] = Counter()
+    words_by_source: Counter[str] = Counter()
+    bytes_by_source: Counter[str] = Counter()
+    rejected_reasons: Counter[str] = Counter()
+    excluded_sources_skipped: list[dict[str, str]] = []
+    missing_payloads: list[str] = []
+
+    with manifest_path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+
+    for row in rows:
+        dataset_name = (row.get("dataset_name") or "").strip()
+        file_name = (row.get("file_name") or "").strip()
+        source_url = (row.get("source_url") or "").strip()
+        lang = (row.get("language_code") or "").strip().lower()
+        rights = (row.get("rights_review_status") or "").strip().lower()
+        expected_sha = (row.get("content_sha256") or "").strip().lower()
+
+        if not dataset_name or not file_name:
+            rejected_reasons["missing_source_identity"] += 1
+            continue
+
+        if not source_url:
+            rejected_reasons["missing_source_provenance"] += 1
+            continue
+
+        # Hard exclusion: Taskmaster and other explicitly excluded sources.
+        match = is_excluded_source(f"{dataset_name} {file_name} {source_url}")
+        if match is not None:
+            excluded_sources_skipped.append({"dataset_name": dataset_name, "file_name": file_name, "reason": f"excluded_source:{match}"})
+            rejected_reasons[f"excluded_source:{match}"] += 1
+            continue
+
+        if rights != "approved":
+            rejected_reasons[f"rights_not_approved:{rights or 'missing'}"] += 1
+            continue
+
+        if lang != "en":
+            rejected_reasons[f"non_english:{lang or 'missing'}"] += 1
+            continue
+
+        if not expected_sha:
+            rejected_reasons["missing_sha256"] += 1
+            continue
+
+        if not _SHA256_RE.match(expected_sha):
+            rejected_reasons["invalid_sha256_format"] += 1
+            continue
+
+        payload_path = payload_dir / file_name
+        if not payload_path.is_file():
+            missing_payloads.append(file_name)
+            rejected_reasons["missing_payload"] += 1
+            continue
+
+        reject_evaluation_training_input(payload_path, "LoeLM V1 dataset payload")
+        raw_bytes = payload_path.read_bytes()
+        actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+        if actual_sha != expected_sha:
+            rejected_reasons["sha256_mismatch"] += 1
+            continue
+
+        try:
+            text = raw_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            rejected_reasons["invalid_utf8"] += 1
+            continue
+
+        # Split large source files into paragraph/document blocks for dedup & document-level splitting.
+        blocks = [b.strip() for b in re.split(r"\n{2,}", text) if b.strip()]
+        for idx, block in enumerate(blocks):
+            reason = is_low_quality_document(block)
+            if reason is not None:
+                rejected_reasons[reason] += 1
+                continue
+
+            doc_hash = sha256_text(normalize_for_hash(block))
+            if doc_hash in seen_hashes:
+                rejected_reasons["duplicate_document"] += 1
+                continue
+            seen_hashes.add(doc_hash)
+
+            # Group by dataset_name + block hash prefix so identical docs never leak.
+            split_name = assign_split(f"{dataset_name}:{doc_hash}", seed=seed)
+            splits[split_name].append(block)
+            split_hashes[split_name].add(doc_hash)
+            accepted_by_source[dataset_name] += 1
+            words_by_source[dataset_name] += len(block.split())
+            bytes_by_source[dataset_name] += len(block.encode("utf-8"))
+
+    # Verify zero cross-split leakage.
+    train_val = split_hashes["train"] & split_hashes["validation"]
+    train_test = split_hashes["train"] & split_hashes["test"]
+    val_test = split_hashes["validation"] & split_hashes["test"]
+    if train_val or train_test or val_test:
+        raise RuntimeError(
+            f"Data leakage detected across splits: train/val={len(train_val)}, "
+            f"train/test={len(train_test)}, val/test={len(val_test)}"
+        )
+
+    tokenizer = None
+    if tokenizer_path is not None:
+        from bpe_tokenizer import LoeLMBPETokenizer
+        tokenizer = LoeLMBPETokenizer.from_file(tokenizer_path)
+
+    split_stats: dict[str, Any] = {}
+    for split_name, docs in splits.items():
+        joined = "\n\n".join(docs) + ("\n" if docs else "")
+        out_file = output_dir / f"{split_name}.txt"
+        out_file.write_text(joined, encoding="utf-8")
+        stat: dict[str, Any] = {
+            "path": str(out_file),
+            "documents": len(docs),
+            "words": len(joined.split()),
+            "bytes": len(joined.encode("utf-8")),
+            "sha256": hashlib.sha256(joined.encode("utf-8")).hexdigest(),
+        }
+        if tokenizer is not None and docs:
+            stat["tokens"] = len(tokenizer.encode(joined))
+        split_stats[split_name] = stat
+
+    report: dict[str, Any] = {
+        "schema_version": 1,
+        "pipeline": "LoeLM-V1-dataset",
+        "manifest": str(manifest_path),
+        "payload_dir": str(payload_dir),
+        "seed": seed,
+        "leakage_check": "passed",
+        "splits": split_stats,
+        "accepted_documents_by_source": dict(accepted_by_source),
+        "accepted_words_by_source": dict(words_by_source),
+        "accepted_bytes_by_source": dict(bytes_by_source),
+        "rejected_reasons": dict(rejected_reasons),
+        "excluded_sources_skipped": excluded_sources_skipped,
+        "missing_payloads": missing_payloads,
+    }
+    report_path = output_dir / "dataset_report.json"
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--payload-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, default=Path("loelm/artifacts/v1/dataset"))
+    parser.add_argument("--tokenizer", type=Path, default=None,
+                        help="Optional trained BPE tokenizer JSON to count tokens per split.")
+    parser.add_argument("--seed", type=str, default="loelm-v1")
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    report = build_dataset(
+        manifest_path=args.manifest,
+        payload_dir=args.payload_dir,
+        output_dir=args.output_dir,
+        tokenizer_path=args.tokenizer,
+        seed=args.seed,
+    )
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
