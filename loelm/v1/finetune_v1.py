@@ -12,8 +12,11 @@ utilities to provide:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
+import re
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -125,6 +128,7 @@ def finetune_v1(
     val_jsonl: Path,
     checkpoint_dir: Path,
     resume_path: Path | None = None,
+    expected_resume_sha256: str | None = None,
     device_name: str = "auto",
     precision_req: str = "auto",
     micro_batch_size: int = 4,
@@ -170,6 +174,15 @@ def finetune_v1(
     start_step = 0
     best_val_loss = float("inf")
     if resume_path is not None:
+        if expected_resume_sha256 is not None:
+            norm_expected = expected_resume_sha256.strip().lower()
+            if not re.fullmatch(r"[a-f0-9]{64}", norm_expected):
+                raise ValueError("expected_resume_sha256 must be a 64-character lowercase hex SHA-256 digest.")
+            actual_sha = hashlib.sha256(resume_path.read_bytes()).hexdigest()
+            if not secrets.compare_digest(actual_sha, norm_expected):
+                raise RuntimeError(
+                    f"Resume checkpoint SHA-256 mismatch: expected {norm_expected}, got {actual_sha}."
+                )
         ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
         if "optimizer_state_dict" in ckpt:
             optimizer.load_state_dict(ckpt["optimizer_state_dict"])
@@ -280,6 +293,8 @@ def main() -> None:
     parser.add_argument("--val-jsonl", type=Path, required=True)
     parser.add_argument("--checkpoint-dir", type=Path, default=Path("loelm/artifacts/v1/sft_checkpoints"))
     parser.add_argument("--resume", type=Path, default=None)
+    parser.add_argument("--expected-resume-sha256", type=str, default=None,
+                        help="Optional expected SHA-256 hex digest to verify --resume before torch.load.")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--precision", choices=("auto", "bf16", "fp16", "fp32"), default="auto")
     parser.add_argument("--micro-batch-size", type=int, default=4)
@@ -301,6 +316,7 @@ def main() -> None:
         val_jsonl=args.val_jsonl,
         checkpoint_dir=args.checkpoint_dir,
         resume_path=args.resume,
+        expected_resume_sha256=args.expected_resume_sha256,
         device_name=args.device,
         precision_req=args.precision,
         micro_batch_size=args.micro_batch_size,
