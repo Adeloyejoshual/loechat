@@ -18,9 +18,11 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 import sys
 from collections import Counter
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +95,34 @@ def assign_split(doc_key: str, *, val_mod: int = 10, test_mod: int = 20, seed: s
     return "train"
 
 
+@contextmanager
+def _payload_reader():
+    """Reuse one packed-file descriptor for consecutive document ranges."""
+    with ExitStack() as stack:
+        current = stream = None
+
+        def read(path, row):
+            nonlocal current, stream
+            if path.suffix != ".utf8pack":
+                return path.read_bytes()
+            if not (row.get("document_id") or "").strip():
+                raise ValueError("missing_document_id")
+            try:
+                start, size = int(row["byte_offset"]), int(row["byte_length"])
+            except (KeyError, ValueError, TypeError):
+                raise ValueError("invalid_document_range") from None
+            if current != path:
+                stack.close()
+                stream = stack.enter_context(path.open("rb"))
+                current = path
+            if start < 0 or size <= 0 or start + size > os.fstat(stream.fileno()).st_size:
+                raise ValueError("invalid_document_range")
+            stream.seek(start)
+            return stream.read(size)
+
+        yield read
+
+
 def build_dataset(
     *,
     manifest_path: Path,
@@ -122,92 +152,95 @@ def build_dataset(
     excluded_sources_skipped: list[dict[str, str]] = []
     missing_payloads: list[str] = []
 
-    with manifest_path.open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle))
+    with manifest_path.open(newline="", encoding="utf-8") as handle, _payload_reader() as read_payload:
+        for row in csv.DictReader(handle):
+            dataset_name = (row.get("dataset_name") or "").strip()
+            file_name = (row.get("file_name") or "").strip()
+            source_url = (row.get("source_url") or "").strip()
+            lang = (row.get("language_code") or "").strip().lower()
+            rights = (row.get("rights_review_status") or "").strip().lower()
+            expected_sha = (row.get("content_sha256") or "").strip().lower()
 
-    for row in rows:
-        dataset_name = (row.get("dataset_name") or "").strip()
-        file_name = (row.get("file_name") or "").strip()
-        source_url = (row.get("source_url") or "").strip()
-        lang = (row.get("language_code") or "").strip().lower()
-        rights = (row.get("rights_review_status") or "").strip().lower()
-        expected_sha = (row.get("content_sha256") or "").strip().lower()
-
-        if not dataset_name or not file_name:
-            rejected_reasons["missing_source_identity"] += 1
-            continue
-
-        if not source_url:
-            rejected_reasons["missing_source_provenance"] += 1
-            continue
-
-        # Hard exclusion: Taskmaster and other explicitly excluded sources.
-        match = is_excluded_source(f"{dataset_name} {file_name} {source_url}")
-        if match is not None:
-            excluded_sources_skipped.append({"dataset_name": dataset_name, "file_name": file_name, "reason": f"excluded_source:{match}"})
-            rejected_reasons[f"excluded_source:{match}"] += 1
-            continue
-
-        if rights != "approved":
-            rejected_reasons[f"rights_not_approved:{rights or 'missing'}"] += 1
-            continue
-
-        if lang != "en":
-            rejected_reasons[f"non_english:{lang or 'missing'}"] += 1
-            continue
-
-        if not expected_sha:
-            rejected_reasons["missing_sha256"] += 1
-            continue
-
-        if not _SHA256_RE.match(expected_sha):
-            rejected_reasons["invalid_sha256_format"] += 1
-            continue
-
-        payload_path = payload_dir / file_name
-        if not payload_path.is_file():
-            missing_payloads.append(file_name)
-            rejected_reasons["missing_payload"] += 1
-            continue
-
-        reject_evaluation_training_input(payload_path, "LoeLM V1 dataset payload")
-        raw_bytes = payload_path.read_bytes()
-        actual_sha = hashlib.sha256(raw_bytes).hexdigest()
-        if actual_sha != expected_sha:
-            rejected_reasons["sha256_mismatch"] += 1
-            continue
-
-        try:
-            text = raw_bytes.decode("utf-8")
-        except UnicodeDecodeError:
-            rejected_reasons["invalid_utf8"] += 1
-            continue
-
-        # Assign one split per original source document so paragraphs from the
-        # same source file never cross train / validation / test boundaries.
-        source_doc_id = (row.get("document_id") or f"{dataset_name}:{file_name}").strip()
-        split_name = assign_split(source_doc_id, seed=seed)
-
-        # Split large source files into paragraph/document blocks for dedup & quality filtering.
-        blocks = [b.strip() for b in re.split(r"\n{2,}", text) if b.strip()]
-        for block in blocks:
-            reason = is_low_quality_document(block)
-            if reason is not None:
-                rejected_reasons[reason] += 1
+            if not dataset_name or not file_name:
+                rejected_reasons["missing_source_identity"] += 1
                 continue
 
-            doc_hash = sha256_text(normalize_for_hash(block))
-            if doc_hash in seen_hashes:
-                rejected_reasons["duplicate_document"] += 1
+            if not source_url:
+                rejected_reasons["missing_source_provenance"] += 1
                 continue
-            seen_hashes.add(doc_hash)
 
-            splits[split_name].append(block)
-            split_hashes[split_name].add(doc_hash)
-            split_source_docs[split_name].add(source_doc_id)
-            accepted_by_source[dataset_name] += 1
-            words_by_source[dataset_name] += len(block.split())
-            bytes_by_source[dataset_name] += len(block.encode("utf-8"))
+            # Hard exclusion: Taskmaster and other explicitly excluded sources.
+            match = is_excluded_source(f"{dataset_name} {file_name} {source_url}")
+            if match is not None:
+                excluded_sources_skipped.append({"dataset_name": dataset_name, "file_name": file_name, "reason": f"excluded_source:{match}"})
+                rejected_reasons[f"excluded_source:{match}"] += 1
+                continue
+
+            if rights != "approved":
+                rejected_reasons[f"rights_not_approved:{rights or 'missing'}"] += 1
+                continue
+
+            if lang != "en":
+                rejected_reasons[f"non_english:{lang or 'missing'}"] += 1
+                continue
+
+            if not expected_sha:
+                rejected_reasons["missing_sha256"] += 1
+                continue
+
+            if not _SHA256_RE.match(expected_sha):
+                rejected_reasons["invalid_sha256_format"] += 1
+                continue
+
+            payload_path = payload_dir / file_name
+            if not payload_path.is_file():
+                missing_payloads.append(file_name)
+                rejected_reasons["missing_payload"] += 1
+                continue
+
+            reject_evaluation_training_input(payload_path, "LoeLM V1 dataset payload")
+            reject_experimental_training_input(payload_path, "LoeLM V1 dataset payload")
+            try:
+                raw_bytes = read_payload(payload_path, row)
+            except ValueError as exc:
+                rejected_reasons[str(exc)] += 1
+                continue
+            actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+            if actual_sha != expected_sha:
+                rejected_reasons["sha256_mismatch"] += 1
+                continue
+
+            try:
+                text = raw_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                rejected_reasons["invalid_utf8"] += 1
+                continue
+
+            # Assign one split per original source document so paragraphs from the
+            # same source file never cross train / validation / test boundaries.
+            source_doc_id = (row.get("document_id") or f"{dataset_name}:{file_name}").strip()
+            split_name = assign_split(source_doc_id, seed=seed)
+
+            # Split large source files into paragraph/document blocks for dedup & quality filtering.
+            blocks = [b.strip() for b in re.split(r"\n{2,}", text) if b.strip()]
+            for block in blocks:
+                reason = is_low_quality_document(block)
+                if reason is not None:
+                    rejected_reasons[reason] += 1
+                    continue
+
+                doc_hash = sha256_text(normalize_for_hash(block))
+                if doc_hash in seen_hashes:
+                    rejected_reasons["duplicate_document"] += 1
+                    continue
+                seen_hashes.add(doc_hash)
+
+                splits[split_name].append(block)
+                split_hashes[split_name].add(doc_hash)
+                split_source_docs[split_name].add(source_doc_id)
+                accepted_by_source[dataset_name] += 1
+                words_by_source[dataset_name] += len(block.split())
+                bytes_by_source[dataset_name] += len(block.encode("utf-8"))
 
     # Verify zero cross-split leakage (both source-document IDs and text hashes).
     train_val = split_hashes["train"] & split_hashes["validation"]

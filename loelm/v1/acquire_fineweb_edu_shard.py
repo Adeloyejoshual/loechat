@@ -9,12 +9,15 @@ status as pending_local_extraction.
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
 import sys
+import tempfile
 import urllib.request
 from collections import Counter
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -62,73 +65,67 @@ def download_atomic(url: str, destination: Path) -> None:
         raise
 
 
-def extract_from_parquet(
-    parquet_path: Path,
-    out_txt: Path,
-    *,
-    max_docs: int | None = None,
-    pq_module: Any | None = None,
-) -> dict[str, Any]:
-    """Validate Parquet schema and extract filtered UTF-8 documents."""
+DATASET = "fineweb-edu-sample-10bt-shard-000"
+BATCH_SIZE = 128
+MANIFEST_FIELDS = ("dataset_name", "file_name", "document_id", "byte_offset", "byte_length",
+                   "language_code", "rights_review_status", "content_sha256", "source_url",
+                   "source_revision", "archive_url", "remote_archive_sha256", "parquet_row", "dataset_license")
+
+
+def extract_from_parquet(parquet_path: Path, pack: Path, manifest: Path, *, archive_sha: str,
+                         max_docs: int | None, pq_module: Any | None) -> dict[str, Any]:
+    """Write one pending manifest row per accepted page; no whole-shard table."""
     if pq_module is None:
         try:
             import pyarrow.parquet as pq_module
         except ImportError as exc:
             raise SystemExit("Install pyarrow first: pip install pyarrow") from exc
 
-    pf = pq_module.ParquetFile(parquet_path)
-    col_names = set(pf.schema_arrow.names)
-    if "text" not in col_names:
-        raise ValueError(f"Parquet file is missing required 'text' column. Found: {sorted(col_names)}")
-
-    has_language = "language" in col_names
-    cols_to_read = ["text", "language"] if has_language else ["text"]
-    table = pq_module.read_table(parquet_path, columns=cols_to_read)
-
     languages: Counter[str] = Counter()
     rejected: Counter[str] = Counter()
     samples: list[str] = []
-    kept = 0
-    total = 0
+    kept = total = 0
+    with pq_module.ParquetFile(parquet_path) as pf:
+        names = pf.schema_arrow.names
+        if "text" not in names:
+            raise ValueError(f"Parquet file is missing required 'text' column. Found: {names}")
+        columns = [c for c in ("text", "language", "id", "url") if c in names]
+        batches = pf.iter_batches(batch_size=min(BATCH_SIZE, max_docs or BATCH_SIZE), columns=columns)
+        records = (row for batch in batches for row in batch.to_pylist())
+        with pack.open("wb") as payload, manifest.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=MANIFEST_FIELDS)
+            writer.writeheader()
+            for row_number, row in enumerate(islice(records, max_docs)):
+                total += 1
+                raw = row["text"]
+                if not isinstance(raw, str) or not raw.strip():
+                    rejected["empty_or_non_string_text"] += 1
+                    continue
+                text = raw.strip()
+                lang = str(row.get("language") or "").strip() or ("unknown" if "language" in names else "missing_column")
+                languages[lang] += 1
+                reason = is_low_quality_document(text)
+                if reason is not None:
+                    rejected[reason] += 1
+                    continue
 
-    tmp_txt = out_txt.with_suffix(out_txt.suffix + ".tmp")
-    with tmp_txt.open("w", encoding="utf-8") as out:
-        for row_idx in range(table.num_rows):
-            if max_docs is not None and total >= max_docs:
-                break
-            total += 1
-            raw_text = table["text"][row_idx].as_py()
-            if not isinstance(raw_text, str) or not raw_text.strip():
-                rejected["empty_or_non_string_text"] += 1
-                continue
-            text = raw_text.strip()
-            if has_language:
-                raw_lang = table["language"][row_idx].as_py()
-                lang = str(raw_lang).strip() if raw_lang is not None and str(raw_lang).strip() else "unknown"
-            else:
-                lang = "missing_column"
-            languages[lang] += 1
-
-            reason = is_low_quality_document(text)
-            if reason is not None:
-                rejected[reason] += 1
-                continue
-
-            out.write(text + "\n\n")
-            kept += 1
-            if len(samples) < 3:
-                samples.append(text[:300])
-
-    os.replace(tmp_txt, out_txt)
-    return {
-        "total_documents_read": total,
-        "kept_documents": kept,
-        "language_distribution": dict(languages),
-        "rejected_reasons": dict(rejected),
-        "representative_samples": samples,
-        "extracted_txt_sha256": sha256_file(out_txt),
-        "extracted_txt_bytes": out_txt.stat().st_size,
-    }
+                data = text.encode("utf-8")
+                upstream_id = str(row.get("id") or "").strip()
+                key = f"id:{upstream_id}" if upstream_id else f"{PINNED_REVISION}:{PINNED_PATH}:row:{row_number}"
+                writer.writerow(dict(dataset_name=DATASET, file_name=pack.name, document_id=f"fineweb-edu:{key}",
+                                     byte_offset=payload.tell(), byte_length=len(data), language_code=lang,
+                                     rights_review_status="pending_local_extraction",
+                                     content_sha256=hashlib.sha256(data).hexdigest(), source_url=row.get("url") or PINNED_URL,
+                                     source_revision=PINNED_REVISION, archive_url=PINNED_URL,
+                                     remote_archive_sha256=archive_sha, parquet_row=row_number, dataset_license="ODC-By-1.0"))
+                payload.write(data)
+                kept += 1
+                if len(samples) < 3:
+                    samples.append(text[:300])
+    return {"total_documents_read": total, "kept_documents": kept,
+            "language_distribution": dict(languages), "rejected_reasons": dict(rejected),
+            "representative_samples": samples, "payload_sha256": sha256_file(pack),
+            "payload_bytes": pack.stat().st_size}
 
 
 def acquire_shard(
@@ -140,6 +137,8 @@ def acquire_shard(
     allow_temp_for_tests: bool = False,
     pq_module: Any | None = None,
 ) -> dict[str, Any]:
+    if max_docs is not None and max_docs <= 0:
+        raise ValueError("--max-docs must be positive")
     resolved_dir = ensure_outside_repo(drive_dir, allow_temp_for_tests=allow_temp_for_tests)
     raw_dir = resolved_dir / "raw_payloads"
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -147,13 +146,12 @@ def acquire_shard(
     parquet_path = raw_dir / "000_00000.parquet"
     is_partial = max_docs is not None
     stem = f"fineweb_edu_000_00000_sample_{max_docs}" if is_partial else "fineweb_edu_000_00000"
-    out_txt = raw_dir / f"{stem}.txt"
+    pack = raw_dir / f"{stem}.utf8pack"
+    manifest = raw_dir / f"{stem}_documents.csv"
     report_path = raw_dir / f"{stem}_acquisition_report.json"
 
-    if not overwrite and (out_txt.exists() or report_path.exists()):
-        raise FileExistsError(
-            f"Refusing to overwrite existing output ({out_txt} or {report_path}). Pass --overwrite explicitly."
-        )
+    if not overwrite and any(p.exists() for p in (pack, manifest, report_path)):
+        raise FileExistsError("Refusing to overwrite existing outputs. Pass --overwrite explicitly.")
 
     if not parquet_path.is_file():
         print(f"Downloading {PINNED_URL} -> {parquet_path}")
@@ -165,20 +163,18 @@ def acquire_shard(
             f"Remote archive SHA-256 mismatch: expected {expected_sha256}, got {actual_remote_sha}"
         )
 
-    stats = extract_from_parquet(parquet_path, out_txt, max_docs=max_docs, pq_module=pq_module)
-    report: dict[str, Any] = {
-        "dataset_name": "fineweb-edu-sample-10bt-shard-000",
-        "is_partial_test": is_partial,
-        "max_docs": max_docs,
-        "source_url": PINNED_URL,
-        "source_revision": PINNED_REVISION,
-        "remote_archive_sha256": actual_remote_sha,
-        "remote_archive_bytes": parquet_path.stat().st_size,
-        "extracted_txt_path": str(out_txt),
-        **stats,
-        "rights_review_status": "pending_local_extraction",
-    }
-    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    with tempfile.TemporaryDirectory(dir=raw_dir) as tmp:
+        stage = Path(tmp)
+        stats = extract_from_parquet(parquet_path, stage / pack.name, stage / manifest.name,
+                                     archive_sha=actual_remote_sha, max_docs=max_docs, pq_module=pq_module)
+        report = {"dataset_name": DATASET, "is_partial_test": is_partial, "max_docs": max_docs,
+                  "source_url": PINNED_URL, "source_revision": PINNED_REVISION,
+                  "remote_archive_sha256": actual_remote_sha, "remote_archive_bytes": parquet_path.stat().st_size,
+                  "payload_path": str(pack), "document_manifest_path": str(manifest), **stats,
+                  "rights_review_status": "pending_local_extraction"}
+        (stage / report_path.name).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        for dest in (pack, manifest, report_path):
+            os.replace(stage / dest.name, dest)
     return report
 
 

@@ -88,3 +88,28 @@ All unverified sources remain `pending_local_extraction` in `loelm/v1/dataset_ma
 - Revision: `20b2c9f0d743a587e1be1cc836d0ea084fd662d4`
 - Remote SHA-256: `b1ba7b2ce4cb5ea6ef42dca40263eabb85f37700d01693a68e9b30a31d78e871`
 - Size: `2.15 GB` (single shard, sufficient usable tokens for LoeLM V1 ~10M params).
+
+
+### Acquisition-only pilot (no training)
+On private Colab/Drive, with `pyarrow` installed, run
+`python loelm/v1/acquire_fineweb_edu_shard.py --drive-dir /content/drive/MyDrive/loelm_v1 --max-docs 500`.
+This **downloads and verifies the entire pinned archive** if not already cached,
+then streams selected columns in batches of at most 128 rows. The cap counts input
+rows, including rejects, not accepted documents. It does not limit bytes per page.
+
+Under `raw_payloads/`, the pilot writes `*_sample_500.utf8pack` (concatenated page
+bytes), `*_sample_500_documents.csv` (document boundaries and provenance), and an
+acquisition report. Keep all three private; the report contains excerpts. Full
+runs use different filenames. Each pending CSV row identifies a page by FineWeb
+ID when available or by pinned revision, shard and zero-based Parquet row. Its
+`byte_offset`, `byte_length`, and `content_sha256` describe the **exact UTF-8
+page bytes**, not a paragraph or the whole pack. `source_url` records the page
+URL when present; `archive_url` and `parquet_row` locate the original record.
+
+Review individual pages, underlying rights and language before making a separate
+reviewed manifest. Missing language is not inferred to be English. The FineWeb
+row in the catalog template is **not** a training manifest. Pass the reviewed
+CSV to `prepare_dataset_v1.py --manifest ... --payload-dir .../raw_payloads`.
+Do not concatenate pages into a single manifest document. The builder checks
+the hash of each approved page before splitting its paragraphs. Acquisition is
+batched; full dataset preparation still retains accepted split text in memory.
