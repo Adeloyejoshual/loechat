@@ -130,3 +130,14 @@ page. For eligible rows document the review basis in `page_rights_evidence` and
 explicitly approve **both** `page_rights_review_status` and `rights_review_status`.
 Leave all unresolved pages pending. Keep the reviewed manifest private and
 independently record the preparation report digest before training.
+
+The `page_rights_evidence` CSV cell must contain a JSON object with three string
+fields: `review_ref` (e.g. `review:editorial/R-1042`), `document_id`, and
+`content_sha256` (the lowercase digest). The latter two must match the page row.
+The reference names a register and entry (letters, digits, `.`, `_`, `-`);
+keep that accessible record separately with the reviewer, permission/basis and
+the exact page it covers. A licence label or free-text assertion is not a record.
+The builder validates the locator and binding; it cannot establish that a
+permission is legally sufficient or that a record exists. That remains the
+human reviewer's responsibility. Pin the reviewed CSV before placing it on Drive;
+the notebook requires that pin and records the reviewed builder's report digest.
