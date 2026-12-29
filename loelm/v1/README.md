@@ -27,9 +27,24 @@ runners load tensors and built-in training state with `weights_only=True`; they
 never fall back to unrestricted pickle. This is not a sandbox or a size limit.
 For Drive resumes, pass `--resume PATH --expected-resume-sha256 HEX` using a
 digest recorded independently when the checkpoint was trusted. Pinned loads use
-local temporary disk space about the size of the checkpoint. Without a digest,
-resume is compatible with earlier workflows but does **not** verify integrity.
-The digest option applies only to `--resume`, not the initial SFT base model.
+local temporary disk space about the size of the checkpoint. The notebook asks for an explicit mode and pin; the CLI also refuses unpinned
+checkpoint reads under the standard `/content/drive` mount. For fresh SFT use
+`--base-checkpoint PATH --expected-base-sha256 HEX`. Unpinned trusted-local CLI
+loads remain compatible but do **not** verify integrity. Pin inputs on custom mounts too.
+
+Use the notebook from an independently reviewed revision including these changes.
+Enter that full commit ID when prompted. The notebook clones a fresh local checkout
+and checks HEAD and cleanliness before dependency installation, tests and training.
+Do not obtain the expected digest by hashing a suspect Drive file or a sidecar on
+the same shared Drive. Record it separately when the checkpoint is known good.
+
+Exact SFT resume needs a complete V1 SFT payload, compatible device/scaler state,
+the original data and the same run settings (the LR schedule is recomputed from
+step and CLI settings). A weights-only model is a fresh start, not a resume.
+Checkpoint writes use a unique private file in the output directory, flush and
+replace the destination atomically on filesystems supporting `os.replace`. Keep
+that directory private and single-writer. A hard runtime kill can leave a temporary
+file; Python exception cleanup cannot run after process death.
 
 ## Execution Order
 ```bash
@@ -48,7 +63,7 @@ python loelm/v1/train_tokenizer_v1.py \
   --output /content/drive/MyDrive/loelm_v1/tokenizer/tokenizer-8192.json \
   --vocab-size 8192
 
-# 4. Pretrain on GPU (add --resume .../latest.pt after Colab disconnect)
+# 4. Pretrain (to resume: add --resume PATH --expected-resume-sha256 "$TRUSTED_RESUME_SHA256")
 python loelm/v1/train_v1.py \
   --train-text /content/drive/MyDrive/loelm_v1/dataset/train.txt \
   --val-text /content/drive/MyDrive/loelm_v1/dataset/validation.txt \
@@ -61,9 +76,9 @@ python loelm/v1/prepare_sft_dataset_v1.py \
   --input /content/drive/MyDrive/loelm_v1/raw_sft.jsonl \
   --output-dir /content/drive/MyDrive/loelm_v1/sft_dataset
 
-# 6. Supervised fine-tuning (add --resume .../latest_sft.pt after Colab disconnect)
+# 6. Fresh SFT (for resume, replace the two base flags with the two resume flags)
 python loelm/v1/finetune_v1.py \
-  --base-checkpoint /content/drive/MyDrive/loelm_v1/checkpoints/best.pt \
+  --base-checkpoint /content/drive/MyDrive/loelm_v1/checkpoints/best.pt --expected-base-sha256 "$TRUSTED_BASE_SHA256" \
   --train-jsonl /content/drive/MyDrive/loelm_v1/sft_dataset/sft_train.jsonl \
   --val-jsonl /content/drive/MyDrive/loelm_v1/sft_dataset/sft_validation.jsonl \
   --checkpoint-dir /content/drive/MyDrive/loelm_v1/sft_checkpoints \

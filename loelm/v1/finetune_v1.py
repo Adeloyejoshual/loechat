@@ -12,6 +12,7 @@ utilities to provide:
 from __future__ import annotations
 
 import argparse
+from dataclasses import fields
 import json
 import random
 import sys
@@ -119,14 +120,81 @@ def _eval_sft(
     return total_weighted_loss / total_supervised_tokens
 
 
+def _validate_resume(ckpt: dict[str, Any], *, device: torch.device, use_scaler: bool, max_steps: int) -> None:
+    required = {"model_type", "model_name", "stage", "config", "model_state_dict",
+                "tokenizer_config", "optimizer_state_dict", "step", "best_val_loss",
+                "last_train_loss", "rng_state_python", "rng_state_torch",
+                "rng_state_cuda", "scaler_state_dict"}
+    missing = sorted(required - ckpt.keys())
+    if missing:
+        raise ValueError(f"Incomplete SFT resume; missing fields: {', '.join(missing)}")
+    if (ckpt["model_type"], ckpt["model_name"], ckpt["stage"]) != ("LoeLM", LOELM_V1_NAME, "sft"):
+        raise ValueError("--resume requires a LoeLM V1 SFT checkpoint; use --base-checkpoint for a fresh start.")
+    if type(ckpt["step"]) is not int or not 0 <= ckpt["step"] <= max_steps:
+        raise ValueError("Invalid SFT resume step for the requested max_steps.")
+    for key in ("best_val_loss", "last_train_loss"):
+        if type(ckpt[key]) not in (float, int) or not ckpt[key] >= 0:
+            raise ValueError(f"Invalid SFT resume {key}.")
+    if not isinstance(ckpt["config"], dict) or any(f.name not in ckpt["config"] for f in fields(LoeLMConfig)):
+        raise ValueError("Incomplete SFT model config.")
+    tok = ckpt["tokenizer_config"]
+    if not isinstance(tok, dict) or tok.get("type") not in ("bpe", "byte"):
+        raise ValueError("Invalid SFT resume tokenizer_config.")
+    try:
+        random.Random().setstate(ckpt["rng_state_python"])
+        torch.Generator().set_state(ckpt["rng_state_torch"])
+    except (TypeError, ValueError, RuntimeError, IndexError) as exc:
+        raise ValueError("Invalid SFT resume Python or Torch RNG state.") from exc
+    cuda = ckpt["rng_state_cuda"]
+    if device.type == "cuda" or cuda is not None:
+        if not (isinstance(cuda, list) and cuda and len(cuda) == torch.cuda.device_count()
+                and all(isinstance(t, torch.Tensor) and t.dtype == torch.uint8 and t.ndim == 1 for t in cuda)):
+            raise ValueError("Incompatible SFT resume CUDA RNG state or device count.")
+        try:
+            for index, state in enumerate(cuda):
+                torch.Generator(device=f"cuda:{index}").set_state(state)
+        except RuntimeError as exc:
+            raise ValueError("Invalid SFT resume CUDA RNG state.") from exc
+    scaler = ckpt["scaler_state_dict"]
+    if (use_scaler and not isinstance(scaler, dict)) or (not use_scaler and scaler is not None):
+        raise ValueError("Incompatible SFT resume precision/scaler state.")
+
+
+def _restore_adamw(optimizer: torch.optim.AdamW, state: dict[str, Any], step: int) -> None:
+    # load_state_dict checks group lengths, but permits missing parameter moments.
+    try:
+        groups = state["param_groups"]
+        if len(groups) != 1 or not {"params", "lr", "betas", "eps", "weight_decay", "amsgrad"} <= groups[0].keys():
+            raise ValueError("invalid AdamW parameter group")
+        ids = groups[0]["params"]
+        params = optimizer.param_groups[0]["params"]
+        if list(ids) != list(range(len(params))):
+            raise ValueError("incompatible AdamW parameter count")
+        slots = state["state"]
+        if (step or slots) and set(slots) != set(ids):
+            raise ValueError("missing AdamW parameter state")
+        for idx, param in zip(ids, params):
+            if idx in slots:
+                moment = slots[idx]
+                for key in ("exp_avg", "exp_avg_sq"):
+                    if moment[key].shape != param.shape or moment[key].dtype != param.dtype:
+                        raise ValueError(f"incompatible AdamW {key}")
+                if not isinstance(moment["step"], torch.Tensor) or moment["step"].numel() != 1:
+                    raise ValueError("invalid AdamW step")
+        optimizer.load_state_dict(state)
+    except (KeyError, TypeError, IndexError, ValueError, RuntimeError, AttributeError) as exc:
+        raise ValueError(f"Invalid SFT resume optimizer_state_dict: {exc}") from exc
+
+
 def finetune_v1(
     *,
-    base_checkpoint: Path,
+    base_checkpoint: Path | None = None,
     train_jsonl: Path,
     val_jsonl: Path,
     checkpoint_dir: Path,
     resume_path: Path | None = None,
     expected_resume_sha256: str | None = None,
+    expected_base_sha256: str | None = None,
     device_name: str = "auto",
     precision_req: str = "auto",
     micro_batch_size: int = 4,
@@ -144,6 +212,8 @@ def finetune_v1(
 ) -> dict[str, Any]:
     if expected_resume_sha256 is not None and resume_path is None:
         raise ValueError("--expected-resume-sha256 requires --resume.")
+    if resume_path is not None and expected_base_sha256 is not None:
+        raise ValueError("--expected-base-sha256 cannot be used with --resume.")
     reject_evaluation_training_input(train_jsonl, "LoeLM V1 SFT train data")
     reject_experimental_training_input(train_jsonl, "LoeLM V1 SFT train data")
     reject_evaluation_training_input(val_jsonl, "LoeLM V1 SFT val data")
@@ -155,15 +225,29 @@ def finetune_v1(
     set_seed(seed)
 
     load_path = resume_path if resume_path is not None else base_checkpoint
+    if load_path is None:
+        raise ValueError("Specify --base-checkpoint for a fresh start or --resume to continue SFT.")
     if not load_path.is_file():
         raise FileNotFoundError(f"Checkpoint not found: {load_path}")
 
-    ckpt = load_training_checkpoint(load_path, expected_resume_sha256)
+    ckpt = load_training_checkpoint(load_path, expected_resume_sha256 if resume_path else expected_base_sha256)
+    use_scaler = device.type == "cuda" and precision == "fp16"
+    if resume_path is not None:
+        _validate_resume(ckpt, device=device, use_scaler=use_scaler, max_steps=max_steps)
     if ckpt.get("model_type") != "LoeLM":
         raise ValueError("The checkpoint is not a LoeLM checkpoint")
-    tokenizer = tokenizer_from_config(ckpt.get("tokenizer_config"))
-    model = LoeLM(LoeLMConfig(**ckpt["config"]))
-    model.load_state_dict(ckpt["model_state_dict"])
+    try:
+        tokenizer = tokenizer_from_config(ckpt.get("tokenizer_config"))
+    except Exception as exc:
+        raise ValueError("Invalid checkpoint tokenizer_config.") from exc
+    model_config = LoeLMConfig(**ckpt["config"])
+    if tokenizer.vocab_size != model_config.vocab_size:
+        raise ValueError("Checkpoint tokenizer and model vocabulary sizes do not match.")
+    model = LoeLM(model_config)
+    try:
+        model.load_state_dict(ckpt["model_state_dict"])
+    except (KeyError, RuntimeError, TypeError) as exc:
+        raise ValueError(f"Incompatible checkpoint model_state_dict: {exc}") from exc
     model = model.to(device)
     seq_len = model.config.max_sequence_length
 
@@ -173,23 +257,24 @@ def finetune_v1(
     val_encoded = [encode_instruction(r["prompt"], r["response"], tokenizer, seq_len) for r in val_rows]
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=weight_decay)
-    use_scaler = device.type == "cuda" and precision == "fp16"
     scaler = torch.amp.GradScaler("cuda", enabled=use_scaler) if use_scaler else None
 
     start_step = 0
     best_val_loss = float("inf")
+    last_loss = 0.0
     if resume_path is not None:
-        if "optimizer_state_dict" in ckpt:
-            optimizer.load_state_dict(ckpt["optimizer_state_dict"])
-        if scaler is not None and ckpt.get("scaler_state_dict") is not None:
-            scaler.load_state_dict(ckpt["scaler_state_dict"])
-        start_step = int(ckpt.get("step", 0))
-        best_val_loss = float(ckpt.get("best_val_loss", float("inf")))
-        if ckpt.get("rng_state_python") is not None:
-            random.setstate(ckpt["rng_state_python"])
-        if ckpt.get("rng_state_torch") is not None:
-            torch.set_rng_state(ckpt["rng_state_torch"])
-        if torch.cuda.is_available() and ckpt.get("rng_state_cuda") is not None:
+        start_step = ckpt["step"]
+        best_val_loss = ckpt["best_val_loss"]
+        last_loss = ckpt["last_train_loss"]
+        _restore_adamw(optimizer, ckpt["optimizer_state_dict"], start_step)
+        if scaler is not None:
+            try:
+                scaler.load_state_dict(ckpt["scaler_state_dict"])
+            except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+                raise ValueError("Invalid SFT resume scaler_state_dict.") from exc
+        random.setstate(ckpt["rng_state_python"])
+        torch.set_rng_state(ckpt["rng_state_torch"])
+        if ckpt["rng_state_cuda"] is not None:
             torch.cuda.set_rng_state_all(ckpt["rng_state_cuda"])
 
     del ckpt
@@ -200,7 +285,6 @@ def finetune_v1(
     metrics_path = checkpoint_dir / "sft_metrics.jsonl"
 
     model.train()
-    last_loss = 0.0
     t0 = time.perf_counter()
 
     for step in range(start_step, max_steps):
@@ -285,13 +369,14 @@ def finetune_v1(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base-checkpoint", type=Path, required=True)
+    parser.add_argument("--base-checkpoint", type=Path)
+    parser.add_argument("--expected-base-sha256", help="Trusted digest for the initial SFT base checkpoint.")
     parser.add_argument("--train-jsonl", type=Path, required=True)
     parser.add_argument("--val-jsonl", type=Path, required=True)
     parser.add_argument("--checkpoint-dir", type=Path, default=Path("loelm/artifacts/v1/sft_checkpoints"))
     parser.add_argument("--resume", type=Path, default=None)
     parser.add_argument("--expected-resume-sha256", type=str, default=None,
-                        help="Optional expected SHA-256 hex digest to verify --resume before torch.load.")
+                        help="Expected SHA-256 for --resume (required on Colab Drive).")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--precision", choices=("auto", "bf16", "fp16", "fp32"), default="auto")
     parser.add_argument("--micro-batch-size", type=int, default=4)
@@ -309,6 +394,7 @@ def main() -> None:
     args = parser.parse_args()
     print(json.dumps(finetune_v1(
         base_checkpoint=args.base_checkpoint,
+        expected_base_sha256=args.expected_base_sha256,
         train_jsonl=args.train_jsonl,
         val_jsonl=args.val_jsonl,
         checkpoint_dir=args.checkpoint_dir,
