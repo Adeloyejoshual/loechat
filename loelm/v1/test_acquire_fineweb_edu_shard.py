@@ -42,7 +42,7 @@ class _FakeParquetFile:
             if self.batch_limit is not None and start >= self.batch_limit:
                 raise AssertionError("requested a batch beyond row cap")
             rows = [dict(zip(columns, vals)) for vals in zip(*(self.data[k][start:start+batch_size] for k in columns))]
-            yield types.SimpleNamespace(to_pylist=lambda: rows)
+            yield types.SimpleNamespace(num_rows=len(rows), to_pylist=lambda: rows)
 
 
 def _fake_pq(data, batch_limit=None):
@@ -162,9 +162,9 @@ class TestAcquireFineWebEduShard(unittest.TestCase):
                 for n, row in enumerate(rows):
                     self.assertEqual(row["source_url"], f"https://example.org/{n}")
                     self.assertEqual(row["parquet_row"], str(n))
-                    w.writerow(dict(row, rights_review_status="approved"))
+                    w.writerow(dict(row, rights_review_status="approved", page_rights_review_status="approved", page_rights_evidence="self-authored fixture"))
                 for change in (dict(byte_length="-1"), dict(document_id=""), dict(content_sha256="0" * 64)):
-                    w.writerow({**rows[0], "rights_review_status": "approved", **change})
+                    w.writerow({**rows[0], "rights_review_status": "approved", "page_rights_review_status": "approved", "page_rights_evidence": "self-authored fixture", **change})
             result = build_dataset(manifest_path=reviewed, **args)
             self.assertEqual(result["rejected_reasons"], {"invalid_document_range": 1, "missing_document_id": 1, "sha256_mismatch": 1})
             splits = {s: set(Path(stat["path"]).read_text().strip().split("\n\n")) for s,stat in result["splits"].items()}

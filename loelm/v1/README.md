@@ -46,6 +46,16 @@ replace the destination atomically on filesystems supporting `os.replace`. Keep
 that directory private and single-writer. A hard runtime kill can leave a temporary
 file; Python exception cleanup cannot run after process death.
 
+## Trust the preparation output, not an arbitrary text file
+Prepare from a reviewed manifest under your control. Review the builder report
+(including rejected sources, accepted counts and leakage result); independently
+retain its printed SHA-256 in your run record. Only the schema-2 V1 report from
+this builder is accepted. Re-prepare older datasets. V1 tokenizer fitting and
+pretraining require `--expected-report-sha256` from that record, with `train.txt`
+and `validation.txt` beside the same `dataset_report.json`. Do not compute the
+expected digest from an untrusted copy at load time. Neither a hash nor the
+builder adjudicates underlying copyright; the review decision is human.
+
 ## Execution Order
 ```bash
 # 1. CPU smoke & integration tests
@@ -59,12 +69,14 @@ python loelm/v1/prepare_dataset_v1.py \
 
 # 3. Train BPE tokenizer on train.txt ONLY
 python loelm/v1/train_tokenizer_v1.py \
+  --expected-report-sha256 "$TRUSTED_REPORT_SHA256" \
   --train-text /content/drive/MyDrive/loelm_v1/dataset/train.txt \
   --output /content/drive/MyDrive/loelm_v1/tokenizer/tokenizer-8192.json \
   --vocab-size 8192
 
 # 4. Pretrain (to resume: add --resume PATH --expected-resume-sha256 "$TRUSTED_RESUME_SHA256")
 python loelm/v1/train_v1.py \
+  --expected-report-sha256 "$TRUSTED_REPORT_SHA256" \
   --train-text /content/drive/MyDrive/loelm_v1/dataset/train.txt \
   --val-text /content/drive/MyDrive/loelm_v1/dataset/validation.txt \
   --tokenizer /content/drive/MyDrive/loelm_v1/tokenizer/tokenizer-8192.json \

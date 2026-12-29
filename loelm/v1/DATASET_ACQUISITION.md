@@ -97,14 +97,14 @@ This **downloads and verifies the entire pinned archive** if not already cached,
 then streams selected columns in batches of at most 128 rows. The cap counts input
 rows, including rejects, not accepted documents. It does not limit bytes per page.
 
-Under `raw_payloads/`, the pilot writes `*_sample_500.utf8pack` (concatenated page
+In a unique immutable generation under `raw_payloads/`, the pilot writes `*_sample_500.utf8pack` (concatenated page
 bytes), `*_sample_500_documents.csv` (document boundaries and provenance), and an
 acquisition report. Keep all three private; the report contains excerpts. Full
 runs use different filenames. Each pending CSV row identifies a page by FineWeb
 ID when available or by pinned revision, shard and zero-based Parquet row. Its
 `byte_offset`, `byte_length`, and `content_sha256` describe the **exact UTF-8
 page bytes**, not a paragraph or the whole pack. `source_url` records the page
-URL when present; `archive_url` and `parquet_row` locate the original record.
+URL when present (otherwise blank and not eligible for approval); `archive_url` and `parquet_row` locate the original record.
 
 Review individual pages, underlying rights and language before making a separate
 reviewed manifest. Missing language is not inferred to be English. The FineWeb
@@ -113,3 +113,20 @@ CSV to `prepare_dataset_v1.py --manifest ... --payload-dir .../raw_payloads`.
 Do not concatenate pages into a single manifest document. The builder checks
 the hash of each approved page before splitting its paragraphs. Acquisition is
 batched; full dataset preparation still retains accepted split text in memory.
+
+Read the stable `*_acquisition_report.json` as the publication pointer: its
+`payload_path` and `document_manifest_path` refer to the **same generation**.
+Never discover generations by globbing or reading staging directories. An
+overwrite switches the pointer by one atomic same-filesystem replace and leaves
+old generations available for existing readers. Use private single-writer
+storage with atomic rename semantics. After a hard stop, only remove abandoned
+staging/unreferenced generations once no reader or reviewed manifest needs them.
+A bad pre-existing archive is removed with a hash error; retry to download anew.
+
+For review, copy the generated CSV, keep `file_name` relative to `raw_payloads`,
+and retain the licence, pinned archive revision/URL/hash, row, original page URL,
+page ID, byte range and page hash. Database licensing is not approval of the
+page. For eligible rows document the review basis in `page_rights_evidence` and
+explicitly approve **both** `page_rights_review_status` and `rights_review_status`.
+Leave all unresolved pages pending. Keep the reviewed manifest private and
+independently record the preparation report digest before training.

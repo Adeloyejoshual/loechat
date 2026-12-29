@@ -33,8 +33,8 @@ if str(LOELM_ROOT) not in sys.path:
     sys.path.insert(0, str(LOELM_ROOT))
 
 from bpe_tokenizer import LoeLMBPETokenizer
-from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
 from model import LoeLM, LoeLMConfig
+from v1.prepared_inputs import verified_splits
 from v1.checkpoint_io import load_training_checkpoint
 from v1.config import (
     LOELM_V1_NAME,
@@ -212,13 +212,12 @@ def train(
     cfg: LoeLMV1Config,
     device_name: str = "auto",
     resume_path: Path | None = None,
+    expected_report_sha256: str | None = None,
     expected_resume_sha256: str | None = None,
 ) -> dict[str, Any]:
     if expected_resume_sha256 is not None and resume_path is None:
         raise ValueError("--expected-resume-sha256 requires --resume.")
-    reject_evaluation_training_input(train_text, "LoeLM V1 pretraining corpus")
-    reject_experimental_training_input(train_text, "LoeLM V1 pretraining corpus")
-    reject_evaluation_training_input(val_text, "LoeLM V1 validation corpus")
+    verified = verified_splits({"train": train_text, "validation": val_text}, expected_report_sha256)
     assert_not_protected_checkpoint(checkpoint_dir / "latest.pt")
     assert_not_protected_checkpoint(checkpoint_dir / "best.pt")
 
@@ -242,10 +241,10 @@ def train(
     if cfg.max_steps < 1:
         raise ValueError(f"max_steps must be >= 1, got {cfg.max_steps}.")
 
-    train_raw = train_text.read_text(encoding="utf-8")
+    train_raw = verified.pop("train").decode("utf-8")
     if not train_raw.strip():
         raise ValueError(f"Training data is empty: {train_text}")
-    val_raw = val_text.read_text(encoding="utf-8")
+    val_raw = verified.pop("validation").decode("utf-8")
     if not val_raw.strip():
         raise ValueError(f"Validation data is empty: {val_text}")
 
@@ -422,6 +421,7 @@ def train(
         "precision": precision,
         "start_step": start_step,
         "final_step": cfg.max_steps,
+        "preparation_report_sha256": expected_report_sha256.strip().lower(),
         "last_train_loss": last_train_loss,
         "best_val_loss": best_val_loss,
         "latest_checkpoint": str(latest_path),
@@ -434,6 +434,7 @@ def parse_args() -> argparse.Namespace:
     d = LOELM_V1_TRAINING_DEFAULTS
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train-text", type=Path, required=True)
+    parser.add_argument("--expected-report-sha256", required=True, help="Trusted preparation report digest.")
     parser.add_argument("--val-text", type=Path, required=True)
     parser.add_argument("--tokenizer", type=Path, required=True)
     parser.add_argument("--checkpoint-dir", type=Path, default=Path("loelm/artifacts/v1/checkpoints"))
@@ -491,6 +492,7 @@ def main() -> None:
     )
     summary = train(
         train_text=args.train_text,
+        expected_report_sha256=args.expected_report_sha256,
         val_text=args.val_text,
         tokenizer_path=args.tokenizer,
         checkpoint_dir=args.checkpoint_dir,
