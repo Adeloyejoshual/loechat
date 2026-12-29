@@ -6,7 +6,8 @@ from pathlib import Path
 
 from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
 
-POLICY = "approved-english-and-packed-page-rights-v1"
+REPORT_SCHEMA = 3
+POLICY = "approved-english-and-packed-page-rights-v2"
 
 
 def verified_splits(paths: dict[str, Path], expected_report_sha256: str | None) -> dict[str, bytes]:
@@ -28,7 +29,9 @@ def verified_splits(paths: dict[str, Path], expected_report_sha256: str | None) 
     if hashlib.sha256(raw).hexdigest() != pin:
         raise ValueError("Preparation report SHA-256 mismatch.")
     report = json.loads(raw)
-    if not (isinstance(report, dict) and report.get("schema_version") == 2
+    if not (isinstance(report, dict) and report.get("schema_version") == REPORT_SCHEMA
+            and isinstance(report.get("manifest_sha256"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", report["manifest_sha256"])
             and report.get("pipeline") == "LoeLM-V1-dataset" and report.get("rights_policy") == POLICY
             and report.get("leakage_check") == "passed" and isinstance(report.get("splits"), dict)):
         raise ValueError("Not a verified V1 preparation report. Re-run dataset preparation.")

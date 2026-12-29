@@ -49,8 +49,8 @@ file; Python exception cleanup cannot run after process death.
 ## Trust the preparation output, not an arbitrary text file
 Prepare from a reviewed manifest under your control. Review the builder report
 (including rejected sources, accepted counts and leakage result); independently
-retain its printed SHA-256 in your run record. Only the schema-2 V1 report from
-this builder is accepted. Re-prepare older datasets. V1 tokenizer fitting and
+retain its printed SHA-256 in your run record. Only the schema-3 V1 report from
+this builder is accepted. It pins the SHA-256 of the exact manifest snapshot as well as the split bytes. Re-prepare older datasets. V1 tokenizer fitting and
 pretraining require `--expected-report-sha256` from that record, with `train.txt`
 and `validation.txt` beside the same `dataset_report.json`. Do not compute the
 expected digest from an untrusted copy at load time. Neither a hash nor the
@@ -63,7 +63,7 @@ builder adjudicates underlying copyright; the review decision is human.
 
 # 2. Prepare clean, Taskmaster-free pretraining dataset (strict SHA-256 provenance)
 python loelm/v1/prepare_dataset_v1.py \
-  --manifest loelm/data_sources_en_candidate.csv \
+  --manifest "$REVIEWED_MANIFEST_CSV" --expected-manifest-sha256 "$TRUSTED_MANIFEST_SHA256" \
   --payload-dir /content/drive/MyDrive/loelm_v1/raw_payloads \
   --output-dir /content/drive/MyDrive/loelm_v1/dataset
 

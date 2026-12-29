@@ -1,5 +1,6 @@
 """Independent acquisition contract tests: no network, Drive or training job."""
 import csv
+import json
 import hashlib
 import os
 import sys
@@ -20,6 +21,14 @@ try:
     import pyarrow.parquet as pq
 except ImportError:
     pa = pq = None
+
+
+def reviewed_fixture(row):
+    """Synthetic first-party review register, keyed by the fixture page digest."""
+    evidence = dict(review_ref='review:fixtures/' + row['content_sha256'],
+                    document_id=row['document_id'], content_sha256=row['content_sha256'])
+    return dict(row, rights_review_status='approved', page_rights_review_status='approved',
+                page_rights_evidence=json.dumps(evidence))
 
 
 def paragraph(key):
@@ -86,7 +95,7 @@ class FineWebReviewTests(unittest.TestCase):
                 records.append(row)
         pending = self.prepare(records)
         self.assertTrue(all(s['bytes'] == 0 for s in pending['splits'].values()))
-        result = self.prepare([dict(r, rights_review_status='approved', page_rights_review_status='approved', page_rights_evidence='first-party fixture') for r in records])
+        result = self.prepare([reviewed_fixture(r) for r in records])
         self.assertEqual(result['rejected_reasons'], {'duplicate_document': 6})
         for i in ids:
             split = assign_split(f'fineweb-edu:id:{i}')
@@ -141,8 +150,7 @@ class FineWebReviewTests(unittest.TestCase):
         sha = self.shard(self.archive, [paragraph(1)], ['one'])
         result = acq.acquire_shard(self.root, expected_sha256=sha)
         record, = rows(result['document_manifest_path'])
-        approved = dict(record, rights_review_status='approved', page_rights_review_status='approved',
-                        page_rights_evidence='first-party fixture')
+        approved = reviewed_fixture(record)
         for field in ('dataset_license', 'source_revision', 'archive_url', 'remote_archive_sha256',
                       'parquet_row', 'source_url', 'page_rights_evidence', 'page_rights_review_status'):
             with self.subTest(field=field):

@@ -22,7 +22,7 @@ class PreparedInputTests(unittest.TestCase):
         self.path = self.root / 'train.txt'
         self.data = b'private synthetic corpus'
         self.path.write_bytes(self.data)
-        self.report = dict(schema_version=2, pipeline='LoeLM-V1-dataset', rights_policy=POLICY,
+        self.report = dict(schema_version=3, manifest_sha256='b'*64, pipeline='LoeLM-V1-dataset', rights_policy=POLICY,
                            leakage_check='passed', splits={'train': dict(bytes=len(self.data),
                            sha256=hashlib.sha256(self.data).hexdigest())})
         self.rpath = self.root / 'dataset_report.json'
@@ -45,6 +45,14 @@ class PreparedInputTests(unittest.TestCase):
         for pin in (self.pin, new_pin):
             with self.assertRaises(ValueError):
                 verified_splits({'train': self.path}, pin)
+
+    def test_legacy_or_unbound_report_is_rejected_even_with_its_correct_pin(self):
+        for schema, manifest_digest in ((2, 'b'*64), (3, None), (3, 'not-a-hash')):
+            with self.subTest(schema=schema, digest=manifest_digest):
+                self.report['schema_version'] = schema
+                self.report['manifest_sha256'] = manifest_digest
+                with self.assertRaisesRegex(ValueError, 'Not a verified'):
+                    verified_splits({'train': self.path}, self.publish_fixture())
 
     def test_split_content_and_roles_are_bound(self):
         with self.assertRaises(ValueError):
