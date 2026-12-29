@@ -13,6 +13,7 @@ coverage/
 .DS_Store
 
 # LoeLM local training data and generated model files
+loelm/artifacts/
 loelm/data/
 loelm/checkpoints/
 loelm/experimental_runs/

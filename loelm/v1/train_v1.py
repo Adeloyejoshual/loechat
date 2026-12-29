@@ -200,6 +200,7 @@ def train(
     cfg: LoeLMV1Config,
     device_name: str = "auto",
     resume_path: Path | None = None,
+    expected_resume_sha256: str | None = None,
 ) -> dict[str, Any]:
     reject_evaluation_training_input(train_text, "LoeLM V1 pretraining corpus")
     reject_experimental_training_input(train_text, "LoeLM V1 pretraining corpus")
@@ -264,6 +265,15 @@ def train(
     if resume_path is not None:
         if not resume_path.is_file():
             raise FileNotFoundError(f"Resume checkpoint not found: {resume_path}")
+        if expected_resume_sha256 is not None:
+            norm_expected = expected_resume_sha256.strip().lower()
+            if not re.fullmatch(r"[a-f0-9]{64}", norm_expected):
+                raise ValueError("expected_resume_sha256 must be a 64-character lowercase hex SHA-256 digest.")
+            actual_sha = hashlib.sha256(resume_path.read_bytes()).hexdigest()
+            if not secrets.compare_digest(actual_sha, norm_expected):
+                raise RuntimeError(
+                    f"Resume checkpoint SHA-256 mismatch: expected {norm_expected}, got {actual_sha}."
+                )
         ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
         if not isinstance(ckpt, dict):
             raise ValueError(f"Resume checkpoint is not a valid dict: {resume_path}")
@@ -426,6 +436,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--checkpoint-dir", type=Path, default=Path("loelm/artifacts/v1/checkpoints"))
     parser.add_argument("--resume", type=Path, default=None,
                         help="Resume exact state from a saved latest.pt checkpoint.")
+    parser.add_argument("--expected-resume-sha256", type=str, default=None,
+                        help="Optional expected SHA-256 hex digest to verify --resume before torch.load.")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--precision", choices=("auto", "bf16", "fp16", "fp32"), default=d.precision)
     parser.add_argument("--vocab-size", type=int, default=d.vocab_size)
@@ -482,6 +494,7 @@ def main() -> None:
         cfg=cfg,
         device_name=args.device,
         resume_path=args.resume,
+        expected_resume_sha256=args.expected_resume_sha256,
     )
     print(json.dumps(summary, indent=2))
 
