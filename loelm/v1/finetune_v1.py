@@ -12,11 +12,8 @@ utilities to provide:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import random
-import re
-import secrets
 import sys
 import time
 from pathlib import Path
@@ -30,8 +27,9 @@ if str(LOELM_ROOT) not in sys.path:
 
 from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
 from finetune import encode_instruction, read_jsonl
-from model import LoeLM
-from tokenizer import tokenizer_from_checkpoint
+from model import LoeLM, LoeLMConfig
+from tokenizer import tokenizer_from_config
+from v1.checkpoint_io import load_training_checkpoint
 from v1.config import LOELM_V1_NAME, assert_not_protected_checkpoint
 from v1.train_v1 import (
     atomic_torch_save,
@@ -144,6 +142,8 @@ def finetune_v1(
     log_interval: int = 10,
     seed: int = 1337,
 ) -> dict[str, Any]:
+    if expected_resume_sha256 is not None and resume_path is None:
+        raise ValueError("--expected-resume-sha256 requires --resume.")
     reject_evaluation_training_input(train_jsonl, "LoeLM V1 SFT train data")
     reject_experimental_training_input(train_jsonl, "LoeLM V1 SFT train data")
     reject_evaluation_training_input(val_jsonl, "LoeLM V1 SFT val data")
@@ -158,8 +158,13 @@ def finetune_v1(
     if not load_path.is_file():
         raise FileNotFoundError(f"Checkpoint not found: {load_path}")
 
-    tokenizer = tokenizer_from_checkpoint(load_path)
-    model = LoeLM.from_checkpoint(str(load_path), map_location="cpu").to(device)
+    ckpt = load_training_checkpoint(load_path, expected_resume_sha256)
+    if ckpt.get("model_type") != "LoeLM":
+        raise ValueError("The checkpoint is not a LoeLM checkpoint")
+    tokenizer = tokenizer_from_config(ckpt.get("tokenizer_config"))
+    model = LoeLM(LoeLMConfig(**ckpt["config"]))
+    model.load_state_dict(ckpt["model_state_dict"])
+    model = model.to(device)
     seq_len = model.config.max_sequence_length
 
     train_rows = read_jsonl(train_jsonl)
@@ -174,16 +179,6 @@ def finetune_v1(
     start_step = 0
     best_val_loss = float("inf")
     if resume_path is not None:
-        if expected_resume_sha256 is not None:
-            norm_expected = expected_resume_sha256.strip().lower()
-            if not re.fullmatch(r"[a-f0-9]{64}", norm_expected):
-                raise ValueError("expected_resume_sha256 must be a 64-character lowercase hex SHA-256 digest.")
-            actual_sha = hashlib.sha256(resume_path.read_bytes()).hexdigest()
-            if not secrets.compare_digest(actual_sha, norm_expected):
-                raise RuntimeError(
-                    f"Resume checkpoint SHA-256 mismatch: expected {norm_expected}, got {actual_sha}."
-                )
-        ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
         if "optimizer_state_dict" in ckpt:
             optimizer.load_state_dict(ckpt["optimizer_state_dict"])
         if scaler is not None and ckpt.get("scaler_state_dict") is not None:
@@ -196,6 +191,8 @@ def finetune_v1(
             torch.set_rng_state(ckpt["rng_state_torch"])
         if torch.cuda.is_available() and ckpt.get("rng_state_cuda") is not None:
             torch.cuda.set_rng_state_all(ckpt["rng_state_cuda"])
+
+    del ckpt
 
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     latest_path = checkpoint_dir / "latest_sft.pt"

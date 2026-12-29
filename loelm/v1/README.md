@@ -21,10 +21,20 @@ Single primary English model lineage (`LoeLM-V1`), trained from scratch with zer
 - `loelm/v1/DATASET_ACQUISITION.md` — Verified Phase 2 dataset catalog, licenses, exclusions, storage & GPU estimates.
 - `loelm/v1/dataset_manifest_v1_template.csv` — Strict SHA-256 acquisition manifest template (fails closed until locally hashed and approved).
 
+## Resume checkpoint trust
+Use a current, patched PyTorch and only checkpoints from trusted writers. Both
+runners load tensors and built-in training state with `weights_only=True`; they
+never fall back to unrestricted pickle. This is not a sandbox or a size limit.
+For Drive resumes, pass `--resume PATH --expected-resume-sha256 HEX` using a
+digest recorded independently when the checkpoint was trusted. Pinned loads use
+local temporary disk space about the size of the checkpoint. Without a digest,
+resume is compatible with earlier workflows but does **not** verify integrity.
+The digest option applies only to `--resume`, not the initial SFT base model.
+
 ## Execution Order
 ```bash
 # 1. CPU smoke & integration tests
-.venv/bin/python -m unittest loelm.v1.test_v1_pipeline -v
+.venv/bin/python -m unittest discover -s loelm/v1 -p "test_*.py" -v
 
 # 2. Prepare clean, Taskmaster-free pretraining dataset (strict SHA-256 provenance)
 python loelm/v1/prepare_dataset_v1.py \
