@@ -34,6 +34,7 @@ if str(LOELM_ROOT) not in sys.path:
 from bpe_tokenizer import LoeLMBPETokenizer
 from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
 from model import LoeLM, LoeLMConfig
+from v1.checkpoint_io import load_training_checkpoint
 from v1.config import (
     LOELM_V1_NAME,
     LOELM_V1_TRAINING_DEFAULTS,
@@ -202,6 +203,8 @@ def train(
     resume_path: Path | None = None,
     expected_resume_sha256: str | None = None,
 ) -> dict[str, Any]:
+    if expected_resume_sha256 is not None and resume_path is None:
+        raise ValueError("--expected-resume-sha256 requires --resume.")
     reject_evaluation_training_input(train_text, "LoeLM V1 pretraining corpus")
     reject_experimental_training_input(train_text, "LoeLM V1 pretraining corpus")
     reject_evaluation_training_input(val_text, "LoeLM V1 validation corpus")
@@ -265,18 +268,7 @@ def train(
     if resume_path is not None:
         if not resume_path.is_file():
             raise FileNotFoundError(f"Resume checkpoint not found: {resume_path}")
-        if expected_resume_sha256 is not None:
-            norm_expected = expected_resume_sha256.strip().lower()
-            if not re.fullmatch(r"[a-f0-9]{64}", norm_expected):
-                raise ValueError("expected_resume_sha256 must be a 64-character lowercase hex SHA-256 digest.")
-            actual_sha = hashlib.sha256(resume_path.read_bytes()).hexdigest()
-            if not secrets.compare_digest(actual_sha, norm_expected):
-                raise RuntimeError(
-                    f"Resume checkpoint SHA-256 mismatch: expected {norm_expected}, got {actual_sha}."
-                )
-        ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
-        if not isinstance(ckpt, dict):
-            raise ValueError(f"Resume checkpoint is not a valid dict: {resume_path}")
+        ckpt = load_training_checkpoint(resume_path, expected_resume_sha256)
         for required_key in ("model_state_dict", "optimizer_state_dict", "step", "best_val_loss"):
             if required_key not in ckpt:
                 raise ValueError(f"Resume checkpoint is missing required field: {required_key}")

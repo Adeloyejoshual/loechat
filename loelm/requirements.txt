@@ -1,3 +1,4 @@
 # LoeLM training dependency. Install a PyTorch build suitable for your OS.
-torch>=2.2.0
+# Older versions have a known weights_only loader issue (CVE-2025-32434).
+torch>=2.6.0
 tokenizers>=0.21,<1.0

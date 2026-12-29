@@ -215,7 +215,7 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 precision="fp32",
                 seed=7,
             )
-            res2 = train(
+            resume_args = dict(
                 train_text=train_txt,
                 val_text=val_txt,
                 tokenizer_path=tok_path,
@@ -224,6 +224,10 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 device_name="cpu",
                 resume_path=Path(res1["latest_checkpoint"]),
             )
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                train(**resume_args, expected_resume_sha256="0" * 64)
+            pin = hashlib.sha256(resume_args["resume_path"].read_bytes()).hexdigest()
+            res2 = train(**resume_args, expected_resume_sha256=pin)
             self.assertEqual(res2["start_step"], 2)
             self.assertEqual(res2["final_step"], 4)
 
@@ -350,6 +354,7 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 base_checkpoint=Path(pt_res["latest_checkpoint"]),
                 train_jsonl=sft_train, val_jsonl=sft_val,
                 checkpoint_dir=sft_ckpt_dir, resume_path=Path(sft1["latest_checkpoint"]),
+                expected_resume_sha256=hashlib.sha256(Path(sft1["latest_checkpoint"]).read_bytes()).hexdigest(),
                 device_name="cpu", precision_req="fp32",
                 micro_batch_size=2, grad_accum=1, max_steps=4, eval_interval=2,
                 save_interval=2, log_interval=1, seed=11,
