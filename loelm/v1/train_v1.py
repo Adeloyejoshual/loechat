@@ -21,6 +21,7 @@ import math
 import os
 import random
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -136,9 +137,19 @@ def atomic_torch_save(payload: dict[str, Any], target: Path) -> None:
     """Write checkpoint atomically so a Colab disconnect never leaves a corrupt file."""
     assert_not_protected_checkpoint(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = target.with_suffix(target.suffix + ".tmp")
-    torch.save(payload, tmp_path)
-    os.replace(tmp_path, target)
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=f".{target.name}.",
+                                         suffix=".tmp", delete=False) as stream:
+            tmp_path = Path(stream.name)
+            torch.save(payload, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp_path, target)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 def build_optimizer(model: LoeLM, cfg: LoeLMV1Config) -> torch.optim.AdamW:
@@ -429,7 +440,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--resume", type=Path, default=None,
                         help="Resume exact state from a saved latest.pt checkpoint.")
     parser.add_argument("--expected-resume-sha256", type=str, default=None,
-                        help="Optional expected SHA-256 hex digest to verify --resume before torch.load.")
+                        help="Expected SHA-256 for --resume (required on Colab Drive).")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--precision", choices=("auto", "bf16", "fp16", "fp32"), default=d.precision)
     parser.add_argument("--vocab-size", type=int, default=d.vocab_size)

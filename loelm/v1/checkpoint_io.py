@@ -9,10 +9,15 @@ from typing import Any
 import torch
 
 
+COLAB_DRIVE_ROOT = Path("/content/drive")
+
+
 def load_training_checkpoint(path: Path, expected_sha256: str | None = None) -> dict[str, Any]:
     # V1 writers store only tensors and built-in containers/scalars, including RNG
     # and optimizer state. Never retry with unrestricted pickle on failure.
     if expected_sha256 is None:
+        if path.absolute().is_relative_to(COLAB_DRIVE_ROOT) or path.resolve().is_relative_to(COLAB_DRIVE_ROOT):
+            raise ValueError("Google Drive checkpoint requires an independently trusted SHA-256 digest.")
         checkpoint = torch.load(path, weights_only=True, map_location="cpu")
     else:
         expected = expected_sha256.strip().lower()
@@ -27,7 +32,7 @@ def load_training_checkpoint(path: Path, expected_sha256: str | None = None) -> 
                     digest.update(chunk)
                     snapshot.write(chunk)
             if not secrets.compare_digest(digest.hexdigest(), expected):
-                raise ValueError("Resume checkpoint SHA-256 mismatch.")
+                raise ValueError("Checkpoint SHA-256 mismatch.")
             snapshot.seek(0)
             checkpoint = torch.load(snapshot, weights_only=True, map_location="cpu")
     if not isinstance(checkpoint, dict):
