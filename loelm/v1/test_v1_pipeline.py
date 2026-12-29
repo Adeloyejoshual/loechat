@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+from functools import partial
 import hashlib
 import json
 import sys
@@ -27,7 +28,7 @@ from v1.config import (
     is_excluded_source,
 )
 from v1.finetune_v1 import finetune_v1
-from v1.prepare_dataset_v1 import build_dataset, is_low_quality_document
+from v1.prepare_dataset_v1 import assign_split, build_dataset, is_low_quality_document
 from v1.prepare_sft_dataset_v1 import build_sft_dataset
 from v1.train_v1 import get_lr, train
 
@@ -40,6 +41,28 @@ def _sample_english_corpus(repeats: int = 8) -> str:
         "Document deduplication prevents repeated text from skewing validation metrics. Splitting before tokenizer fitting keeps evaluation fair.",
     ]
     return "\n\n".join(paragraphs * repeats)
+
+
+def _prepared_fixture(root):
+    # Exercise the real preparation gate; never grant a smoke-test exemption.
+    manifest = root / "fixture.csv"
+    fields = ("dataset_name", "file_name", "document_id", "source_url", "language_code",
+              "rights_review_status", "content_sha256")
+    with manifest.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        for role in ("train", "validation"):
+            key = next(str(i) for i in range(500) if assign_split(str(i)) == role)
+            data = "\n\n".join(f"{role} fixture {i}. {p}" for i, p in enumerate(_sample_english_corpus().split("\n\n"))).encode()
+            path = root / f"{role}-source.txt"
+            path.write_bytes(data)
+            writer.writerow(dict(dataset_name="fixture", file_name=path.name, document_id=key,
+                                 source_url="https://example.org", language_code="en", rights_review_status="approved",
+                                 content_sha256=hashlib.sha256(data).hexdigest()))
+    out = root / "prepared"
+    build_dataset(manifest_path=manifest, payload_dir=root, output_dir=out)
+    pin = hashlib.sha256((out / "dataset_report.json").read_bytes()).hexdigest()
+    return out / "train.txt", out / "validation.txt", partial(train, expected_report_sha256=pin)
 
 
 class TestLoeLMV1Pipeline(unittest.TestCase):
@@ -146,14 +169,10 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
     def test_tokenizer_train_save_resume_and_generate_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            corpus = _sample_english_corpus(repeats=10)
-            train_txt = root / "train.txt"
-            val_txt = root / "val.txt"
+            train_txt, val_txt, run_training = _prepared_fixture(root)
             tok_path = root / "tokenizer.json"
             ckpt_dir = root / "ckpts"
 
-            train_txt.write_text(corpus, encoding="utf-8")
-            val_txt.write_text(_sample_english_corpus(repeats=4), encoding="utf-8")
 
             report = train_bpe_tokenizer(train_txt, tok_path, vocab_size=512, min_frequency=2)
             tok = LoeLMBPETokenizer.from_file(tok_path)
@@ -184,7 +203,7 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 precision="fp32",
                 seed=7,
             )
-            res1 = train(
+            res1 = run_training(
                 train_text=train_txt,
                 val_text=val_txt,
                 tokenizer_path=tok_path,
@@ -225,9 +244,9 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 resume_path=Path(res1["latest_checkpoint"]),
             )
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-                train(**resume_args, expected_resume_sha256="0" * 64)
+                run_training(**resume_args, expected_resume_sha256="0" * 64)
             pin = hashlib.sha256(resume_args["resume_path"].read_bytes()).hexdigest()
-            res2 = train(**resume_args, expected_resume_sha256=pin)
+            res2 = run_training(**resume_args, expected_resume_sha256=pin)
             self.assertEqual(res2["start_step"], 2)
             self.assertEqual(res2["final_step"], 4)
 
@@ -284,8 +303,7 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
     def test_sft_dataset_prep_and_end_to_end_pretrain_sft_inference_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            train_txt = root / "train.txt"
-            val_txt = root / "val.txt"
+            train_txt, val_txt, run_training = _prepared_fixture(root)
             tok_path = root / "tok.json"
             pt_dir = root / "pt"
             sft_data_dir = root / "sft_data"
@@ -294,8 +312,6 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
             eval_dir.mkdir()
             (eval_dir / "conv.jsonl").write_text(json.dumps({"prompt": "Contaminated eval prompt"}) + "\n", encoding="utf-8")
 
-            train_txt.write_text(_sample_english_corpus(repeats=10), encoding="utf-8")
-            val_txt.write_text(_sample_english_corpus(repeats=4), encoding="utf-8")
             train_bpe_tokenizer(train_txt, tok_path, vocab_size=512, min_frequency=2)
             tok = LoeLMBPETokenizer.from_file(tok_path)
 
@@ -335,7 +351,7 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 warmup_steps=1, eval_interval=2, eval_batches=1, save_interval=2,
                 log_interval=1, precision="fp32", seed=11,
             )
-            pt_res = train(train_text=train_txt, val_text=val_txt, tokenizer_path=tok_path,
+            pt_res = run_training(train_text=train_txt, val_text=val_txt, tokenizer_path=tok_path,
                            checkpoint_dir=pt_dir, cfg=cfg, device_name="cpu")
 
             sft_train = Path(sft_report["splits"]["train"]["path"])
@@ -376,15 +392,12 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
     def test_train_rejects_empty_data_and_resume_mismatches(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            train_txt = root / "train.txt"
-            val_txt = root / "val.txt"
+            train_txt, val_txt, run_training = _prepared_fixture(root)
             empty_txt = root / "empty.txt"
             tok_path = root / "tok.json"
             tok2_path = root / "tok2.json"
             ckpt_dir = root / "ckpts"
 
-            train_txt.write_text(_sample_english_corpus(repeats=10), encoding="utf-8")
-            val_txt.write_text(_sample_english_corpus(repeats=4), encoding="utf-8")
             empty_txt.write_text("   \n", encoding="utf-8")
             alt_txt = root / "alt.txt"
             alt_txt.write_text("Completely different astronomy vocabulary: nebula pulsar quasar galaxy comet orbit.\n" * 6, encoding="utf-8")
@@ -402,13 +415,13 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
 
             # Empty train / val data must fail closed.
             with self.assertRaises(ValueError):
-                train(train_text=empty_txt, val_text=val_txt, tokenizer_path=tok_path,
+                run_training(train_text=empty_txt, val_text=val_txt, tokenizer_path=tok_path,
                       checkpoint_dir=ckpt_dir, cfg=base_cfg, device_name="cpu")
             with self.assertRaises(ValueError):
-                train(train_text=train_txt, val_text=empty_txt, tokenizer_path=tok_path,
+                run_training(train_text=train_txt, val_text=empty_txt, tokenizer_path=tok_path,
                       checkpoint_dir=ckpt_dir, cfg=base_cfg, device_name="cpu")
 
-            res = train(train_text=train_txt, val_text=val_txt, tokenizer_path=tok_path,
+            res = run_training(train_text=train_txt, val_text=val_txt, tokenizer_path=tok_path,
                         checkpoint_dir=ckpt_dir, cfg=base_cfg, device_name="cpu")
 
             # Architecture mismatch on resume must fail closed.
@@ -420,14 +433,14 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 log_interval=1, precision="fp32", seed=3,
             )
             with self.assertRaises(ValueError) as ctx:
-                train(train_text=train_txt, val_text=val_txt, tokenizer_path=tok_path,
+                run_training(train_text=train_txt, val_text=val_txt, tokenizer_path=tok_path,
                       checkpoint_dir=ckpt_dir, cfg=wrong_arch, device_name="cpu",
                       resume_path=Path(res["latest_checkpoint"]))
             self.assertIn("architecture mismatch", str(ctx.exception))
 
             # Tokenizer mismatch on resume must fail closed.
             with self.assertRaises(ValueError) as ctx2:
-                train(train_text=train_txt, val_text=val_txt, tokenizer_path=tok2_path,
+                run_training(train_text=train_txt, val_text=val_txt, tokenizer_path=tok2_path,
                       checkpoint_dir=ckpt_dir, cfg=base_cfg, device_name="cpu",
                       resume_path=Path(res["latest_checkpoint"]))
             self.assertIn("tokenizer", str(ctx2.exception).lower())

@@ -86,7 +86,7 @@ class FineWebReviewTests(unittest.TestCase):
                 records.append(row)
         pending = self.prepare(records)
         self.assertTrue(all(s['bytes'] == 0 for s in pending['splits'].values()))
-        result = self.prepare([dict(r, rights_review_status='approved') for r in records])
+        result = self.prepare([dict(r, rights_review_status='approved', page_rights_review_status='approved', page_rights_evidence='first-party fixture') for r in records])
         self.assertEqual(result['rejected_reasons'], {'duplicate_document': 6})
         for i in ids:
             split = assign_split(f'fineweb-edu:id:{i}')
@@ -141,11 +141,13 @@ class FineWebReviewTests(unittest.TestCase):
         sha = self.shard(self.archive, [paragraph(1)], ['one'])
         result = acq.acquire_shard(self.root, expected_sha256=sha)
         record, = rows(result['document_manifest_path'])
-        incomplete = dict(record, rights_review_status='approved', dataset_license='',
-                          source_revision='', archive_url='', remote_archive_sha256='', parquet_row='')
-        stats = self.prepare([incomplete])
-        self.assertTrue(all(s['bytes'] == 0 for s in stats['splits'].values()),
-                        'Packed document lost its licence and shard lineage but was accepted')
+        approved = dict(record, rights_review_status='approved', page_rights_review_status='approved',
+                        page_rights_evidence='first-party fixture')
+        for field in ('dataset_license', 'source_revision', 'archive_url', 'remote_archive_sha256',
+                      'parquet_row', 'source_url', 'page_rights_evidence', 'page_rights_review_status'):
+            with self.subTest(field=field):
+                stats = self.prepare([{**approved, field: ''}])
+                self.assertTrue(all(s['bytes'] == 0 for s in stats['splits'].values()))
 
     def test_pending_raw_pack_rejected_at_pretraining_input_boundary(self):
         from v1.config import LoeLMV1Config
@@ -186,8 +188,39 @@ class FineWebReviewTests(unittest.TestCase):
         sha = self.shard(self.archive, [paragraph(1)], ['one'])
         replace = os.replace
         def interrupt(src, dest):
-            if Path(dest).suffix == '.csv': raise OSError('simulated failure publishing manifest')
+            if Path(dest).suffix == '.json': raise OSError('simulated failure committing pointer')
             replace(src, dest)
         with patch.object(acq.os, 'replace', side_effect=interrupt), self.assertRaises(OSError):
             acq.acquire_shard(self.root, expected_sha256=sha)
         self.assertEqual(set(self.raw.iterdir()), {self.archive}, 'Incomplete extraction was published')
+
+    def test_failed_overwrite_keeps_previous_generation_and_can_retry(self):
+        sha = self.shard(self.archive, [paragraph(1)], ['one'])
+        first = acq.acquire_shard(self.root, expected_sha256=sha)
+        pointer, = self.raw.glob('*_acquisition_report.json')
+        before = pointer.read_bytes()
+        replace = os.replace
+        def fail_commit(src, dest):
+            if dest == pointer:
+                raise OSError('interrupted pointer commit')
+            replace(src, dest)
+        with patch.object(acq.os, 'replace', side_effect=fail_commit), self.assertRaises(OSError):
+            acq.acquire_shard(self.root, expected_sha256=sha, overwrite=True)
+        self.assertEqual(pointer.read_bytes(), before)
+        second = acq.acquire_shard(self.root, expected_sha256=sha, overwrite=True)
+        self.assertNotEqual(first['payload_path'], second['payload_path'])
+        for report in (first, second):
+            self.assertEqual(acq.sha256_file(Path(report['payload_path'])), report['payload_sha256'])
+            self.assertEqual(acq.sha256_file(Path(report['document_manifest_path'])), report['document_manifest_sha256'])
+
+    def test_unverified_cache_is_removed_and_retry_succeeds(self):
+        sha = self.shard(self.archive, [paragraph(1)], ['one'])
+        valid = self.archive.read_bytes()
+        self.archive.write_bytes(b'invalid old cache')
+        with self.assertRaisesRegex(RuntimeError, 'SHA-256 mismatch'):
+            acq.acquire_shard(self.root, expected_sha256=sha)
+        self.assertFalse(self.archive.exists())
+        with patch('urllib.request.urlretrieve', side_effect=lambda url, path: Path(path).write_bytes(valid)):
+            report = acq.acquire_shard(self.root, expected_sha256=sha)
+        self.assertEqual(report['kept_documents'], 1)
+        self.assertEqual(acq.sha256_file(self.archive), sha)

@@ -25,12 +25,14 @@ from collections import Counter
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 LOELM_ROOT = Path(__file__).resolve().parent.parent
 if str(LOELM_ROOT) not in sys.path:
     sys.path.insert(0, str(LOELM_ROOT))
 
 from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
+from v1.prepared_inputs import POLICY
 from v1.config import is_excluded_source
 
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -93,6 +95,29 @@ def assign_split(doc_key: str, *, val_mod: int = 10, test_mod: int = 20, seed: s
     if bucket in (1, 2):
         return "validation"
     return "train"
+
+
+def _packed_provenance_error(row):
+    def field(key):
+        return (row.get(key) or "").strip()
+
+    unresolved = {"", "unknown", "missing", "pending", "n/a", "unverified"}
+    if field("page_rights_review_status") != "approved" or field("page_rights_evidence").lower() in unresolved:
+        return "missing_page_rights_approval"
+    if field("dataset_license").lower() in unresolved or not re.fullmatch(r"[0-9a-fA-F]{40}", field("source_revision")):
+        return "missing_packed_provenance"
+    if not _SHA256_RE.fullmatch(field("remote_archive_sha256").lower()) or not re.fullmatch(r"[0-9]+", field("parquet_row")):
+        return "invalid_archive_provenance"
+    if field("source_url") == field("archive_url"):
+        return "missing_page_url"
+    for key in ("source_url", "archive_url"):
+        try:
+            url = urlsplit(field(key))
+            if url.scheme not in ("http", "https") or not url.hostname:
+                return "invalid_source_url"
+        except ValueError:
+            return "invalid_source_url"
+    return None
 
 
 @contextmanager
@@ -193,6 +218,16 @@ def build_dataset(
                 continue
 
             payload_path = payload_dir / file_name
+            if not payload_path.resolve().is_relative_to(payload_dir.resolve()):
+                rejected_reasons["payload_outside_root"] += 1
+                continue
+            if (payload_path.resolve().suffix == ".utf8pack" or payload_path.suffix == ".utf8pack"
+                    or row.get("byte_offset") or row.get("byte_length") or row.get("archive_url")
+                    or dataset_name == "fineweb-edu-sample-10bt-shard-000"):
+                reason = _packed_provenance_error(row)
+                if reason or payload_path.suffix != ".utf8pack":
+                    rejected_reasons[reason or "invalid_pack_name"] += 1
+                    continue
             if not payload_path.is_file():
                 missing_payloads.append(file_name)
                 rejected_reasons["missing_payload"] += 1
@@ -270,7 +305,7 @@ def build_dataset(
     for split_name, docs in splits.items():
         joined = "\n\n".join(docs) + ("\n" if docs else "")
         out_file = output_dir / f"{split_name}.txt"
-        out_file.write_text(joined, encoding="utf-8")
+        out_file.write_bytes(joined.encode("utf-8"))
         stat: dict[str, Any] = {
             "path": str(out_file),
             "source_documents": len(split_source_docs[split_name]),
@@ -284,7 +319,8 @@ def build_dataset(
         split_stats[split_name] = stat
 
     report: dict[str, Any] = {
-        "schema_version": 1,
+        "schema_version": 2,
+        "rights_policy": POLICY,
         "pipeline": "LoeLM-V1-dataset",
         "manifest": str(manifest_path),
         "payload_dir": str(payload_dir),
@@ -299,8 +335,12 @@ def build_dataset(
         "missing_payloads": missing_payloads,
     }
     report_path = output_dir / "dataset_report.json"
-    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    report_path.write_bytes(_report_bytes(report))
     return report
+
+
+def _report_bytes(report):
+    return (json.dumps(report, indent=2) + "\n").encode("utf-8")
 
 
 def parse_args() -> argparse.Namespace:
@@ -324,6 +364,7 @@ def main() -> None:
         seed=args.seed,
     )
     print(json.dumps(report, indent=2))
+    print("Preparation report SHA-256:", hashlib.sha256(_report_bytes(report)).hexdigest())
 
 
 if __name__ == "__main__":
