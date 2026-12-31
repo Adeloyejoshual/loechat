@@ -17,10 +17,12 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import os
 import re
 import sys
+import tempfile
 from collections import Counter
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -32,7 +34,7 @@ if str(LOELM_ROOT) not in sys.path:
     sys.path.insert(0, str(LOELM_ROOT))
 
 from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
-from v1.prepared_inputs import POLICY
+from v1.prepared_inputs import POLICY, REPORT_SCHEMA
 from v1.config import is_excluded_source
 
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -106,6 +108,23 @@ def _packed_provenance_error(row):
         return "missing_page_rights_approval"
     if field("dataset_license").lower() in unresolved or not re.fullmatch(r"[0-9a-fA-F]{40}", field("source_revision")):
         return "missing_packed_provenance"
+    if not field("document_id"):
+        return "missing_document_id"
+    # The reviewer supplies a locator in their review register, scoped to this
+    # page and version. Never infer permission from the compilation licence.
+    try:
+        evidence = json.loads(field("page_rights_evidence"))
+    except ValueError:
+        return "invalid_page_review_reference"
+    if not isinstance(evidence, dict):
+        return "invalid_page_review_reference"
+    ref = evidence.get("review_ref")
+    if (not isinstance(ref, str)
+            or not re.fullmatch(r"review:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*", ref)
+            or ref.casefold() == field("dataset_license").casefold()
+            or evidence.get("document_id") != field("document_id")
+            or evidence.get("content_sha256") != field("content_sha256").lower()):
+        return "invalid_page_review_reference"
     if not _SHA256_RE.fullmatch(field("remote_archive_sha256").lower()) or not re.fullmatch(r"[0-9]+", field("parquet_row")):
         return "invalid_archive_provenance"
     if field("source_url") == field("archive_url"):
@@ -148,6 +167,23 @@ def _payload_reader():
         yield read
 
 
+@contextmanager
+def _manifest_snapshot(path: Path, expected_sha256: str | None):
+    """Hash the bytes copied, then parse only that private snapshot (including CSV newlines)."""
+    digest = hashlib.sha256()
+    with tempfile.TemporaryFile() as snapshot:
+        with path.open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+                snapshot.write(chunk)
+        sha = digest.hexdigest()
+        if expected_sha256 is not None and sha != expected_sha256.strip().lower():
+            raise ValueError("Reviewed manifest SHA-256 mismatch.")
+        snapshot.seek(0)
+        with io.TextIOWrapper(snapshot, encoding="utf-8", newline="") as text:
+            yield text, sha
+
+
 def build_dataset(
     *,
     manifest_path: Path,
@@ -155,6 +191,7 @@ def build_dataset(
     output_dir: Path,
     tokenizer_path: Path | None = None,
     seed: str = "loelm-v1",
+    expected_manifest_sha256: str | None = None,
 ) -> dict[str, Any]:
     reject_evaluation_training_input(manifest_path, "LoeLM V1 dataset manifest")
     reject_experimental_training_input(manifest_path, "LoeLM V1 dataset manifest")
@@ -177,7 +214,7 @@ def build_dataset(
     excluded_sources_skipped: list[dict[str, str]] = []
     missing_payloads: list[str] = []
 
-    with manifest_path.open(newline="", encoding="utf-8") as handle, _payload_reader() as read_payload:
+    with _manifest_snapshot(manifest_path, expected_manifest_sha256) as (handle, manifest_sha), _payload_reader() as read_payload:
         for row in csv.DictReader(handle):
             dataset_name = (row.get("dataset_name") or "").strip()
             file_name = (row.get("file_name") or "").strip()
@@ -319,7 +356,8 @@ def build_dataset(
         split_stats[split_name] = stat
 
     report: dict[str, Any] = {
-        "schema_version": 2,
+        "schema_version": REPORT_SCHEMA,
+        "manifest_sha256": manifest_sha,
         "rights_policy": POLICY,
         "pipeline": "LoeLM-V1-dataset",
         "manifest": str(manifest_path),
@@ -346,6 +384,7 @@ def _report_bytes(report):
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--expected-manifest-sha256", help="Verify an independently recorded reviewed-manifest digest.")
     parser.add_argument("--payload-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, default=Path("loelm/artifacts/v1/dataset"))
     parser.add_argument("--tokenizer", type=Path, default=None,
@@ -358,6 +397,7 @@ def main() -> None:
     args = parse_args()
     report = build_dataset(
         manifest_path=args.manifest,
+        expected_manifest_sha256=args.expected_manifest_sha256,
         payload_dir=args.payload_dir,
         output_dir=args.output_dir,
         tokenizer_path=args.tokenizer,

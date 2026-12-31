@@ -22,6 +22,7 @@ from v1.acquire_fineweb_edu_shard import (
 )
 
 
+from v1.test_fineweb_review import reviewed_fixture
 from v1.prepare_dataset_v1 import build_dataset, assign_split
 
 
@@ -162,9 +163,9 @@ class TestAcquireFineWebEduShard(unittest.TestCase):
                 for n, row in enumerate(rows):
                     self.assertEqual(row["source_url"], f"https://example.org/{n}")
                     self.assertEqual(row["parquet_row"], str(n))
-                    w.writerow(dict(row, rights_review_status="approved", page_rights_review_status="approved", page_rights_evidence="self-authored fixture"))
+                    w.writerow(reviewed_fixture(row))
                 for change in (dict(byte_length="-1"), dict(document_id=""), dict(content_sha256="0" * 64)):
-                    w.writerow({**rows[0], "rights_review_status": "approved", "page_rights_review_status": "approved", "page_rights_evidence": "self-authored fixture", **change})
+                    w.writerow(reviewed_fixture({**rows[0], **change}))
             result = build_dataset(manifest_path=reviewed, **args)
             self.assertEqual(result["rejected_reasons"], {"invalid_document_range": 1, "missing_document_id": 1, "sha256_mismatch": 1})
             splits = {s: set(Path(stat["path"]).read_text().strip().split("\n\n")) for s,stat in result["splits"].items()}
