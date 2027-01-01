@@ -34,6 +34,12 @@ against the actual evidence, not a dataset-level licence label:
   permission granted for LoeLM training and redistribution with attribution
   in this repository” — see `PERMISSION_BASIS.md`, which every entry cites as
   `evidence_location` and which exists in the repository.
+- `PERMISSION_BASIS.md` is the inspectable grant record itself
+  (version-controlled, merged in PR #47). Its scope section explicitly
+  grants copying, storing/archiving, modifying for dataset preparation,
+  preparing datasets, the intended future training use, and redistribution
+  with attribution — for exactly these 20 texts, with no other rights
+  implied. CI asserts each of those operations is named in the record.
 - `dataset_name=loelm-v1-pinned-first-party`, `source_revision=first-party-in-repo`,
   and a `source_url` naming the payload's repository path.
 - Exact content binding: each entry's `content_sha256` equals the SHA-256 of
@@ -109,6 +115,18 @@ both document-ID and normalized-paragraph level.
   of the 40 payload paragraphs matches any of the 420 normalized strings in
   `loelm/evaluation/*.jsonl`; the builder additionally refuses inputs inside
   the evaluation/experimental trees.
+- Token-level proximity screen (informational): the highest token-Jaccard
+  similarity between any payload paragraph and any evaluation string is
+  **0.22** (`writing-a-letter.txt` vs `greetings.jsonl`), and no pair of the
+  16,800 combinations reaches 0.30.
+- **Limit of these checks:** zero exact/normalized overlap — and even low
+  token similarity — does **not** establish that the evaluation set is free
+  from broader semantic or source contamination. Paraphrased, translated,
+  summarized, or topically derived evaluation items could evade string and
+  token checks entirely, as could contamination at the level of the sources
+  both sets were drawn from. Establishing evaluation independence requires
+  human/source-level review of how each evaluation item was produced, which
+  these mechanical screens do not replace.
 - These are mechanical screens. They say nothing about literary quality,
   factual accuracy, or suitability for training beyond the controls above.
 
