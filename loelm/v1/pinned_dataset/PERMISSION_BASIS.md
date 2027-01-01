@@ -28,8 +28,10 @@ Each register entry records `human_verification_status=approved`, the named
 reviewer (`Adeloye Joshua Damilare`, repository owner), and the review date.
 Approval is a human decision recorded in the register and confirmed by
 reviewing the change that introduces it; no code derives approval from a
-licence label, file name, or any other metadata. Until that review happens,
-treat these entries as proposed records — preparation will still fail closed
+licence label, file name, or any other metadata. These entries were merged
+with the dataset in PR #47 and re-verified against the pinned bytes in the
+acquisition/permission-verification milestone (see
+[`REVIEW_RECORD.md`](REVIEW_RECORD.md)); preparation still fails closed
 if the register file, its pin, or any payload hash does not match exactly.
 
 ## Scope limits
