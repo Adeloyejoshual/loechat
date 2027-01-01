@@ -7,6 +7,7 @@ No network, no downloads, no tokenizer fitting, no training.
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import hashlib
 import io
@@ -14,6 +15,7 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +25,7 @@ if str(ROOT) not in sys.path:
 from v1.config import PROTECTED_CHECKPOINTS, PROTECTED_CHECKPOINT_SHA256
 from v1.permission_register import REGISTER_FIELDS, parse_permission_register
 from v1.prepare_dataset_v1 import assign_split, build_dataset, document_ids_digest
+from v1.prepare_sft_dataset_v1 import build_sft_dataset, record_content_sha256
 from v1 import reproducible_build as rb
 
 
@@ -125,6 +128,228 @@ class CorpusFixture(unittest.TestCase):
             rows.append(row)
             entries.append(entry)
         return rows, entries
+
+
+class SftPermissionEnforcementTests(unittest.TestCase):
+    """SFT permission enforcement: row approval is never sufficient alone.
+
+    Each record needs a stable document_id with one exact approved register
+    entry binding the canonical record content SHA-256, the source dataset,
+    and the input file name. Evaluation contamination and conversation-level
+    split isolation are preserved.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+
+    def record(self, document_id="sft-1", **over):
+        row = {
+            "document_id": document_id,
+            "conversation_id": f"conv-{document_id}",
+            "source": "first-party-sft",
+            "rights_review_status": "approved",
+            "prompt": f"Question {document_id}: what does the river carry?",
+            "response": f"Answer {document_id}: it carries clean water downstream.",
+        }
+        row.update(over)
+        return row
+
+    def register(self, rows, *, name="permission_register.csv", **entry_overrides):
+        entries = []
+        for row in rows:
+            entry = dict(
+                review_ref=f"review:fixtures/{row['document_id']}",
+                dataset_name=row["source"],
+                source_url="https://example.org/sft-fixture",
+                source_revision="fixture-revision-1",
+                file_name="sft_input.jsonl",
+                document_id=row["document_id"],
+                content_sha256=record_content_sha256(row),
+                licence_basis="First-party fixture conversations written for this test",
+                evidence_location="loelm/v1/test_reproducibility.py",
+                human_verification_status="approved",
+                reviewed_by="Fixture Reviewer",
+                reviewed_on="2026-01-15",
+            )
+            entry.update(entry_overrides.get(row["document_id"], {}))
+            entries.append(entry)
+        path = self.root / name
+        path.write_bytes(register_bytes(entries))
+        return path
+
+    def build(self, rows, register_path, *, input_name="sft_input.jsonl", evaluation_dir=None, **kwargs):
+        input_path = self.root / input_name
+        input_path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        out = self.root / "out"
+        report = build_sft_dataset(input_jsonl=input_path, output_dir=out,
+                                   permission_register_path=register_path,
+                                   evaluation_dir=evaluation_dir, **kwargs)
+        accepted = []
+        for split in ("train", "validation"):
+            for line in (out / f"sft_{split}.jsonl").read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    accepted.append(json.loads(line))
+        return report, accepted
+
+    def test_approved_registered_records_accepted_and_bound(self):
+        rows = [self.record("sft-1"), self.record("sft-2")]
+        register = self.register(rows)
+        report, accepted = self.build(rows, register)
+        self.assertEqual(report["schema_version"], 2)
+        self.assertEqual(report["rights_policy"], "permission-register-approved-sft-v1")
+        self.assertEqual(report["permission_register_sha256"],
+                         sha256_hex(register.read_bytes()))
+        self.assertEqual(report["rejected_reasons"], {})
+        self.assertEqual(len(accepted), 2)
+        for row in accepted:
+            self.assertEqual(row["content_sha256"], record_content_sha256(
+                next(r for r in rows if r["document_id"] == row["document_id"])))
+            self.assertEqual(row["permission_review_ref"],
+                             f"review:fixtures/{row['document_id']}")
+
+    def test_row_approved_alone_rejected_without_register_entry(self):
+        row = self.record("sft-1")
+        register = self.register([self.record("other")])
+        report, accepted = self.build([row], register)
+        self.assertEqual(accepted, [])
+        self.assertEqual(report["rejected_reasons"], {"permission_not_in_register": 1})
+
+    def test_pending_and_rejected_register_entries_rejected(self):
+        rows = [self.record("sft-pending"), self.record("sft-rejected")]
+        register = self.register(rows, **{
+            "sft-pending": {"human_verification_status": "pending"},
+            "sft-rejected": {"human_verification_status": "rejected"},
+        })
+        report, accepted = self.build(rows, register)
+        self.assertEqual(accepted, [])
+        self.assertEqual(report["rejected_reasons"], {
+            "permission_register_not_approved:pending": 1,
+            "permission_register_not_approved:rejected": 1,
+        })
+
+    def test_content_hash_mismatch_rejected(self):
+        # Register binds different bytes than the parsed record (e.g. the
+        # response was edited after review); it must not match.
+        row = self.record("sft-1")
+        register = self.register([self.record("sft-1", response="Edited after review.")])
+        report, accepted = self.build([row], register)
+        self.assertEqual(accepted, [])
+        self.assertEqual(report["rejected_reasons"], {"permission_not_in_register": 1})
+
+    def test_source_mismatch_rejected(self):
+        row = self.record("sft-1")
+        # Same document/content hash, but the register binds a different
+        # source dataset than the record's `source` field.
+        register = self.register([row], **{"sft-1": {"dataset_name": "someone-else"}})
+        report, accepted = self.build([row], register)
+        self.assertEqual(accepted, [])
+        self.assertEqual(report["rejected_reasons"], {"permission_register_source_mismatch": 1})
+
+    def test_input_file_mismatch_rejected(self):
+        row = self.record("sft-1")
+        register = self.register([row], **{"sft-1": {"file_name": "other_input.jsonl"}})
+        report, accepted = self.build([row], register)
+        self.assertEqual(accepted, [])
+        self.assertEqual(report["rejected_reasons"], {"permission_register_source_mismatch": 1})
+
+    def test_missing_document_id_rejected(self):
+        row = self.record("sft-1")
+        del row["document_id"]
+        register = self.register([self.record("sft-1")])
+        report, accepted = self.build([row], register)
+        self.assertEqual(accepted, [])
+        self.assertEqual(report["rejected_reasons"], {"missing_document_id": 1})
+
+    def test_duplicate_document_id_rejected(self):
+        row = self.record("sft-1")
+        duplicate = self.record("sft-1", prompt="Second question with the same ID.",
+                                response="Second answer.")
+        register = self.register([row])
+        report, accepted = self.build([row, duplicate], register)
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(report["rejected_reasons"], {"duplicate_document_id": 1})
+
+    def test_duplicate_conversation_id_rejected_even_with_new_document(self):
+        rows = [self.record("sft-1", conversation_id="shared-conv"),
+                self.record("sft-2", conversation_id="shared-conv")]
+        register = self.register(rows)
+        report, accepted = self.build(rows, register)
+        self.assertEqual(len(accepted), 1)
+        self.assertEqual(report["rejected_reasons"], {"duplicate_conversation_id": 1})
+
+    def test_missing_or_pending_row_flag_rejected_before_register(self):
+        missing = self.record("sft-1")
+        del missing["rights_review_status"]
+        pending = self.record("sft-2", rights_review_status="pending")
+        register = self.register([self.record("sft-1"), self.record("sft-2")])
+        report, accepted = self.build([missing, pending], register)
+        self.assertEqual(accepted, [])
+        self.assertEqual(report["rejected_reasons"], {
+            "rights_not_approved:missing": 1,
+            "rights_not_approved:pending": 1,
+        })
+
+    def test_wrong_register_pin_fails_closed_before_output(self):
+        row = self.record("sft-1")
+        register = self.register([row])
+        input_path = self.root / "sft_input.jsonl"
+        input_path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        out = self.root / "never-created"
+        with self.assertRaises(ValueError):
+            build_sft_dataset(input_jsonl=input_path, output_dir=out,
+                              permission_register_path=register,
+                              expected_permission_register_sha256="0" * 64)
+        self.assertFalse(out.exists())
+
+    def test_missing_register_fails_closed_before_output(self):
+        row = self.record("sft-1")
+        input_path = self.root / "sft_input.jsonl"
+        input_path.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        out = self.root / "never-created"
+        with self.assertRaises(FileNotFoundError):
+            build_sft_dataset(input_jsonl=input_path, output_dir=out,
+                              permission_register_path=self.root / "absent.csv")
+        self.assertFalse(out.exists())
+
+    def test_register_arg_is_mandatory_in_cli(self):
+        for argv in ([], ["--permission-register", str(self.root / "x.csv")]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as caught:
+                    with unittest.mock.patch.object(sys, "argv", ["prepare_sft_dataset_v1.py", *argv]):
+                        import v1.prepare_sft_dataset_v1 as sft_module
+                        sft_module.main()
+            self.assertNotEqual(caught.exception.code, 0)
+
+    def test_evaluation_contamination_still_rejected(self):
+        evaluation_dir = self.root / "evaluation"
+        evaluation_dir.mkdir()
+        eval_row = self.record("eval-1", prompt="Shared evaluation prompt sentinel?")
+        (evaluation_dir / "eval.jsonl").write_text(json.dumps({
+            "prompt": "Shared evaluation prompt sentinel?",
+            "response": "Evaluation answer.",
+        }) + "\n", encoding="utf-8")
+        register = self.register([eval_row])
+        report, accepted = self.build([eval_row], register, evaluation_dir=evaluation_dir)
+        self.assertEqual(accepted, [])
+        self.assertEqual(report["rejected_reasons"], {"evaluation_contamination": 1})
+
+    def test_conversation_split_isolation_preserved(self):
+        rows = [self.record(f"sft-{i}") for i in range(40)]
+        register = self.register(rows)
+        report, accepted = self.build(rows, register)
+        self.assertEqual(report["leakage_check"], "passed")
+        self.assertEqual(len(accepted), 40)
+        train_rows = [json.loads(line) for line in
+                      (self.root / "out" / "sft_train.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        val_rows = [json.loads(line) for line in
+                    (self.root / "out" / "sft_validation.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertTrue(train_rows and val_rows)
+        self.assertFalse({r["conversation_id"] for r in train_rows}
+                         & {r["conversation_id"] for r in val_rows})
+        self.assertFalse({r["document_id"] for r in train_rows}
+                         & {r["document_id"] for r in val_rows})
 
 
 class PermissionEnforcementTests(CorpusFixture):
