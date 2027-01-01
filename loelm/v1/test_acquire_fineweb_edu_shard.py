@@ -22,7 +22,7 @@ from v1.acquire_fineweb_edu_shard import (
 )
 
 
-from v1.test_fineweb_review import reviewed_fixture
+from v1.test_fineweb_review import reviewed_fixture, write_register_for_rows
 from v1.prepare_dataset_v1 import build_dataset, assign_split
 
 
@@ -153,19 +153,23 @@ class TestAcquireFineWebEduShard(unittest.TestCase):
                 rows = list(csv.DictReader(f))
             self.assertEqual(len(rows), len(texts))
             self.assertEqual(len({r["document_id"] for r in rows}), len(texts))
-            args = dict(payload_dir=raw, output_dir=root/"prepared")
+            args = dict(payload_dir=raw, output_dir=root/"prepared",
+                        permission_register_path=write_register_for_rows(root/"permission_register.csv", rows))
             pending = build_dataset(manifest_path=manifest, **args)
             self.assertEqual(pending["rejected_reasons"]["rights_not_approved:pending_local_extraction"], len(texts))
             # Explicitly reviewed *synthetic* copy; original manifest stays pending.
             reviewed = root / "fixture-reviewed.csv"
+            reviewed_rows = [reviewed_fixture(row) for row in rows]
+            reviewed_rows += [reviewed_fixture({**rows[0], **change})
+                              for change in (dict(byte_length="-1"), dict(document_id=""), dict(content_sha256="0" * 64))]
             with reviewed.open("w", newline="") as f:
                 w = csv.DictWriter(f, fieldnames=rows[0]); w.writeheader()
                 for n, row in enumerate(rows):
                     self.assertEqual(row["source_url"], f"https://example.org/{n}")
                     self.assertEqual(row["parquet_row"], str(n))
-                    w.writerow(reviewed_fixture(row))
-                for change in (dict(byte_length="-1"), dict(document_id=""), dict(content_sha256="0" * 64)):
-                    w.writerow(reviewed_fixture({**rows[0], **change}))
+                for reviewed_row in reviewed_rows:
+                    w.writerow(reviewed_row)
+            args["permission_register_path"] = write_register_for_rows(root/"permission_register.csv", reviewed_rows)
             result = build_dataset(manifest_path=reviewed, **args)
             self.assertEqual(result["rejected_reasons"], {"invalid_document_range": 1, "missing_document_id": 1, "sha256_mismatch": 1})
             splits = {s: set(Path(stat["path"]).read_text().strip().split("\n\n")) for s,stat in result["splits"].items()}

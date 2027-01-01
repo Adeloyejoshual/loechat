@@ -1,7 +1,10 @@
 """Clean English dataset preparation and validation pipeline for LoeLM V1.
 
 Features:
-- Reads a rights-reviewed CSV manifest (only approved rows with language=en).
+- Reads a rights-reviewed CSV manifest (only approved rows with language=en)
+  and requires every accepted document to have an approved entry in the
+  human permission register binding its exact document_id + content_sha256.
+  A manifest "approved" flag or a licence label alone never suffices.
 - Explicitly rejects Taskmaster and other excluded sources.
 - Removes corrupted / low-quality documents (replacement chars, non-printable
   ratio, minimum length, excessive repetition).
@@ -34,6 +37,7 @@ if str(LOELM_ROOT) not in sys.path:
     sys.path.insert(0, str(LOELM_ROOT))
 
 from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
+from v1.permission_register import load_permission_register
 from v1.prepared_inputs import POLICY, REPORT_SCHEMA
 from v1.config import is_excluded_source
 
@@ -47,6 +51,12 @@ def normalize_for_hash(text: str) -> str:
 
 def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def document_ids_digest(document_ids) -> str:
+    """Canonical digest of a split's sorted source-document ID set."""
+    ids = sorted(document_ids)
+    return sha256_text("\n".join(ids) + ("\n" if ids else ""))
 
 
 def is_low_quality_document(
@@ -189,20 +199,28 @@ def build_dataset(
     manifest_path: Path,
     payload_dir: Path,
     output_dir: Path,
+    permission_register_path: Path,
     tokenizer_path: Path | None = None,
     seed: str = "loelm-v1",
     expected_manifest_sha256: str | None = None,
+    expected_permission_register_sha256: str | None = None,
 ) -> dict[str, Any]:
     reject_evaluation_training_input(manifest_path, "LoeLM V1 dataset manifest")
     reject_experimental_training_input(manifest_path, "LoeLM V1 dataset manifest")
+    reject_evaluation_training_input(permission_register_path, "LoeLM V1 permission register")
+    reject_experimental_training_input(permission_register_path, "LoeLM V1 permission register")
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Manifest not found: {manifest_path}")
     if not payload_dir.is_dir():
         raise FileNotFoundError(f"Payload directory not found: {payload_dir}")
+    # Fail closed before writing anything: the register must parse and, when a
+    # pin is supplied, match the independently recorded digest exactly.
+    register = load_permission_register(permission_register_path, expected_permission_register_sha256)
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
     seen_hashes: set[str] = set()
+    seen_document_ids: set[str] = set()
     splits: dict[str, list[str]] = {"train": [], "validation": [], "test": []}
     split_hashes: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
     split_source_docs: dict[str, set[str]] = {"train": set(), "validation": set(), "test": set()}
@@ -258,9 +276,10 @@ def build_dataset(
             if not payload_path.resolve().is_relative_to(payload_dir.resolve()):
                 rejected_reasons["payload_outside_root"] += 1
                 continue
-            if (payload_path.resolve().suffix == ".utf8pack" or payload_path.suffix == ".utf8pack"
+            is_packed = (payload_path.resolve().suffix == ".utf8pack" or payload_path.suffix == ".utf8pack"
                     or row.get("byte_offset") or row.get("byte_length") or row.get("archive_url")
-                    or dataset_name == "fineweb-edu-sample-10bt-shard-000"):
+                    or dataset_name == "fineweb-edu-sample-10bt-shard-000")
+            if is_packed:
                 reason = _packed_provenance_error(row)
                 if reason or payload_path.suffix != ".utf8pack":
                     rejected_reasons[reason or "invalid_pack_name"] += 1
@@ -291,6 +310,41 @@ def build_dataset(
             # Assign one split per original source document so paragraphs from the
             # same source file never cross train / validation / test boundaries.
             source_doc_id = (row.get("document_id") or f"{dataset_name}:{file_name}").strip()
+
+            # One manifest row per exact document version. A reused ID must not
+            # silently merge two different source documents into one split unit.
+            if source_doc_id in seen_document_ids:
+                rejected_reasons["duplicate_document_id"] += 1
+                continue
+            seen_document_ids.add(source_doc_id)
+
+            # Permission enforcement: the manifest's own "approved" flag and any
+            # licence label are never sufficient. The human permission register
+            # must contain an approved entry for this exact document version,
+            # bound to the same source identity; packed pages must also cite
+            # that entry's review_ref. Approval is never derived automatically.
+            entry = register.entry_for(source_doc_id, actual_sha)
+            if entry is None:
+                rejected_reasons["permission_not_in_register"] += 1
+                continue
+            if not entry.approved:
+                rejected_reasons[f"permission_register_not_approved:{entry.human_verification_status}"] += 1
+                continue
+            row_revision = (row.get("source_revision") or "").strip()
+            if (entry.dataset_name != dataset_name or entry.source_url != source_url
+                    or (row_revision and entry.source_revision != row_revision)
+                    or (not is_packed and entry.file_name != file_name)):
+                rejected_reasons["permission_register_source_mismatch"] += 1
+                continue
+            if is_packed:
+                try:
+                    evidence = json.loads((row.get("page_rights_evidence") or "").strip())
+                except ValueError:
+                    evidence = None
+                if not isinstance(evidence, dict) or evidence.get("review_ref") != entry.review_ref:
+                    rejected_reasons["permission_register_mismatch"] += 1
+                    continue
+
             split_name = assign_split(source_doc_id, seed=seed)
 
             # Split large source files into paragraph/document blocks for dedup & quality filtering.
@@ -346,6 +400,8 @@ def build_dataset(
         stat: dict[str, Any] = {
             "path": str(out_file),
             "source_documents": len(split_source_docs[split_name]),
+            "document_ids": sorted(split_source_docs[split_name]),
+            "document_ids_sha256": document_ids_digest(split_source_docs[split_name]),
             "documents": len(docs),
             "words": len(joined.split()),
             "bytes": len(joined.encode("utf-8")),
@@ -358,6 +414,7 @@ def build_dataset(
     report: dict[str, Any] = {
         "schema_version": REPORT_SCHEMA,
         "manifest_sha256": manifest_sha,
+        "permission_register_sha256": register.sha256,
         "rights_policy": POLICY,
         "pipeline": "LoeLM-V1-dataset",
         "manifest": str(manifest_path),
@@ -384,6 +441,9 @@ def _report_bytes(report):
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--permission-register", type=Path, required=True,
+                        help="Human permission register CSV binding each exact document version to its review record.")
+    parser.add_argument("--expected-permission-register-sha256", help="Verify an independently recorded register digest.")
     parser.add_argument("--expected-manifest-sha256", help="Verify an independently recorded reviewed-manifest digest.")
     parser.add_argument("--payload-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, default=Path("loelm/artifacts/v1/dataset"))
@@ -397,6 +457,8 @@ def main() -> None:
     args = parse_args()
     report = build_dataset(
         manifest_path=args.manifest,
+        permission_register_path=args.permission_register,
+        expected_permission_register_sha256=args.expected_permission_register_sha256,
         expected_manifest_sha256=args.expected_manifest_sha256,
         payload_dir=args.payload_dir,
         output_dir=args.output_dir,

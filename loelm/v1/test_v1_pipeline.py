@@ -43,11 +43,40 @@ def _sample_english_corpus(repeats: int = 8) -> str:
     return "\n\n".join(paragraphs * repeats)
 
 
+REGISTER_FIELDS = ("review_ref", "dataset_name", "source_url", "source_revision", "file_name",
+                   "document_id", "content_sha256", "licence_basis", "evidence_location",
+                   "human_verification_status", "reviewed_by", "reviewed_on")
+
+
+def _write_register(path, entries):
+    """Write a synthetic human permission register for fixture documents."""
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=REGISTER_FIELDS)
+        writer.writeheader()
+        for index, entry in enumerate(entries, start=1):
+            writer.writerow(dict(
+                review_ref=entry.get("review_ref", f"review:fixtures/R-{index:04d}"),
+                dataset_name=entry["dataset_name"],
+                source_url=entry["source_url"],
+                source_revision=entry.get("source_revision", "fixture-revision"),
+                file_name=entry["file_name"],
+                document_id=entry["document_id"],
+                content_sha256=entry["content_sha256"],
+                licence_basis=entry.get("licence_basis", "First-party fixture text written for this test"),
+                evidence_location=entry.get("evidence_location", "loelm/v1/test_v1_pipeline.py"),
+                human_verification_status=entry.get("human_verification_status", "approved"),
+                reviewed_by=entry.get("reviewed_by", "Fixture Reviewer"),
+                reviewed_on=entry.get("reviewed_on", "2026-01-15"),
+            ))
+    return path
+
+
 def _prepared_fixture(root):
     # Exercise the real preparation gate; never grant a smoke-test exemption.
     manifest = root / "fixture.csv"
     fields = ("dataset_name", "file_name", "document_id", "source_url", "language_code",
               "rights_review_status", "content_sha256")
+    entries = []
     with manifest.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -56,11 +85,15 @@ def _prepared_fixture(root):
             data = "\n\n".join(f"{role} fixture {i}. {p}" for i, p in enumerate(_sample_english_corpus().split("\n\n"))).encode()
             path = root / f"{role}-source.txt"
             path.write_bytes(data)
+            digest = hashlib.sha256(data).hexdigest()
             writer.writerow(dict(dataset_name="fixture", file_name=path.name, document_id=key,
                                  source_url="https://example.org", language_code="en", rights_review_status="approved",
-                                 content_sha256=hashlib.sha256(data).hexdigest()))
+                                 content_sha256=digest))
+            entries.append(dict(dataset_name="fixture", file_name=path.name, document_id=key,
+                                source_url="https://example.org", content_sha256=digest))
+    register = _write_register(root / "permission_register.csv", entries)
     out = root / "prepared"
-    build_dataset(manifest_path=manifest, payload_dir=root, output_dir=out)
+    build_dataset(manifest_path=manifest, payload_dir=root, output_dir=out, permission_register_path=register)
     pin = hashlib.sha256((out / "dataset_report.json").read_bytes()).hexdigest()
     return out / "train.txt", out / "validation.txt", partial(train, expected_report_sha256=pin)
 
@@ -151,10 +184,15 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                     "source_url": "https://github.com/google-research-datasets/Taskmaster",
                 })
 
+            register = _write_register(root / "permission_register.csv", [dict(
+                dataset_name="clean-english-test", file_name="clean_english.txt",
+                document_id="clean-english-test:clean_english.txt",
+                source_url="https://example.org/clean", content_sha256=good_sha)])
             report = build_dataset(
                 manifest_path=manifest,
                 payload_dir=payload_dir,
                 output_dir=out_dir,
+                permission_register_path=register,
             )
             self.assertEqual(report["leakage_check"], "passed")
             self.assertEqual(len(report["excluded_sources_skipped"]), 1)
@@ -289,7 +327,9 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                 w.writeheader()
                 w.writerows(rows)
 
-            report = build_dataset(manifest_path=manifest, payload_dir=payload_dir, output_dir=root / "out")
+            register = _write_register(root / "permission_register.csv", [])
+            report = build_dataset(manifest_path=manifest, payload_dir=payload_dir, output_dir=root / "out",
+                                   permission_register_path=register)
             rej = report["rejected_reasons"]
             self.assertEqual(rej.get("missing_source_identity"), 1)
             self.assertEqual(rej.get("missing_source_provenance"), 1)
