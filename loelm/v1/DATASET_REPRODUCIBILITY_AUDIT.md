@@ -175,3 +175,30 @@ an explicit acquisition/permission-verification pass (see
   training-ready, and CI passing is not evidence of legal sufficiency for
   any other source. No tokenizer fitting, pretraining, or SFT was started;
   protected checkpoints unchanged.
+
+## Follow-up: independently evidenced acquisition (PR #51 verdict addressed)
+
+PR #51 strengthened integrity/docs but, as recorded there, a self-authored
+first-party grant record does not independently establish legal authority.
+The next milestone therefore acquired a real external source with retained
+upstream evidence instead of expanding the fixture:
+
+- **Source**: Standard Ebooks *Pride and Prejudice* at pinned commit
+  `91ffbebc833e7e4d06730afbb81a6024dc92e7cc` (archive SHA-256
+  `4960ccb3…`); acquisition script verifies archive + `LICENSE.md` hashes
+  fail-closed and writes register entries `pending` unless a human
+  reviewer/date are supplied (`acquire_pride_and_prejudice.py`).
+- **Evidence retained byte-for-byte**: upstream `LICENSE.md` (public-domain
+  source text; edition contributions under CC0 1.0), colophon (provenance:
+  Austen 1813 → Distributed Proofreaders/Project Gutenberg transcription →
+  Standard Ebooks edition), production notes (editorial changes disclosed).
+- **Human review**: `acquired_dataset/LICENCE_REVIEW.md` records the
+  permitted-use analysis (life+70/life+100 terms expired for an author who
+  died in 1817; CC0 edition layer; restrictions incl. no cover/colophon
+  branding reuse) by the named reviewer, confirmed on merge.
+- **Pin + rebuild**: 61 chapter documents pinned (manifest `bd3008e9…`,
+  register `e452c0bd…`); two clean rebuilds `match` (train 54 /
+  validation 6 / test 1 source documents after quality filtering).
+- The 20-document fixture is unchanged and remains a controls fixture only.
+  Permission-evidenced + reproducible still is not training-ready; no
+  tokenizer fitting, pretraining, or SFT was started.

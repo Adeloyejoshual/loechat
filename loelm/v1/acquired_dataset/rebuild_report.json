@@ -1,0 +1,123 @@
+{
+  "code_sha256": {
+    "loelm/v1/config.py": "a56424708288faa46ba27330ed23c8b63b57f86f0c95fafe5dce037e66a8a96d",
+    "loelm/v1/permission_register.py": "0265175eb7c350d6e2b05d681abbd107104c4b26753829372862d186a3a821fe",
+    "loelm/v1/prepare_dataset_v1.py": "07893f34664f209b5ec92e16b539fc5bb3189149ca65d6ebb490d90cbc14132a",
+    "loelm/v1/prepared_inputs.py": "00e761e468e4d885f9539ad5c52483f9600c005f948da16feecb0d44795e54f3",
+    "loelm/v1/reproducible_build.py": "45ca30ad705a4a5919832d53909d7a4b7da8f634175b1f2c236446d4c48e0323"
+  },
+  "environment": {
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+    "python_version": "3.11.2"
+  },
+  "manifest_sha256": "bd3008e9ccf66a0f921d4c57ac9bc1e71c70b5d7ba98ab1b71a6281117e401e0",
+  "mismatches": [],
+  "permission_register_sha256": "e452c0bd1c3933e9cd03fdbdd30683fb5cbab17955ea9a982f4ac28bd407524e",
+  "protected_checkpoints": {
+    "loelm-en-first.pt": {
+      "expected_sha256": "ba039bc64713a9b96a9afd3ed3217c5ec05bf254aee0a04bb16d0b080d5e0dff",
+      "ok": true,
+      "present": true,
+      "sha256": "ba039bc64713a9b96a9afd3ed3217c5ec05bf254aee0a04bb16d0b080d5e0dff"
+    },
+    "loelm-en-v2.pt": {
+      "expected_sha256": "ea85e22d33b581da2f4098c8e29a0066b5b3816d2fafe0bce180f8f6b9197b2d",
+      "ok": true,
+      "present": true,
+      "sha256": "ea85e22d33b581da2f4098c8e29a0066b5b3816d2fafe0bce180f8f6b9197b2d"
+    }
+  },
+  "schema_version": 1,
+  "seed": "loelm-v1",
+  "splits": {
+    "test": {
+      "bytes": 12553,
+      "document_ids": [
+        "standardebooks:pride-and-prejudice:chapter-50"
+      ],
+      "document_ids_sha256": "e50ebb844436e086f68d146d204031702cf8b01cb07a72a0986a1f69a63baa50",
+      "documents": 22,
+      "sha256": "28eb0ea6e31649f84f2398f4e79bdd9337292e15ccd2f216a4a37790c4a30fcf",
+      "source_documents": 1
+    },
+    "train": {
+      "bytes": 595366,
+      "document_ids": [
+        "standardebooks:pride-and-prejudice:chapter-01",
+        "standardebooks:pride-and-prejudice:chapter-02",
+        "standardebooks:pride-and-prejudice:chapter-03",
+        "standardebooks:pride-and-prejudice:chapter-04",
+        "standardebooks:pride-and-prejudice:chapter-06",
+        "standardebooks:pride-and-prejudice:chapter-07",
+        "standardebooks:pride-and-prejudice:chapter-08",
+        "standardebooks:pride-and-prejudice:chapter-11",
+        "standardebooks:pride-and-prejudice:chapter-12",
+        "standardebooks:pride-and-prejudice:chapter-13",
+        "standardebooks:pride-and-prejudice:chapter-14",
+        "standardebooks:pride-and-prejudice:chapter-15",
+        "standardebooks:pride-and-prejudice:chapter-17",
+        "standardebooks:pride-and-prejudice:chapter-18",
+        "standardebooks:pride-and-prejudice:chapter-19",
+        "standardebooks:pride-and-prejudice:chapter-20",
+        "standardebooks:pride-and-prejudice:chapter-21",
+        "standardebooks:pride-and-prejudice:chapter-22",
+        "standardebooks:pride-and-prejudice:chapter-23",
+        "standardebooks:pride-and-prejudice:chapter-24",
+        "standardebooks:pride-and-prejudice:chapter-25",
+        "standardebooks:pride-and-prejudice:chapter-26",
+        "standardebooks:pride-and-prejudice:chapter-27",
+        "standardebooks:pride-and-prejudice:chapter-28",
+        "standardebooks:pride-and-prejudice:chapter-29",
+        "standardebooks:pride-and-prejudice:chapter-30",
+        "standardebooks:pride-and-prejudice:chapter-31",
+        "standardebooks:pride-and-prejudice:chapter-32",
+        "standardebooks:pride-and-prejudice:chapter-33",
+        "standardebooks:pride-and-prejudice:chapter-34",
+        "standardebooks:pride-and-prejudice:chapter-35",
+        "standardebooks:pride-and-prejudice:chapter-36",
+        "standardebooks:pride-and-prejudice:chapter-37",
+        "standardebooks:pride-and-prejudice:chapter-38",
+        "standardebooks:pride-and-prejudice:chapter-40",
+        "standardebooks:pride-and-prejudice:chapter-41",
+        "standardebooks:pride-and-prejudice:chapter-43",
+        "standardebooks:pride-and-prejudice:chapter-44",
+        "standardebooks:pride-and-prejudice:chapter-45",
+        "standardebooks:pride-and-prejudice:chapter-46",
+        "standardebooks:pride-and-prejudice:chapter-47",
+        "standardebooks:pride-and-prejudice:chapter-48",
+        "standardebooks:pride-and-prejudice:chapter-49",
+        "standardebooks:pride-and-prejudice:chapter-51",
+        "standardebooks:pride-and-prejudice:chapter-52",
+        "standardebooks:pride-and-prejudice:chapter-53",
+        "standardebooks:pride-and-prejudice:chapter-54",
+        "standardebooks:pride-and-prejudice:chapter-55",
+        "standardebooks:pride-and-prejudice:chapter-56",
+        "standardebooks:pride-and-prejudice:chapter-57",
+        "standardebooks:pride-and-prejudice:chapter-58",
+        "standardebooks:pride-and-prejudice:chapter-59",
+        "standardebooks:pride-and-prejudice:chapter-60",
+        "standardebooks:pride-and-prejudice:chapter-61"
+      ],
+      "document_ids_sha256": "47b76b757756a6370cd25741d72c30b97d172f6984fbe56d8b9f253726fee006",
+      "documents": 1443,
+      "sha256": "130a11926b07da06415092b8a31398eac42c4846b0ba08335b0a0b9b153b4d9c",
+      "source_documents": 54
+    },
+    "validation": {
+      "bytes": 64384,
+      "document_ids": [
+        "standardebooks:pride-and-prejudice:chapter-05",
+        "standardebooks:pride-and-prejudice:chapter-09",
+        "standardebooks:pride-and-prejudice:chapter-10",
+        "standardebooks:pride-and-prejudice:chapter-16",
+        "standardebooks:pride-and-prejudice:chapter-39",
+        "standardebooks:pride-and-prejudice:chapter-42"
+      ],
+      "document_ids_sha256": "f8ae52d94fa382be1dc310a30efe73373d9f2afb021e4fa25d40398878d347d0",
+      "documents": 187,
+      "sha256": "20864672318a4e60bb3db174b152eb4baa277b9c13aafcc6873de3162eeb1586",
+      "source_documents": 6
+    }
+  },
+  "verdict": "match"
+}
