@@ -1,0 +1,82 @@
+{
+  "code_sha256": {
+    "loelm/v1/config.py": "a56424708288faa46ba27330ed23c8b63b57f86f0c95fafe5dce037e66a8a96d",
+    "loelm/v1/permission_register.py": "0265175eb7c350d6e2b05d681abbd107104c4b26753829372862d186a3a821fe",
+    "loelm/v1/prepare_dataset_v1.py": "07893f34664f209b5ec92e16b539fc5bb3189149ca65d6ebb490d90cbc14132a",
+    "loelm/v1/prepared_inputs.py": "00e761e468e4d885f9539ad5c52483f9600c005f948da16feecb0d44795e54f3",
+    "loelm/v1/reproducible_build.py": "45ca30ad705a4a5919832d53909d7a4b7da8f634175b1f2c236446d4c48e0323"
+  },
+  "environment": {
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+    "python_version": "3.11.2"
+  },
+  "manifest_sha256": "d9976c559575e743cca6275924c1484e5af642881f03105a27c5b51a3b481b0b",
+  "mismatches": [],
+  "permission_register_sha256": "1d8d3f11ee99ebae2ddc73a2172d32dd7096aeca50169f13edb37078b4368990",
+  "protected_checkpoints": {
+    "loelm-en-first.pt": {
+      "expected_sha256": "ba039bc64713a9b96a9afd3ed3217c5ec05bf254aee0a04bb16d0b080d5e0dff",
+      "ok": true,
+      "present": true,
+      "sha256": "ba039bc64713a9b96a9afd3ed3217c5ec05bf254aee0a04bb16d0b080d5e0dff"
+    },
+    "loelm-en-v2.pt": {
+      "expected_sha256": "ea85e22d33b581da2f4098c8e29a0066b5b3816d2fafe0bce180f8f6b9197b2d",
+      "ok": true,
+      "present": true,
+      "sha256": "ea85e22d33b581da2f4098c8e29a0066b5b3816d2fafe0bce180f8f6b9197b2d"
+    }
+  },
+  "schema_version": 1,
+  "seed": "loelm-v1",
+  "splits": {
+    "test": {
+      "bytes": 801,
+      "document_ids": [
+        "loelm-v1-pinned:bicycle-care",
+        "loelm-v1-pinned:walking-every-day"
+      ],
+      "document_ids_sha256": "7b764a4589c9bcbb6e7d6186c28758bac0c5590176af90ef06dbaf9c13b8f38e",
+      "documents": 4,
+      "sha256": "2b252c92d8d4ad41d292ae29b17eec6587d19a971fe68b1b4bbb096361572080",
+      "source_documents": 2
+    },
+    "train": {
+      "bytes": 6685,
+      "document_ids": [
+        "loelm-v1-pinned:caring-for-teeth",
+        "loelm-v1-pinned:clean-drinking-water",
+        "loelm-v1-pinned:hand-washing",
+        "loelm-v1-pinned:healthy-food",
+        "loelm-v1-pinned:helping-neighbours",
+        "loelm-v1-pinned:home-fire-safety",
+        "loelm-v1-pinned:keeping-the-town-clean",
+        "loelm-v1-pinned:planting-vegetables",
+        "loelm-v1-pinned:polite-conversation",
+        "loelm-v1-pinned:reading-practice",
+        "loelm-v1-pinned:road-safety",
+        "loelm-v1-pinned:saving-money",
+        "loelm-v1-pinned:seasons-and-weather",
+        "loelm-v1-pinned:trees-and-shade",
+        "loelm-v1-pinned:using-the-library",
+        "loelm-v1-pinned:writing-a-letter"
+      ],
+      "document_ids_sha256": "b27aa8f8132dacae41407915c6bbe643d7744a6ece12c62b8643a2a0b7ba7ce7",
+      "documents": 32,
+      "sha256": "e950134b6612ea87706418a6e93ba0ff7a3ad2b921790e1122ba568cbed86a3c",
+      "source_documents": 16
+    },
+    "validation": {
+      "bytes": 816,
+      "document_ids": [
+        "loelm-v1-pinned:cooking-safely",
+        "loelm-v1-pinned:good-sleep"
+      ],
+      "document_ids_sha256": "b0262359a198e6f575a14bd454e4798aa88222a4a56b4b4233d076e4af1d512d",
+      "documents": 4,
+      "sha256": "cfeb20a99ca16760ad2ea1e087c285328e017d4b0dffa4fea2dba0dffb5f7418",
+      "source_documents": 2
+    }
+  },
+  "verdict": "match"
+}

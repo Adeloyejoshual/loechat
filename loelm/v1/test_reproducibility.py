@@ -1,0 +1,470 @@
+"""Dataset acquisition & reproducibility milestone tests.
+
+Covers permission-register enforcement (no approval from licence labels or
+manifest flags alone), pinned canonical manifests, independent rebuild
+comparison, corruption detection, and document-level split leakage.
+No network, no downloads, no tokenizer fitting, no training.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from v1.config import PROTECTED_CHECKPOINTS, PROTECTED_CHECKPOINT_SHA256
+from v1.permission_register import REGISTER_FIELDS, parse_permission_register
+from v1.prepare_dataset_v1 import assign_split, build_dataset, document_ids_digest
+from v1 import reproducible_build as rb
+
+
+def sha256_hex(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def paragraph(key: str) -> str:
+    return (f"Observation {key}: villagers gather early in the morning to measure rainfall, "
+            "record the temperature of the river water, and note how the fields respond "
+            "to the changing seasons throughout the year.")
+
+
+def unique_paragraph(key: str) -> str:
+    return (f"Field note {key}: teachers in the small town school prepare lessons about "
+            "maps, plants, and the water cycle so that every child can follow the "
+            "explanation and ask questions during the lively afternoon classes.")
+
+
+def write_csv(path: Path, fields, rows) -> Path:
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(fields), lineterminator="\n")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow(row)
+    return path
+
+
+MANIFEST_FIELDS = ("dataset_name", "file_name", "document_id", "source_url", "source_revision",
+                   "language_code", "rights_review_status", "content_sha256")
+
+
+def manifest_row(file_name, document_id, sha, **over):
+    row = dict(dataset_name="fixture-dataset", file_name=file_name, document_id=document_id,
+               source_url="https://example.org/fixture", source_revision="fixture-revision-1",
+               language_code="en", rights_review_status="approved", content_sha256=sha)
+    row.update(over)
+    return row
+
+
+def register_entry(document_id, sha, file_name, **over):
+    entry = dict(review_ref=f"review:fixtures/{document_id}", dataset_name="fixture-dataset",
+                 source_url="https://example.org/fixture", source_revision="fixture-revision-1",
+                 file_name=file_name, document_id=document_id, content_sha256=sha,
+                 licence_basis="First-party fixture text written for this test",
+                 evidence_location="loelm/v1/test_reproducibility.py",
+                 human_verification_status="approved", reviewed_by="Fixture Reviewer",
+                 reviewed_on="2026-01-15")
+    entry.update(over)
+    return entry
+
+
+def register_bytes(entries) -> bytes:
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=REGISTER_FIELDS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(entries)
+    return buffer.getvalue().encode("utf-8")
+
+
+def id_for_split(split: str, prefix: str) -> str:
+    return next(f"{prefix}-{i}" for i in range(1000) if assign_split(f"{prefix}-{i}") == split)
+
+
+class CorpusFixture(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.payloads = self.root / "payloads"
+        self.payloads.mkdir()
+
+    def add_document(self, file_name, document_id, paragraphs, **manifest_over):
+        data = "\n\n".join(paragraphs).encode("utf-8")
+        (self.payloads / file_name).write_bytes(data)
+        sha = sha256_hex(data)
+        row = manifest_row(file_name, document_id, sha, **manifest_over)
+        entry = register_entry(document_id, sha, file_name)
+        return row, entry
+
+    def write_inputs(self, rows, entries):
+        manifest = write_csv(self.root / "manifest.csv", MANIFEST_FIELDS, rows)
+        register = self.root / "permission_register.csv"
+        register.write_bytes(register_bytes(entries))
+        return manifest, register
+
+    def build(self, out_name, rows, entries, **kwargs):
+        manifest, register = self.write_inputs(rows, entries)
+        out = self.root / out_name
+        report = build_dataset(manifest_path=manifest, payload_dir=self.payloads, output_dir=out,
+                               permission_register_path=register, **kwargs)
+        return out, report
+
+    def four_split_corpus(self):
+        rows, entries = [], []
+        for index, split in enumerate(("train", "train", "validation", "test")):
+            doc_id = id_for_split(split, f"doc-{split}-{index}")
+            row, entry = self.add_document(f"{doc_id}.txt", doc_id,
+                                           [paragraph(doc_id + "a"), paragraph(doc_id + "b")])
+            rows.append(row)
+            entries.append(entry)
+        return rows, entries
+
+
+class PermissionEnforcementTests(CorpusFixture):
+    def test_manifest_approval_without_register_entry_is_rejected(self):
+        row, _entry = self.add_document("a.txt", "doc-a", [paragraph("a")])
+        _out, report = self.build("out", [row], [])
+        self.assertEqual(report["rejected_reasons"], {"permission_not_in_register": 1})
+        self.assertEqual(sum(s["documents"] for s in report["splits"].values()), 0)
+
+    def test_pending_register_entry_rejected_despite_public_domain_label(self):
+        row, entry = self.add_document("a.txt", "doc-a", [paragraph("a")])
+        entry = register_entry(entry["document_id"], entry["content_sha256"], "a.txt",
+                               human_verification_status="pending",
+                               licence_basis="CC0 public domain dedication",
+                               reviewed_by="", reviewed_on="")
+        _out, report = self.build("out", [row], [entry])
+        self.assertEqual(report["rejected_reasons"], {"permission_register_not_approved:pending": 1})
+        self.assertEqual(sum(s["documents"] for s in report["splits"].values()), 0)
+
+    def test_register_entry_for_other_document_or_version_does_not_transfer(self):
+        row, entry = self.add_document("a.txt", "doc-a", [paragraph("a")])
+        other_sha = sha256_hex(b"different bytes entirely")
+        for mutated in (register_entry("doc-other", entry["content_sha256"], "a.txt"),
+                        register_entry("doc-a", other_sha, "a.txt")):
+            with self.subTest(document_id=mutated["document_id"]):
+                _out, report = self.build("out", [row], [mutated])
+                self.assertEqual(report["rejected_reasons"], {"permission_not_in_register": 1})
+
+    def test_register_source_mismatch_is_rejected(self):
+        row, entry = self.add_document("a.txt", "doc-a", [paragraph("a")])
+        mismatched = register_entry("doc-a", entry["content_sha256"], "a.txt",
+                                    source_url="https://example.org/someone-else")
+        _out, report = self.build("out", [row], [mismatched])
+        self.assertEqual(report["rejected_reasons"], {"permission_register_source_mismatch": 1})
+
+    def test_missing_register_fails_closed(self):
+        row, _entry = self.add_document("a.txt", "doc-a", [paragraph("a")])
+        manifest, _register = self.write_inputs([row], [])
+        with self.assertRaises(FileNotFoundError):
+            build_dataset(manifest_path=manifest, payload_dir=self.payloads,
+                          output_dir=self.root / "out",
+                          permission_register_path=self.root / "does-not-exist.csv")
+
+    def test_register_pin_mismatch_fails_before_build(self):
+        row, entry = self.add_document("a.txt", "doc-a", [paragraph("a")])
+        with self.assertRaisesRegex(ValueError, "Permission register SHA-256 mismatch"):
+            self.build("out", [row], [entry], expected_permission_register_sha256="0" * 64)
+
+    def test_loader_rejects_unverifiable_approvals(self):
+        good_sha = "a" * 64
+        base = register_entry("doc-a", good_sha, "a.txt")
+        variants = {
+            "duplicate review_ref": [base, register_entry("doc-b", "b" * 64, "b.txt")],
+            "missing evidence": [register_entry("doc-a", good_sha, "a.txt", evidence_location="")],
+            "unresolved basis": [register_entry("doc-a", good_sha, "a.txt",
+                                                licence_basis="Public domain, subject to verification")],
+            "anonymous reviewer": [register_entry("doc-a", good_sha, "a.txt", reviewed_by="unknown")],
+            "future review date": [register_entry("doc-a", good_sha, "a.txt", reviewed_on="2999-01-01")],
+            "unknown status": [register_entry("doc-a", good_sha, "a.txt",
+                                              human_verification_status="auto-approved")],
+        }
+        variants["duplicate review_ref"][1]["review_ref"] = base["review_ref"]
+        for name, entries in variants.items():
+            with self.subTest(case=name), self.assertRaises(ValueError):
+                parse_permission_register(register_bytes(entries))
+        # The unmodified entry parses, and a pending licence-labelled entry is
+        # structurally fine but never treated as approved.
+        register = parse_permission_register(register_bytes(
+            [register_entry("doc-a", good_sha, "a.txt", human_verification_status="pending",
+                            licence_basis="CC0 public domain dedication", reviewed_by="", reviewed_on="")]))
+        self.assertFalse(register.entry_for("doc-a", good_sha).approved)
+
+
+class PackedRegisterBindingTests(CorpusFixture):
+    PACK_FIELDS = ("dataset_name", "file_name", "document_id", "byte_offset", "byte_length",
+                   "language_code", "rights_review_status", "content_sha256", "source_url",
+                   "source_revision", "archive_url", "remote_archive_sha256", "parquet_row",
+                   "dataset_license", "page_rights_review_status", "page_rights_evidence")
+
+    def _packed_inputs(self, register_ref):
+        text = paragraph("packed-page")
+        data = text.encode("utf-8")
+        pack = self.payloads / "pages.utf8pack"
+        pack.write_bytes(data)
+        sha = sha256_hex(data)
+        revision = "20b2c9f0d743a587e1be1cc836d0ea084fd662d4"
+        evidence = json.dumps(dict(review_ref=register_ref, document_id="fineweb-edu:id:p1",
+                                   content_sha256=sha))
+        row = dict(dataset_name="fineweb-edu-sample-10bt-shard-000", file_name="pages.utf8pack",
+                   document_id="fineweb-edu:id:p1", byte_offset=0, byte_length=len(data),
+                   language_code="en", rights_review_status="approved", content_sha256=sha,
+                   source_url="https://example.org/page-1", source_revision=revision,
+                   archive_url="https://example.org/archive.parquet",
+                   remote_archive_sha256="b" * 64, parquet_row=0, dataset_license="ODC-By-1.0",
+                   page_rights_review_status="approved", page_rights_evidence=evidence)
+        manifest = write_csv(self.root / "packed.csv", self.PACK_FIELDS, [row])
+        entry = register_entry("fineweb-edu:id:p1", sha, "pages.utf8pack",
+                               review_ref=register_ref, dataset_name=row["dataset_name"],
+                               source_url="https://example.org/page-1", source_revision=revision)
+        register = self.root / "permission_register.csv"
+        register.write_bytes(register_bytes([entry]))
+        return manifest, register
+
+    def test_packed_page_bound_to_register_entry(self):
+        manifest, register = self._packed_inputs("review:fixtures/R-1")
+        report = build_dataset(manifest_path=manifest, payload_dir=self.payloads,
+                               output_dir=self.root / "out", permission_register_path=register)
+        self.assertEqual(sum(s["documents"] for s in report["splits"].values()), 1)
+
+    def test_packed_evidence_ref_must_match_register_entry(self):
+        manifest, register = self._packed_inputs("review:fixtures/R-2")
+        # Manifest evidence cites R-1 (via _packed_inputs evidence replaced below);
+        # simplest faithful mismatch: register cites R-2 while manifest cites R-1.
+        with manifest.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        rows[0]["page_rights_evidence"] = json.dumps(dict(
+            review_ref="review:fixtures/R-1", document_id=rows[0]["document_id"],
+            content_sha256=rows[0]["content_sha256"]))
+        write_csv(manifest, self.PACK_FIELDS, rows)
+        report = build_dataset(manifest_path=manifest, payload_dir=self.payloads,
+                               output_dir=self.root / "out", permission_register_path=register)
+        self.assertEqual(report["rejected_reasons"], {"permission_register_mismatch": 1})
+        self.assertEqual(sum(s["documents"] for s in report["splits"].values()), 0)
+
+
+class PinnedManifestTests(CorpusFixture):
+    def test_pin_includes_only_approved_and_is_byte_reproducible(self):
+        rows, entries = [], []
+        for index in range(2):
+            row, entry = self.add_document(f"doc{index}.txt", f"doc-{index}", [paragraph(str(index))])
+            rows.append(row)
+            entries.append(entry)
+        _row3, pending = self.add_document("doc2.txt", "doc-2", [paragraph("2")])
+        entries.append(register_entry("doc-2", pending["content_sha256"], "doc2.txt",
+                                      human_verification_status="pending", reviewed_by="", reviewed_on=""))
+        manifest, register = self.write_inputs(rows, entries)
+        self.assertTrue(manifest.is_file())
+        raw1, pin1 = rb.create_pinned_manifest(register_path=register, payload_dir=self.payloads)
+        raw2, pin2 = rb.create_pinned_manifest(register_path=register, payload_dir=self.payloads)
+        self.assertEqual(raw1, raw2)
+        self.assertEqual(pin1, pin2)
+        self.assertEqual(pin1["documents"], 2)
+        self.assertEqual(pin1["document_ids"], ["doc-0", "doc-1"])
+        self.assertEqual(pin1["skipped_unapproved"],
+                         [{"document_id": "doc-2", "reason": "human_verification_status:pending"}])
+        self.assertNotIn(b"doc-2", raw1)
+        self.assertEqual(sha256_hex(raw1), pin1["manifest_sha256"])
+
+    def test_pin_refuses_corrupt_payload_and_excluded_source(self):
+        row, entry = self.add_document("a.txt", "doc-a", [paragraph("a")])
+        _manifest, register = self.write_inputs([row], [entry])
+        (self.payloads / "a.txt").write_bytes(paragraph("tampered").encode("utf-8"))
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            rb.create_pinned_manifest(register_path=register, payload_dir=self.payloads)
+
+        _row2, _entry2 = self.add_document("b.txt", "doc-b", [paragraph("b")])
+        excluded = register_entry("doc-b", _entry2["content_sha256"], "b.txt",
+                                  dataset_name="google-taskmaster")
+        register.write_bytes(register_bytes([excluded]))
+        with self.assertRaisesRegex(ValueError, "excluded source"):
+            rb.create_pinned_manifest(register_path=register, payload_dir=self.payloads)
+
+    def test_canonicalize_is_row_order_independent(self):
+        fields = MANIFEST_FIELDS
+        rows = [manifest_row(f"f{i}.txt", f"doc-{i}", f"{i}" * 64) for i in range(5)]
+
+        def canonical(order):
+            buffer = io.StringIO(newline="")
+            writer = csv.DictWriter(buffer, fieldnames=fields, lineterminator="\r\n")
+            writer.writeheader()
+            for row in order:
+                writer.writerow(row)
+            return rb.canonicalize_manifest_bytes(buffer.getvalue().encode("utf-8"))
+
+        self.assertEqual(canonical(rows), canonical(list(reversed(rows))))
+
+    def test_pinned_manifest_builds_and_pin_tampering_fails(self):
+        rows, entries = self.four_split_corpus()
+        _manifest, register = self.write_inputs(rows, entries)
+        manifest_bytes, pin = rb.create_pinned_manifest(register_path=register, payload_dir=self.payloads)
+        pinned = self.root / "pinned.csv"
+        pinned.write_bytes(manifest_bytes)
+        out = self.root / "out"
+        report = build_dataset(manifest_path=pinned, payload_dir=self.payloads, output_dir=out,
+                               permission_register_path=register,
+                               expected_manifest_sha256=pin["manifest_sha256"],
+                               expected_permission_register_sha256=pin["permission_register_sha256"])
+        self.assertEqual(report["manifest_sha256"], pin["manifest_sha256"])
+        self.assertEqual(sum(s["documents"] for s in report["splits"].values()), 8)
+        pinned.write_bytes(manifest_bytes + b"\n")
+        with self.assertRaisesRegex(ValueError, "manifest SHA-256 mismatch"):
+            build_dataset(manifest_path=pinned, payload_dir=self.payloads, output_dir=self.root / "out2",
+                          permission_register_path=register,
+                          expected_manifest_sha256=pin["manifest_sha256"])
+
+
+class RebuildVerificationTests(CorpusFixture):
+    def test_two_independent_builds_match(self):
+        rows, entries = self.four_split_corpus()
+        manifest, register = self.write_inputs(rows, entries)
+        outs = []
+        for name in ("rebuild-a", "rebuild-b"):
+            out = self.root / name
+            build_dataset(manifest_path=manifest, payload_dir=self.payloads, output_dir=out,
+                          permission_register_path=register)
+            outs.append(out)
+        report = rb.compare_prepared_outputs(outs[0], outs[1])
+        self.assertEqual(report["verdict"], "match")
+        self.assertEqual(report["mismatches"], [])
+        self.assertEqual(report["manifest_sha256"], sha256_hex(manifest.read_bytes()))
+        self.assertEqual(report["permission_register_sha256"], sha256_hex(register.read_bytes()))
+        for split in ("train", "validation"):
+            self.assertGreater(report["splits"][split]["documents"], 0)
+            self.assertEqual(report["splits"][split]["document_ids"],
+                             sorted(report["splits"][split]["document_ids"]))
+
+    def test_corrupted_split_is_detected(self):
+        rows, entries = self.four_split_corpus()
+        out_a, _ = self.build("rebuild-a", rows, entries)
+        out_b, _ = self.build("rebuild-b", rows, entries)
+        train = out_a / "train.txt"
+        data = bytearray(train.read_bytes())
+        data[0] ^= 0x01
+        train.write_bytes(bytes(data))
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            rb.verify_prepared_output(out_a)
+        report = rb.compare_prepared_outputs(out_a, out_b)
+        self.assertEqual(report["verdict"], "mismatch")
+        self.assertTrue(any(m.startswith("rebuild_a") for m in report["mismatches"]))
+
+    def test_tampered_report_split_hash_is_detected(self):
+        rows, entries = self.four_split_corpus()
+        out, _report = self.build("out", rows, entries)
+        report_path = out / "dataset_report.json"
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report["splits"]["train"]["sha256"] = "0" * 64
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            rb.verify_prepared_output(out)
+
+    def test_different_register_bytes_break_the_match(self):
+        rows, entries = self.four_split_corpus()
+        out_a, _ = self.build("rebuild-a", rows, entries)
+        extra = register_entry("doc-unrelated", "d" * 64, "unrelated.txt",
+                               human_verification_status="pending", reviewed_by="", reviewed_on="")
+        out_b, _ = self.build("rebuild-b", rows, entries + [extra])
+        report = rb.compare_prepared_outputs(out_a, out_b)
+        self.assertEqual(report["verdict"], "mismatch")
+        self.assertTrue(any("permission_register_sha256" in m for m in report["mismatches"]))
+
+    def test_document_id_leakage_in_report_is_detected(self):
+        rows, entries = self.four_split_corpus()
+        out, _report = self.build("out", rows, entries)
+        report_path = out / "dataset_report.json"
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        leaked = report["splits"]["train"]["document_ids"][0]
+        val = report["splits"]["validation"]
+        val["document_ids"] = sorted(val["document_ids"] + [leaked])
+        val["source_documents"] = len(val["document_ids"])
+        val["document_ids_sha256"] = document_ids_digest(val["document_ids"])
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "split leakage"):
+            rb.verify_prepared_output(out)
+
+    def test_content_leakage_across_splits_is_detected(self):
+        rows, entries = self.four_split_corpus()
+        out, _report = self.build("out", rows, entries)
+        report_path = out / "dataset_report.json"
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        train_text = (out / "train.txt").read_text(encoding="utf-8")
+        leaked_block = train_text.split("\n\n")[0]
+        new_val = (leaked_block + "\n").encode("utf-8")
+        (out / "validation.txt").write_bytes(new_val)
+        val = report["splits"]["validation"]
+        val.update(bytes=len(new_val), sha256=sha256_hex(new_val), documents=1)
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Content split leakage"):
+            rb.verify_prepared_output(out)
+
+    def test_empty_required_split_fails_verification(self):
+        doc_id = id_for_split("train", "only-train")
+        row, entry = self.add_document("only.txt", doc_id, [paragraph("only")])
+        out, _report = self.build("out", [row], [entry])
+        with self.assertRaisesRegex(ValueError, "Required split validation is empty"):
+            rb.verify_prepared_output(out)
+
+    def test_compare_cli_writes_report_and_exit_codes(self):
+        rows, entries = self.four_split_corpus()
+        out_a, _ = self.build("rebuild-a", rows, entries)
+        out_b, _ = self.build("rebuild-b", rows, entries)
+        report_path = self.root / "rebuild_report.json"
+        code = rb.main(["compare", "--rebuild-a", str(out_a), "--rebuild-b", str(out_b),
+                        "--output", str(report_path)])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(report_path.read_text(encoding="utf-8"))["verdict"], "match")
+        (out_b / "validation.txt").write_bytes(b"corrupted validation bytes")
+        code = rb.main(["compare", "--rebuild-a", str(out_a), "--rebuild-b", str(out_b),
+                        "--output", str(report_path)])
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(report_path.read_text(encoding="utf-8"))["verdict"], "mismatch")
+
+
+class SplitIsolationTests(CorpusFixture):
+    def test_duplicate_document_id_is_rejected(self):
+        train_id = id_for_split("train", "dup")
+        row1, entry1 = self.add_document("one.txt", train_id, [paragraph("one")])
+        row2, _entry2 = self.add_document("two.txt", train_id, [unique_paragraph("two")])
+        _out, report = self.build("out", [row1, row2], [entry1])
+        self.assertEqual(report["rejected_reasons"].get("duplicate_document_id"), 1)
+        self.assertEqual(sum(s["documents"] for s in report["splits"].values()), 1)
+
+    def test_same_paragraph_in_two_documents_cannot_leak_across_splits(self):
+        train_id = id_for_split("train", "shared-train")
+        val_id = id_for_split("validation", "shared-val")
+        shared = paragraph("shared")
+        row1, entry1 = self.add_document("train-doc.txt", train_id, [shared, unique_paragraph("train-only")])
+        row2, entry2 = self.add_document("val-doc.txt", val_id, [shared.upper(), unique_paragraph("val-only")])
+        out, report = self.build("out", [row1, row2], [entry1, entry2])
+        self.assertEqual(report["rejected_reasons"].get("duplicate_document"), 1)
+        # Independent verification: splits are disjoint at document and content level.
+        verified = rb.verify_prepared_output(out, require_splits=("train",))
+        self.assertIn(shared, (out / "train.txt").read_text(encoding="utf-8"))
+        self.assertNotIn(shared.upper(), (out / "validation.txt").read_text(encoding="utf-8"))
+        self.assertLessEqual(set(verified["splits"]["train"]["document_ids"]),
+                             {train_id})
+
+
+class ProtectedCheckpointTests(unittest.TestCase):
+    def test_protected_checkpoint_hashes_are_preserved(self):
+        checked = 0
+        for path in PROTECTED_CHECKPOINTS:
+            if not path.is_file():
+                continue
+            checked += 1
+            with self.subTest(checkpoint=path.name):
+                self.assertEqual(sha256_hex(path.read_bytes()),
+                                 PROTECTED_CHECKPOINT_SHA256[path.name])
+        if not checked:
+            self.skipTest("protected checkpoints are not present in this checkout")
+
+
+if __name__ == "__main__":
+    unittest.main()

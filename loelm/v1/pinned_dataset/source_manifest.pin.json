@@ -1,0 +1,28 @@
+{
+  "document_ids": [
+    "loelm-v1-pinned:bicycle-care",
+    "loelm-v1-pinned:caring-for-teeth",
+    "loelm-v1-pinned:clean-drinking-water",
+    "loelm-v1-pinned:cooking-safely",
+    "loelm-v1-pinned:good-sleep",
+    "loelm-v1-pinned:hand-washing",
+    "loelm-v1-pinned:healthy-food",
+    "loelm-v1-pinned:helping-neighbours",
+    "loelm-v1-pinned:home-fire-safety",
+    "loelm-v1-pinned:keeping-the-town-clean",
+    "loelm-v1-pinned:planting-vegetables",
+    "loelm-v1-pinned:polite-conversation",
+    "loelm-v1-pinned:reading-practice",
+    "loelm-v1-pinned:road-safety",
+    "loelm-v1-pinned:saving-money",
+    "loelm-v1-pinned:seasons-and-weather",
+    "loelm-v1-pinned:trees-and-shade",
+    "loelm-v1-pinned:using-the-library",
+    "loelm-v1-pinned:walking-every-day",
+    "loelm-v1-pinned:writing-a-letter"
+  ],
+  "documents": 20,
+  "manifest_sha256": "d9976c559575e743cca6275924c1484e5af642881f03105a27c5b51a3b481b0b",
+  "permission_register_sha256": "1d8d3f11ee99ebae2ddc73a2172d32dd7096aeca50169f13edb37078b4368990",
+  "skipped_unapproved": []
+}

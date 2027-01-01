@@ -6,8 +6,8 @@ from pathlib import Path
 
 from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
 
-REPORT_SCHEMA = 3
-POLICY = "approved-english-and-packed-page-rights-v2"
+REPORT_SCHEMA = 4
+POLICY = "permission-register-approved-english-v1"
 
 
 def verified_splits(paths: dict[str, Path], expected_report_sha256: str | None) -> dict[str, bytes]:
@@ -32,6 +32,8 @@ def verified_splits(paths: dict[str, Path], expected_report_sha256: str | None) 
     if not (isinstance(report, dict) and report.get("schema_version") == REPORT_SCHEMA
             and isinstance(report.get("manifest_sha256"), str)
             and re.fullmatch(r"[0-9a-f]{64}", report["manifest_sha256"])
+            and isinstance(report.get("permission_register_sha256"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", report["permission_register_sha256"])
             and report.get("pipeline") == "LoeLM-V1-dataset" and report.get("rights_policy") == POLICY
             and report.get("leakage_check") == "passed" and isinstance(report.get("splits"), dict)):
         raise ValueError("Not a verified V1 preparation report. Re-run dataset preparation.")

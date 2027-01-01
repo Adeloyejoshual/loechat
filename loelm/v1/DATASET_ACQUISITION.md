@@ -78,7 +78,8 @@ All unverified sources remain `pending_local_extraction` in `loelm/v1/dataset_ma
 
 ## 6. Reproducible Manifest & Evaluation Isolation
 - Acquisition manifest template: `loelm/v1/dataset_manifest_v1_template.csv` (records `source_revision`, `remote_archive_sha256`, and extracted `content_sha256` separately).
-- Rows start as `rights_review_status=pending_local_extraction` so `prepare_dataset_v1.py` **fails closed** until you verify bytes, compute local `sha256sum` for the extracted `.txt`, fill `content_sha256`, and mark the row `approved`.
+- Rows start as `rights_review_status=pending_local_extraction` so `prepare_dataset_v1.py` **fails closed** until you verify bytes, compute local `sha256sum` for the extracted `.txt`, fill `content_sha256`, and mark the row `approved` — and additionally record an approved entry for that exact document version in the permission register passed via `--permission-register`. Marking a row (or labelling a licence) never approves it by itself.
+- Pinned bytes: canonicalize the reviewed manifest (`reproducible_build.py canonicalize`), pin manifest + register SHA-256 independently, build twice into fresh directories, and confirm a `match` verdict with `reproducible_build.py compare`. The committed small example is `loelm/v1/pinned_dataset/`; full procedure in `REPRODUCIBILITY.md`.
 - Both `prepare_dataset_v1.py` and `prepare_sft_dataset_v1.py` reject any input inside `loelm/evaluation/` and check for prompt contamination against `loelm/evaluation/*.jsonl`.
 
 ---
@@ -109,7 +110,7 @@ URL when present (otherwise blank and not eligible for approval); `archive_url` 
 Review individual pages, underlying rights and language before making a separate
 reviewed manifest. Missing language is not inferred to be English. The FineWeb
 row in the catalog template is **not** a training manifest. Pass the reviewed
-CSV to `prepare_dataset_v1.py --manifest ... --payload-dir .../raw_payloads`.
+CSV to `prepare_dataset_v1.py --manifest ... --permission-register ... --payload-dir .../raw_payloads`.
 Do not concatenate pages into a single manifest document. The builder checks
 the hash of each approved page before splitting its paragraphs. Acquisition is
 batched; full dataset preparation still retains accepted split text in memory.
@@ -134,10 +135,18 @@ independently record the preparation report digest before training.
 The `page_rights_evidence` CSV cell must contain a JSON object with three string
 fields: `review_ref` (e.g. `review:editorial/R-1042`), `document_id`, and
 `content_sha256` (the lowercase digest). The latter two must match the page row.
-The reference names a register and entry (letters, digits, `.`, `_`, `-`);
-keep that accessible record separately with the reviewer, permission/basis and
-the exact page it covers. A licence label or free-text assertion is not a record.
-The builder validates the locator and binding; it cannot establish that a
-permission is legally sufficient or that a record exists. That remains the
-human reviewer's responsibility. Pin the reviewed CSV before placing it on Drive;
-the notebook requires that pin and records the reviewed builder's report digest.
+The reference names a register and entry (letters, digits, `.`, `_`, `-`).
+Keep that record in the human permission register
+(`loelm/v1/permission_register.py` schema: source identity, exact page
+identity, licence/permission basis, evidence location, reviewer, date, and
+human verification status) and pass the register file to the builder with
+`--permission-register`. The builder now requires an approved register entry
+for the exact `document_id` + `content_sha256` whose `review_ref` matches the
+evidence JSON; a licence label or free-text assertion is not a record and
+never approves a page by itself. The builder validates the locator and
+binding; it cannot establish that a permission is legally sufficient. That
+remains the human reviewer's responsibility. Pin the reviewed CSV (and the
+register) before placing them on Drive; the notebook requires those pins and
+records the reviewed builder's report digest. See `REPRODUCIBILITY.md` for
+canonical manifest bytes and the two-build comparison, and
+`DATASET_REPRODUCIBILITY_AUDIT.md` for the gap audit behind these rules.

@@ -3,6 +3,7 @@ import csv
 import json
 import hashlib
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,54 @@ def reviewed_fixture(row):
                     document_id=row['document_id'], content_sha256=row['content_sha256'])
     return dict(row, rights_review_status='approved', page_rights_review_status='approved',
                 page_rights_evidence=json.dumps(evidence))
+
+
+REGISTER_FIELDS = ('review_ref', 'dataset_name', 'source_url', 'source_revision', 'file_name',
+                   'document_id', 'content_sha256', 'licence_basis', 'evidence_location',
+                   'human_verification_status', 'reviewed_by', 'reviewed_on')
+
+
+def write_register_for_rows(path, records):
+    """Write a synthetic permission register mirroring the given manifest rows.
+
+    Rows that cannot form a valid register entry (blank identity fields) are
+    omitted; the builder rejects those rows before the register check.
+    """
+    seen = set()
+    with Path(path).open('w', encoding='utf-8', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=REGISTER_FIELDS)
+        writer.writeheader()
+        for row in records:
+            doc_id = (row.get('document_id') or '').strip()
+            sha = (row.get('content_sha256') or '').strip().lower()
+            if (not doc_id or doc_id in seen or not re.fullmatch(r'[a-f0-9]{64}', sha or '')
+                    or not (row.get('source_url') or '').strip()
+                    or not (row.get('source_revision') or '').strip()):
+                continue
+            seen.add(doc_id)
+            try:
+                ref = json.loads(row.get('page_rights_evidence') or '').get('review_ref')
+            except (ValueError, AttributeError):
+                ref = None
+            if not isinstance(ref, str) or not re.fullmatch(
+                    r'review:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*', ref):
+                ref = None
+            approved = (row.get('rights_review_status') == 'approved'
+                        and row.get('page_rights_review_status') in ('approved', None))
+            writer.writerow(dict(
+                review_ref=ref or f'review:fixtures/{sha}',
+                dataset_name=row.get('dataset_name') or 'fixture',
+                source_url=row['source_url'],
+                source_revision=row['source_revision'],
+                file_name=row.get('file_name') or 'fixture.utf8pack',
+                document_id=doc_id,
+                content_sha256=sha,
+                licence_basis=row.get('dataset_license') or 'Fixture licence basis recorded by the reviewer',
+                evidence_location='loelm/v1/test_fineweb_review.py',
+                human_verification_status='approved' if approved else 'pending',
+                reviewed_by='Fixture Reviewer',
+                reviewed_on='2026-01-15'))
+    return Path(path)
 
 
 def paragraph(key):
@@ -66,8 +115,9 @@ class FineWebReviewTests(unittest.TestCase):
 
     def prepare(self, records):
         write_rows(self.manifest, records)
+        register = write_register_for_rows(self.root / 'permission_register.csv', records)
         return build_dataset(manifest_path=self.manifest, payload_dir=self.raw,
-                             output_dir=self.root / 'splits')
+                             output_dir=self.root / 'splits', permission_register_path=register)
 
     def test_two_physical_shards_duplicate_and_split_scope(self):
         # The shipped CLI supports one pin. Simulate two independent pin sets at

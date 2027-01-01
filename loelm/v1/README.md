@@ -11,7 +11,7 @@ Single primary English model lineage (`LoeLM-V1`), trained from scratch with zer
 
 ## Files
 - `loelm/v1/config.py` — Unified model & training configuration, protected checkpoint guard, excluded-source guard.
-- `loelm/v1/prepare_dataset_v1.py` — Strict pretraining dataset builder: requires `dataset_name`, `file_name`, `source_url`, `rights_review_status=approved`, `language_code=en`, and valid 64-hex `content_sha256` matching file bytes; excludes Taskmaster/banned sources; filters low-quality text; deduplicates by SHA-256; splits at document level; checks leakage.
+- `loelm/v1/prepare_dataset_v1.py` — Strict pretraining dataset builder: requires `dataset_name`, `file_name`, `source_url`, `rights_review_status=approved`, `language_code=en`, valid 64-hex `content_sha256` matching file bytes, **and an approved human permission-register entry for the exact document version** (`--permission-register`, optionally pinned); excludes Taskmaster/banned sources; filters low-quality text; deduplicates by SHA-256; rejects duplicate document IDs; splits at document level; checks leakage.
 - `loelm/v1/prepare_sft_dataset_v1.py` — Multi-turn SFT dataset builder: accepts `{prompt, response}` or `{messages: [{role, content}, ...]}`, rejects malformed/empty/duplicated/unapproved/excluded/eval-contaminated rows, splits at conversation level, writes `sft_train.jsonl`, `sft_validation.jsonl`, and `sft_dataset_report.json`.
 - `loelm/v1/train_tokenizer_v1.py` — BPE tokenizer trainer (`vocab_size=8192`) fitted on `train.txt` only.
 - `loelm/v1/train_v1.py` — GPU-ready pretraining script (auto GPU detection, BF16/FP16/FP32, grad accum, grad clipping, warmup + cosine LR, atomic checkpointing, exact `--resume`, JSONL metrics).
@@ -20,6 +20,10 @@ Single primary English model lineage (`LoeLM-V1`), trained from scratch with zer
 - `loelm/v1/test_v1_pipeline.py` — Automated CPU smoke & integration tests.
 - `loelm/v1/DATASET_ACQUISITION.md` — Verified Phase 2 dataset catalog, licenses, exclusions, storage & GPU estimates.
 - `loelm/v1/dataset_manifest_v1_template.csv` — Strict SHA-256 acquisition manifest template (fails closed until locally hashed and approved).
+- `loelm/v1/permission_register.py` — Human permission-register loader/validator: binds each exact document version to source identity, licence/permission basis, evidence location, reviewer, and verification status. Never derives approval from licence labels.
+- `loelm/v1/reproducible_build.py` — Pinned-manifest creation (`pin`, `canonicalize`) and independent rebuild verification (`verify`, `compare`) with corruption and split-leakage detection.
+- `loelm/v1/pinned_dataset/` — Small pinned first-party dataset (20 documents) with register, canonical manifest + pin, and a matching two-build rebuild report.
+- `loelm/v1/REPRODUCIBILITY.md` — Clean-environment rebuild procedure. `loelm/v1/DATASET_REPRODUCIBILITY_AUDIT.md` — acquisition/reproducibility gap audit for this milestone.
 
 ## Resume checkpoint trust
 Use a current, patched PyTorch and only checkpoints from trusted writers. Both
@@ -49,8 +53,8 @@ file; Python exception cleanup cannot run after process death.
 ## Trust the preparation output, not an arbitrary text file
 Prepare from a reviewed manifest under your control. Review the builder report
 (including rejected sources, accepted counts and leakage result); independently
-retain its printed SHA-256 in your run record. Only the schema-3 V1 report from
-this builder is accepted. It pins the SHA-256 of the exact manifest snapshot as well as the split bytes. Re-prepare older datasets. V1 tokenizer fitting and
+retain its printed SHA-256 in your run record. Only the schema-4 V1 report from
+this builder is accepted. It pins the SHA-256 of the exact manifest snapshot, the permission register, and the split bytes. Re-prepare older datasets. V1 tokenizer fitting and
 pretraining require `--expected-report-sha256` from that record, with `train.txt`
 and `validation.txt` beside the same `dataset_report.json`. Do not compute the
 expected digest from an untrusted copy at load time. Neither a hash nor the
@@ -61,9 +65,12 @@ builder adjudicates underlying copyright; the review decision is human.
 # 1. CPU smoke & integration tests
 .venv/bin/python -m unittest discover -s loelm/v1 -p "test_*.py" -v
 
-# 2. Prepare clean, Taskmaster-free pretraining dataset (strict SHA-256 provenance)
+# 2. Prepare clean, Taskmaster-free pretraining dataset (strict SHA-256 provenance).
+#    Every accepted document also needs an approved permission-register entry;
+#    see REPRODUCIBILITY.md for the pinned small dataset and rebuild checks.
 python loelm/v1/prepare_dataset_v1.py \
   --manifest "$REVIEWED_MANIFEST_CSV" --expected-manifest-sha256 "$TRUSTED_MANIFEST_SHA256" \
+  --permission-register "$REVIEWED_PERMISSION_REGISTER_CSV" --expected-permission-register-sha256 "$TRUSTED_REGISTER_SHA256" \
   --payload-dir /content/drive/MyDrive/loelm_v1/raw_payloads \
   --output-dir /content/drive/MyDrive/loelm_v1/dataset
 

@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 from v1 import acquire_fineweb_edu_shard as acq
 from v1.prepare_dataset_v1 import assign_split, build_dataset
 from v1.prepared_inputs import verified_splits
+from v1.test_fineweb_review import write_register_for_rows
 
 
 class FixtureFile:
@@ -88,7 +89,9 @@ class FinalReviewTests(unittest.TestCase):
             writer = csv.DictWriter(stream, fieldnames=row)
             writer.writeheader(); writer.writerow(row)
         digest = hashlib.sha256(self.manifest.read_bytes()).hexdigest()
+        register = write_register_for_rows(self.root / 'permission_register.csv', [row])
         report = build_dataset(manifest_path=self.manifest, payload_dir=self.raw, output_dir=self.out,
+                               permission_register_path=register,
                                expected_manifest_sha256=digest)
         self.assertEqual(report['manifest_sha256'], digest)
         return report, acq.sha256_file(self.out / 'dataset_report.json')
@@ -103,6 +106,7 @@ class FinalReviewTests(unittest.TestCase):
         self.assertNotEqual(first_pin, second_pin)
         with self.assertRaisesRegex(ValueError, 'manifest SHA-256 mismatch'):
             build_dataset(manifest_path=self.manifest, payload_dir=self.raw, output_dir=self.out,
+                          permission_register_path=self.root / 'permission_register.csv',
                           expected_manifest_sha256=before['manifest_sha256'])
 
         # Change the source in place at the parser boundary. The report must
@@ -113,6 +117,7 @@ class FinalReviewTests(unittest.TestCase):
             return reader(stream)
         with patch.object(csv, 'DictReader', side_effect=replace_then_parse):
             stable = build_dataset(manifest_path=self.manifest, payload_dir=self.raw, output_dir=self.out,
+                                   permission_register_path=self.root / 'permission_register.csv',
                                    expected_manifest_sha256=after['manifest_sha256'])
         self.assertEqual(stable, after)
 
@@ -135,13 +140,17 @@ class FinalReviewTests(unittest.TestCase):
         exec(compile(ast.Module(body=[node], type_ignores=[]), '<launcher>', 'exec'), ns)
         report_pin = 'c'*64
         ns['subprocess'].run.return_value.stdout = f'fixture\nPreparation report SHA-256: {report_pin}\n'
-        with patch('builtins.input', side_effect=[str(self.manifest), self.digest]), patch('builtins.print'):
+        register = self.root / 'permission_register.csv'
+        with patch('builtins.input', side_effect=[str(self.manifest), self.digest,
+                                                  str(register), 'e' * 64]), patch('builtins.print'):
             exec(cells[4], ns)
         ns['verify_checkout'].assert_called_once()
         cmd = ns['subprocess'].run.call_args.args[0]
         self.assertIn('loelm/v1/prepare_dataset_v1.py', cmd)
         self.assertEqual(cmd[cmd.index('--manifest')+1], self.manifest)
         self.assertEqual(cmd[cmd.index('--expected-manifest-sha256')+1], self.digest)
+        self.assertEqual(cmd[cmd.index('--permission-register')+1], register)
+        self.assertEqual(cmd[cmd.index('--expected-permission-register-sha256')+1], 'e' * 64)
         with patch('builtins.input', return_value='d'*64), self.assertRaises(ValueError): exec(cells[5], ns)
         self.assertIsNone(ns['report_pin'])
         with patch('builtins.input', return_value=report_pin): exec(cells[5], ns)

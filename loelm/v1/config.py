@@ -27,6 +27,14 @@ PROTECTED_CHECKPOINTS: tuple[Path, ...] = (
     (LOELM_ROOT / "checkpoints" / "loelm-en-first.pt").resolve(),
 )
 
+# SHA-256 of the protected backups above, recorded when they were preserved.
+# The dataset reproducibility tooling verifies these digests without opening
+# or modifying the checkpoint files' contents beyond hashing their bytes.
+PROTECTED_CHECKPOINT_SHA256: dict[str, str] = {
+    "loelm-en-v2.pt": "ea85e22d33b581da2f4098c8e29a0066b5b3816d2fafe0bce180f8f6b9197b2d",
+    "loelm-en-first.pt": "ba039bc64713a9b96a9afd3ed3217c5ec05bf254aee0a04bb16d0b080d5e0dff",
+}
+
 # Sources explicitly excluded from LoeLM V1 training and tokenizer fitting.
 EXCLUDED_SOURCE_SUBSTRINGS: tuple[str, ...] = (
     "taskmaster",
