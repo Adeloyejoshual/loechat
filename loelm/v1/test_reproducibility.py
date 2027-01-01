@@ -12,6 +12,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -23,7 +24,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from v1.config import PROTECTED_CHECKPOINTS, PROTECTED_CHECKPOINT_SHA256
-from v1.permission_register import REGISTER_FIELDS, parse_permission_register
+from v1.permission_register import REGISTER_FIELDS, load_permission_register, parse_permission_register
 from v1.prepare_dataset_v1 import assign_split, build_dataset, document_ids_digest
 from v1.prepare_sft_dataset_v1 import build_sft_dataset, record_content_sha256
 from v1 import reproducible_build as rb
@@ -675,6 +676,140 @@ class SplitIsolationTests(CorpusFixture):
         self.assertNotIn(shared.upper(), (out / "validation.txt").read_text(encoding="utf-8"))
         self.assertLessEqual(set(verified["splits"]["train"]["document_ids"]),
                              {train_id})
+
+
+PINNED_DATASET = Path(__file__).resolve().parent / "pinned_dataset"
+
+
+def _normalize_text(text: str) -> str:
+    return re.sub(r"\s+", " ", text.strip().lower())
+
+
+class PinnedDatasetArtifactTests(unittest.TestCase):
+    """The committed pinned dataset must verify end-to-end, every CI run.
+
+    Loads the actual committed artifacts (pin record, register, manifest,
+    payloads, rebuild report), checks every register entry is human-approved
+    with existing evidence, rebuilds twice from the pinned inputs into clean
+    directories, and requires a `match` verdict identical to the committed
+    rebuild report. This proves reproducibility of the committed bytes; it
+    does not adjudicate legal sufficiency beyond the recorded first-party
+    permission, and it is not a training-readiness determination.
+    """
+
+    def setUp(self):
+        self.pin = json.loads((PINNED_DATASET / "source_manifest.pin.json").read_text(encoding="utf-8"))
+        with (PINNED_DATASET / "source_manifest.csv").open(encoding="utf-8", newline="") as handle:
+            self.manifest_rows = list(csv.DictReader(handle))
+        self.register = load_permission_register(
+            PINNED_DATASET / "permission_register.csv", self.pin["permission_register_sha256"])
+
+    def test_pin_record_matches_committed_bytes_and_regenerates_identically(self):
+        self.assertEqual(sha256_hex((PINNED_DATASET / "source_manifest.csv").read_bytes()),
+                         self.pin["manifest_sha256"])
+        self.assertEqual(sha256_hex((PINNED_DATASET / "permission_register.csv").read_bytes()),
+                         self.pin["permission_register_sha256"])
+        self.assertEqual(self.pin["documents"], 20)
+        self.assertEqual(self.pin["skipped_unapproved"], [])
+        self.assertEqual(self.pin["document_ids"], sorted(self.pin["document_ids"]))
+        self.assertEqual(len(set(self.pin["document_ids"])), 20)
+        manifest_bytes, pin_record = rb.create_pinned_manifest(
+            register_path=PINNED_DATASET / "permission_register.csv",
+            payload_dir=PINNED_DATASET / "payloads",
+            expected_register_sha256=self.pin["permission_register_sha256"])
+        self.assertEqual(manifest_bytes, (PINNED_DATASET / "source_manifest.csv").read_bytes())
+        self.assertEqual(pin_record, self.pin)
+
+    def test_every_entry_approved_with_existing_evidence_and_manifest_binding(self):
+        repo_root = ROOT.parent
+        self.assertEqual(len(self.register.entries), 20)
+        self.assertEqual({entry.reviewed_by for entry in self.register.entries.values()},
+                         {"Adeloye Joshua Damilare"})
+        self.assertEqual({entry.reviewed_on for entry in self.register.entries.values()},
+                         {"2027-01-01"})
+        manifest_by_id = {row["document_id"]: row for row in self.manifest_rows}
+        self.assertEqual(set(manifest_by_id), set(self.pin["document_ids"]))
+        for entry in self.register.entries.values():
+            with self.subTest(document_id=entry.document_id):
+                self.assertTrue(entry.approved)
+                self.assertTrue((repo_root / entry.evidence_location).is_file())
+                row = manifest_by_id[entry.document_id]
+                self.assertEqual(row["content_sha256"], entry.content_sha256)
+                self.assertEqual(row["dataset_name"], entry.dataset_name)
+                self.assertEqual(row["file_name"], entry.file_name)
+                self.assertEqual(row["source_url"], entry.source_url)
+                self.assertEqual(row["source_revision"], entry.source_revision)
+                self.assertEqual(row["rights_review_status"], "approved")
+                self.assertEqual(row["language_code"], "en")
+                payload = (PINNED_DATASET / "payloads" / row["file_name"]).read_bytes()
+                self.assertEqual(sha256_hex(payload), row["content_sha256"])
+
+    def test_payloads_are_clean_english_and_separated_from_evaluation(self):
+        paragraphs: list[str] = []
+        word_total = 0
+        for row in self.manifest_rows:
+            text = (PINNED_DATASET / "payloads" / row["file_name"]).read_bytes().decode("utf-8")
+            self.assertTrue(all(ord(char) < 128 for char in text))
+            blocks = [block for block in text.strip().split("\n\n") if block.strip()]
+            self.assertEqual(len(blocks), 2)
+            for block in blocks:
+                self.assertGreaterEqual(len(block.split()), 10)
+                paragraphs.append(_normalize_text(block))
+            word_total += len(text.split())
+        self.assertEqual(len(paragraphs), 40)
+        self.assertEqual(len(set(paragraphs)), 40)
+        self.assertGreaterEqual(word_total, 1000)
+        # Evaluation separation: no payload paragraph matches any evaluation
+        # string, and the payloads do not live under the frozen evaluation tree.
+        self.assertFalse((PINNED_DATASET / "payloads").resolve().is_relative_to((ROOT / "evaluation").resolve()))
+        eval_strings: set[str] = set()
+        for path in (ROOT / "evaluation").glob("*.jsonl"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                for value in json.loads(line).values():
+                    if isinstance(value, str):
+                        eval_strings.add(_normalize_text(value))
+        self.assertTrue(eval_strings)
+        self.assertFalse(set(paragraphs) & eval_strings)
+
+    def test_committed_inputs_rebuild_twice_and_match_committed_report(self):
+        committed = json.loads((PINNED_DATASET / "rebuild_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(committed["verdict"], "match")
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs = []
+            for label in ("rebuild_a", "rebuild_b"):
+                out = Path(tmp) / label
+                build_dataset(manifest_path=PINNED_DATASET / "source_manifest.csv",
+                              payload_dir=PINNED_DATASET / "payloads", output_dir=out,
+                              permission_register_path=PINNED_DATASET / "permission_register.csv",
+                              expected_manifest_sha256=self.pin["manifest_sha256"],
+                              expected_permission_register_sha256=self.pin["permission_register_sha256"])
+                outputs.append(out)
+            comparison = rb.compare_prepared_outputs(outputs[0], outputs[1])
+        self.assertEqual(comparison["verdict"], "match")
+        self.assertEqual(comparison["mismatches"], [])
+        self.assertEqual(comparison["manifest_sha256"], self.pin["manifest_sha256"])
+        self.assertEqual(comparison["permission_register_sha256"], self.pin["permission_register_sha256"])
+        self.assertEqual(comparison["manifest_sha256"], committed["manifest_sha256"])
+        self.assertEqual(comparison["permission_register_sha256"], committed["permission_register_sha256"])
+        expected_sizes = {"train": (32, 16), "validation": (4, 2), "test": (4, 2)}
+        seen_ids: set[str] = set()
+        for split, (paragraphs, documents) in expected_sizes.items():
+            with self.subTest(split=split):
+                rebuilt_split = comparison["splits"][split]
+                committed_split = committed["splits"][split]
+                self.assertEqual((rebuilt_split["documents"], rebuilt_split["source_documents"]),
+                                 (paragraphs, documents))
+                self.assertEqual(rebuilt_split["sha256"], committed_split["sha256"])
+                self.assertEqual(rebuilt_split["bytes"], committed_split["bytes"])
+                self.assertEqual(rebuilt_split["document_ids"], committed_split["document_ids"])
+                self.assertFalse(seen_ids & set(rebuilt_split["document_ids"]))
+                seen_ids.update(rebuilt_split["document_ids"])
+        self.assertEqual(seen_ids, set(self.pin["document_ids"]))
+        for name, status in rb.protected_checkpoint_status().items():
+            if status["present"]:
+                self.assertTrue(status["ok"], name)
 
 
 class ProtectedCheckpointTests(unittest.TestCase):

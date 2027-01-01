@@ -22,7 +22,7 @@ Single primary English model lineage (`LoeLM-V1`), trained from scratch with zer
 - `loelm/v1/dataset_manifest_v1_template.csv` — Strict SHA-256 acquisition manifest template (fails closed until locally hashed and approved).
 - `loelm/v1/permission_register.py` — Human permission-register loader/validator: binds each exact document version to source identity, licence/permission basis, evidence location, reviewer, and verification status. Never derives approval from licence labels.
 - `loelm/v1/reproducible_build.py` — Pinned-manifest creation (`pin`, `canonicalize`) and independent rebuild verification (`verify`, `compare`) with corruption and split-leakage detection.
-- `loelm/v1/pinned_dataset/` — Small pinned first-party dataset (20 documents) with register, canonical manifest + pin, and a matching two-build rebuild report.
+- `loelm/v1/pinned_dataset/` — Small pinned first-party dataset (20 documents) with register, canonical manifest + pin, a matching two-build rebuild report, and a human review/verification record (`REVIEW_RECORD.md`); CI re-verifies the committed artifacts end-to-end. Reproducible and permission-recorded for its exact first-party bytes — not a training-ready corpus.
 - `loelm/v1/REPRODUCIBILITY.md` — Clean-environment rebuild procedure. `loelm/v1/DATASET_REPRODUCIBILITY_AUDIT.md` — acquisition/reproducibility gap audit for this milestone.
 
 ## Resume checkpoint trust

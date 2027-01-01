@@ -134,3 +134,32 @@ that any dataset is suitable for training. No tokenizer fitting, pretraining,
 or SFT has been started, and none should be started on the strength of the
 gate alone — source permissions and dataset suitability remain human review
 decisions.
+
+## Follow-up: human-reviewed dataset acquisition milestone
+
+Before any training milestone, the committed pinned dataset was put through
+an explicit acquisition/permission-verification pass (see
+`pinned_dataset/REVIEW_RECORD.md` for the full record):
+
+- **Evidence reviewed per source**: all 20 first-party payloads' register
+  entries were checked against `PERMISSION_BASIS.md` (reviewer Adeloye
+  Joshua Damilare, 2027-01-01, approved, first-party grant with attribution)
+  and their exact `content_sha256` bindings recomputed. The five external
+  catalog rows (FineWeb-Edu, Simple English Wikipedia, Gutenberg, OASST,
+  Dolly) remain `pending_local_extraction` — reviewed as proposals, not
+  acquired, downloaded, or approved.
+- **Independent pins**: manifest `d9976c55…` and register `1d8d3f11…`
+  SHA-256 values recorded in `source_manifest.pin.json` and the review
+  record; CI now re-hashes the committed bytes against them
+  (`PinnedDatasetArtifactTests`).
+- **Independent rebuild**: two clean builds from the pinned inputs compared
+  `match`, identical to the committed `rebuild_report.json` (train 16 /
+  validation 2 / test 2 documents).
+- **Quality / English / separation screen**: 20 docs, 40 paragraphs,
+  8,285 bytes, strict UTF-8/ASCII, 0 duplicate normalized paragraphs, 0
+  overlap with the 420 evaluation strings; splits disjoint.
+- **Non-conclusion**: the dataset is a small controls fixture. Reproducible
+  and permission-recorded for its exact first-party bytes is not
+  training-ready, and CI passing is not evidence of legal sufficiency for
+  any other source. No tokenizer fitting, pretraining, or SFT was started;
+  protected checkpoints unchanged.
