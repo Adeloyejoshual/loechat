@@ -13,6 +13,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -685,6 +686,33 @@ def _normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
 
+def _assert_rebuild_matches_committed(testcase: unittest.TestCase, comparison, committed, pin) -> None:
+    """The exact assertions CI makes between a fresh comparison and the
+    committed rebuild report. Tamper tests reuse this so a changed committed
+    report (or a changed fresh rebuild) fails here, not just in prose."""
+    testcase.assertEqual(comparison["verdict"], "match")
+    testcase.assertEqual(comparison["mismatches"], [])
+    testcase.assertEqual(comparison["manifest_sha256"], pin["manifest_sha256"])
+    testcase.assertEqual(comparison["permission_register_sha256"], pin["permission_register_sha256"])
+    testcase.assertEqual(comparison["manifest_sha256"], committed["manifest_sha256"])
+    testcase.assertEqual(comparison["permission_register_sha256"], committed["permission_register_sha256"])
+    expected_sizes = {"train": (32, 16), "validation": (4, 2), "test": (4, 2)}
+    seen_ids: set[str] = set()
+    for split, (paragraphs, documents) in expected_sizes.items():
+        # No subTest here: tamper tests call this helper expecting a plain
+        # AssertionError when the committed report has been altered.
+        rebuilt_split = comparison["splits"][split]
+        committed_split = committed["splits"][split]
+        testcase.assertEqual((rebuilt_split["documents"], rebuilt_split["source_documents"]),
+                             (paragraphs, documents), split)
+        testcase.assertEqual(rebuilt_split["sha256"], committed_split["sha256"], split)
+        testcase.assertEqual(rebuilt_split["bytes"], committed_split["bytes"], split)
+        testcase.assertEqual(rebuilt_split["document_ids"], committed_split["document_ids"], split)
+        testcase.assertFalse(seen_ids & set(rebuilt_split["document_ids"]), split)
+        seen_ids.update(rebuilt_split["document_ids"])
+    testcase.assertEqual(seen_ids, set(pin["document_ids"]))
+
+
 class PinnedDatasetArtifactTests(unittest.TestCase):
     """The committed pinned dataset must verify end-to-end, every CI run.
 
@@ -787,29 +815,156 @@ class PinnedDatasetArtifactTests(unittest.TestCase):
                               expected_permission_register_sha256=self.pin["permission_register_sha256"])
                 outputs.append(out)
             comparison = rb.compare_prepared_outputs(outputs[0], outputs[1])
-        self.assertEqual(comparison["verdict"], "match")
-        self.assertEqual(comparison["mismatches"], [])
-        self.assertEqual(comparison["manifest_sha256"], self.pin["manifest_sha256"])
-        self.assertEqual(comparison["permission_register_sha256"], self.pin["permission_register_sha256"])
-        self.assertEqual(comparison["manifest_sha256"], committed["manifest_sha256"])
-        self.assertEqual(comparison["permission_register_sha256"], committed["permission_register_sha256"])
-        expected_sizes = {"train": (32, 16), "validation": (4, 2), "test": (4, 2)}
-        seen_ids: set[str] = set()
-        for split, (paragraphs, documents) in expected_sizes.items():
-            with self.subTest(split=split):
-                rebuilt_split = comparison["splits"][split]
-                committed_split = committed["splits"][split]
-                self.assertEqual((rebuilt_split["documents"], rebuilt_split["source_documents"]),
-                                 (paragraphs, documents))
-                self.assertEqual(rebuilt_split["sha256"], committed_split["sha256"])
-                self.assertEqual(rebuilt_split["bytes"], committed_split["bytes"])
-                self.assertEqual(rebuilt_split["document_ids"], committed_split["document_ids"])
-                self.assertFalse(seen_ids & set(rebuilt_split["document_ids"]))
-                seen_ids.update(rebuilt_split["document_ids"])
-        self.assertEqual(seen_ids, set(self.pin["document_ids"]))
+        _assert_rebuild_matches_committed(self, comparison, committed, self.pin)
         for name, status in rb.protected_checkpoint_status().items():
             if status["present"]:
                 self.assertTrue(status["ok"], name)
+
+    def test_evidence_record_is_inspectable_grant_with_full_scope(self):
+        # Every entry's evidence_location must resolve to the grant record,
+        # and that record must actually grant the operations dataset
+        # preparation and training need — not merely assert approval.
+        repo_root = ROOT.parent
+        evidence_paths = {repo_root / entry.evidence_location
+                          for entry in self.register.entries.values()}
+        self.assertEqual(evidence_paths, {PINNED_DATASET / "PERMISSION_BASIS.md"})
+        grant_text = evidence_paths.pop().read_text(encoding="utf-8").lower()
+        self.assertIn("adeloye joshua damilare", grant_text)
+        self.assertIn("2027-01-01", grant_text)
+        for operation in ("copy", "store", "modify", "prepare", "training", "redistribute"):
+            with self.subTest(operation=operation):
+                self.assertIn(operation, grant_text)
+
+    def test_pins_recorded_consistently_outside_the_verified_files(self):
+        # The comparison is only independent if the same pins are recorded
+        # in locations outside the two files whose bytes are being verified:
+        # the pin record itself, this review record, and REPRODUCIBILITY.md
+        # in the parent directory. Tampering with any one copy breaks this.
+        locations = {
+            "pin record": PINNED_DATASET / "source_manifest.pin.json",
+            "review record": PINNED_DATASET / "REVIEW_RECORD.md",
+            "rebuild procedure (parent dir)": Path(__file__).resolve().parent / "REPRODUCIBILITY.md",
+        }
+        for label, path in locations.items():
+            with self.subTest(location=label):
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(self.pin["manifest_sha256"], text)
+                self.assertIn(self.pin["permission_register_sha256"], text)
+
+
+class PinnedDatasetTamperTests(unittest.TestCase):
+    """CI integrity: deliberately tampering with any committed artifact type
+    (payload, manifest, permission entry, rebuild report) must be detected.
+
+    Each test copies the pinned dataset to a temporary directory, corrupts
+    exactly one artifact, and asserts the same check the artifact tests (or
+    the builder/pin tool) perform fails. The committed tree is never mutated.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.pin = json.loads((PINNED_DATASET / "source_manifest.pin.json").read_text(encoding="utf-8"))
+        self.copy = self.root / "pinned_dataset"
+        shutil.copytree(PINNED_DATASET, self.copy)
+
+    def build(self, out_name, *, manifest=None, register=None, payloads=None, **pins):
+        return build_dataset(
+            manifest_path=manifest or PINNED_DATASET / "source_manifest.csv",
+            payload_dir=payloads or PINNED_DATASET / "payloads",
+            output_dir=self.root / out_name,
+            permission_register_path=register or PINNED_DATASET / "permission_register.csv",
+            expected_manifest_sha256=pins.get("manifest_sha256", self.pin["manifest_sha256"]),
+            expected_permission_register_sha256=pins.get(
+                "register_sha256", self.pin["permission_register_sha256"]))
+
+    def test_payload_mutation_breaks_pinning_and_build(self):
+        payload = self.copy / "payloads" / "bicycle-care.txt"
+        mutated = bytearray(payload.read_bytes())
+        mutated[10] ^= 1
+        payload.write_bytes(bytes(mutated))
+        with self.assertRaises(ValueError):
+            rb.create_pinned_manifest(register_path=self.copy / "permission_register.csv",
+                                      payload_dir=self.copy / "payloads")
+        report = self.build("payload_out", payloads=self.copy / "payloads")
+        self.assertEqual(report["rejected_reasons"].get("sha256_mismatch"), 1)
+        accepted_ids = {doc for split in report["splits"].values() for doc in split["document_ids"]}
+        self.assertNotIn("loelm-v1-pinned:bicycle-care", accepted_ids)
+
+    def test_manifest_hash_mutation_breaks_pin_and_row_binding(self):
+        # (a) The committed bytes no longer match the independently recorded
+        # manifest pin: preparation fails closed.
+        with self.assertRaises(ValueError):
+            self.build("manifest_pin_out", manifest=self.copy / "source_manifest.csv",
+                       manifest_sha256="0" * 64)
+        # (b) A row whose content_sha256 was edited does not bind to the
+        # payload bytes (nor to the register), so the row is rejected.
+        manifest = self.copy / "source_manifest.csv"
+        with manifest.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        rows[0]["content_sha256"] = "0" * 64
+        with manifest.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+        report = self.build("manifest_row_out", manifest=manifest,
+                            manifest_sha256=sha256_hex(manifest.read_bytes()))
+        self.assertEqual(report["rejected_reasons"].get("sha256_mismatch"), 1)
+
+    def test_permission_entry_mutation_is_detected(self):
+        register = self.copy / "permission_register.csv"
+        with register.open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        target = rows[0]["document_id"]
+        rows[0]["human_verification_status"] = "pending"
+        with register.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+        mutated_sha = sha256_hex(register.read_bytes())
+        # The register no longer matches its independent pin...
+        self.assertNotEqual(mutated_sha, self.pin["permission_register_sha256"])
+        with self.assertRaises(ValueError):
+            load_permission_register(register, self.pin["permission_register_sha256"])
+        # ...the pin tool excludes the entry instead of pinning it...
+        _manifest, pin_record = rb.create_pinned_manifest(
+            register_path=register, payload_dir=self.copy / "payloads",
+            expected_register_sha256=mutated_sha)
+        self.assertEqual(pin_record["documents"], 19)
+        self.assertEqual(pin_record["skipped_unapproved"],
+                         [{"document_id": target, "reason": "human_verification_status:pending"}])
+        # ...and the builder rejects the document even when handed the
+        # mutated register's own digest as the expected pin.
+        report = self.build("register_out", register=register, register_sha256=mutated_sha)
+        self.assertEqual(report["rejected_reasons"].get("permission_register_not_approved:pending"), 1)
+        accepted_ids = {doc for split in report["splits"].values() for doc in split["document_ids"]}
+        self.assertNotIn(target, accepted_ids)
+
+    def test_rebuild_report_mutation_is_detected(self):
+        out = self.root / "built"
+        build_dataset(manifest_path=PINNED_DATASET / "source_manifest.csv",
+                      payload_dir=PINNED_DATASET / "payloads", output_dir=out,
+                      permission_register_path=PINNED_DATASET / "permission_register.csv",
+                      expected_manifest_sha256=self.pin["manifest_sha256"],
+                      expected_permission_register_sha256=self.pin["permission_register_sha256"])
+        comparison = rb.compare_prepared_outputs(out, out)
+        committed = json.loads((PINNED_DATASET / "rebuild_report.json").read_text(encoding="utf-8"))
+        _assert_rebuild_matches_committed(self, comparison, committed, self.pin)
+        # Tamper with the committed-report copy the way a silent edit would:
+        # the exact assertion CI performs must now fail.
+        tampered = json.loads(json.dumps(committed))
+        tampered["splits"]["train"]["sha256"] = "0" * 64
+        with self.assertRaises(AssertionError):
+            _assert_rebuild_matches_committed(self, comparison, tampered, self.pin)
+        # Tampering with a prepared output's own report likewise fails
+        # independent verification of that output.
+        report_path = out / "dataset_report.json"
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        report["splits"]["validation"]["sha256"] = "0" * 64
+        report_path.write_text(json.dumps(report), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            rb.verify_prepared_output(out)
 
 
 class ProtectedCheckpointTests(unittest.TestCase):

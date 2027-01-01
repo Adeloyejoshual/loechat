@@ -157,7 +157,19 @@ an explicit acquisition/permission-verification pass (see
   validation 2 / test 2 documents).
 - **Quality / English / separation screen**: 20 docs, 40 paragraphs,
   8,285 bytes, strict UTF-8/ASCII, 0 duplicate normalized paragraphs, 0
-  overlap with the 420 evaluation strings; splits disjoint.
+  overlap with the 420 evaluation strings; splits disjoint. This string-level
+  result — and a max token-Jaccard of 0.22 — does **not** establish freedom
+  from broader semantic or source contamination of the evaluation set;
+  paraphrase- or source-level contamination would evade both checks and
+  needs human/source-level review.
+- **Grant traceability & scope**: `PERMISSION_BASIS.md` was strengthened into
+  the explicit inspectable grant record (grantor, covered works by exact
+  hash, date) granting copy, store, modify-for-preparation, dataset
+  preparation, intended training use, and redistribution with attribution.
+  Pins are cross-checked in CI across locations outside the verified files
+  (pin record, review record, `REPRODUCIBILITY.md`), and tamper tests prove
+  CI fails when a payload, manifest hash, permission entry, or rebuild
+  report is deliberately changed.
 - **Non-conclusion**: the dataset is a small controls fixture. Reproducible
   and permission-recorded for its exact first-party bytes is not
   training-ready, and CI passing is not evidence of legal sufficiency for

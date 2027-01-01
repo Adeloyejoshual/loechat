@@ -13,14 +13,46 @@ first-party dataset in this directory.
   dataset preparation rejects the document until a human reviewer records a
   new entry.
 
-## Basis
+## Basis — the grant record itself
 
-The payloads are first-party texts written for this repository as part of the
-LoeLM V1 dataset-acquisition and reproducibility milestone. The authors grant
-permission to use these exact texts for LoeLM model training and to
-redistribute them in this repository, with attribution to the LoeLM
-contributors. This is a specific first-party permission for this project; it
-is not a claim that the texts are public domain or released under CC0/CC-BY.
+This file **is** the inspectable grant record for the 20 payloads: it is
+version-controlled, was merged with the dataset in PR #47, and every
+register entry's `evidence_location` points here. Anyone can inspect it —
+and the exact works it covers — in the repository history. It is a written
+first-party grant by the texts' authors (repository contributors), recorded
+and named here, not a licence label inferred by code.
+
+- **Grantor:** the authors of the payload texts (LoeLM contributors;
+  reviewed and recorded by Adeloye Joshua Damilare, repository owner).
+- **Works covered:** exactly the 20 payloads listed in
+  `permission_register.csv` / `source_manifest.csv` by `document_id` and
+  `content_sha256` — no other files, edits, or future versions.
+- **Review/recorded date:** 2027-01-01 (the `reviewed_on` date on every
+  register entry).
+
+## Scope of permission granted
+
+For the exact texts above, the authors grant permission to:
+
+- **copy** them (including making the copies needed to build, test, and
+  back up datasets);
+- **store** and archive them, in this repository and in private dataset
+  storage used for this project;
+- **modify** them for dataset preparation — including splitting into
+  paragraphs/documents, cleaning, reformatting, encoding, and mixing with
+  other permitted texts in a prepared dataset;
+- **prepare datasets** from them (manifests, registers, splits, pins);
+- **use them for the intended future training** of LoeLM models
+  (pretraining, and fine-tuning if a separate pinned SFT record is later
+  created — this grant is for these texts, whatever prepared form they
+  are trained on);
+- **redistribute** the exact texts in this repository, with attribution to
+  the LoeLM contributors retained in source metadata and records.
+
+No other rights are granted or implied (for example, no trademark rights).
+This is a specific first-party permission for this project; it is not a
+claim that the texts are public domain or released under CC0/CC-BY, and it
+does not license anyone else's text.
 
 ## Human verification
 
