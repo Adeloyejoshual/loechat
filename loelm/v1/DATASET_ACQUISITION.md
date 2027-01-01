@@ -21,6 +21,11 @@ All datasets below were verified against their official Hugging Face dataset car
 | **OpenAssistant Conversations (`oasst1`)** | https://huggingface.co/datasets/OpenAssistant/oasst1 | Permissive open-source (see repo `LICENSE`; Apache-2.0) | Multilingual — **filter to `lang == "en"` only** | **232 MB** total (`2023-04-12_oasst_ready.trees.jsonl.gz` is 34.1 MB) | `datasets.load_dataset("OpenAssistant/oasst1")` or direct `.jsonl.gz` | Primary multi-turn human-written assistant conversation trees. Use completed trees and filter strictly to English (`en`). |
 | **Databricks Dolly 15k (`databricks-dolly-15k`)** | https://huggingface.co/datasets/databricks/databricks-dolly-15k | **CC BY-SA 3.0** | English (`en`) | ~15k human-written instruction/response rows | `datasets.load_dataset("databricks/databricks-dolly-15k")` | Diverse single-turn instruction following (open QA, closed QA, brainstorming, summarization, classification). Academic & commercial use permitted with attribution + ShareAlike. |
 
+No SFT row is accepted on its dataset licence alone, or on its own
+`rights_review_status=approved` flag: every accepted conversation needs an
+approved permission-register entry binding its stable `document_id` to the
+exact record content SHA-256, source dataset, and input file (see §6).
+
 ### Reviewed and **NOT** included by default
 - **HuggingFaceH4/no_robots** (10k rows, ~22.1 MB): Licensed **CC BY-NC 4.0 (non-commercial use only)**. Excluded by default to keep LoeLM V1 commercially clean unless explicitly approved for non-commercial research only.
 
@@ -81,6 +86,7 @@ All unverified sources remain `pending_local_extraction` in `loelm/v1/dataset_ma
 - Rows start as `rights_review_status=pending_local_extraction` so `prepare_dataset_v1.py` **fails closed** until you verify bytes, compute local `sha256sum` for the extracted `.txt`, fill `content_sha256`, and mark the row `approved` — and additionally record an approved entry for that exact document version in the permission register passed via `--permission-register`. Marking a row (or labelling a licence) never approves it by itself.
 - Pinned bytes: canonicalize the reviewed manifest (`reproducible_build.py canonicalize`), pin manifest + register SHA-256 independently, build twice into fresh directories, and confirm a `match` verdict with `reproducible_build.py compare`. The committed small example is `loelm/v1/pinned_dataset/`; full procedure in `REPRODUCIBILITY.md`.
 - Both `prepare_dataset_v1.py` and `prepare_sft_dataset_v1.py` reject any input inside `loelm/evaluation/` and check for prompt contamination against `loelm/evaluation/*.jsonl`.
+- SFT permission binding: the register binds the **exact parsed record**. Each SFT row needs a stable `document_id`; the register entry's `content_sha256` must equal `record_content_sha256` (SHA-256 of the record's canonical JSON: sorted keys, compact separators, UTF-8), be human-`approved`, and match the row's `source` dataset name and the input file name. Compute the digest **after** finalising each record — any later edit (including to `rights_review_status`) invalidates the binding (`permission_not_in_register`). A row-level `rights_review_status=approved` is necessary but never sufficient. Accepted SFT rows carry `document_id`, `content_sha256`, and `permission_review_ref`, and the schema-2 report records the register SHA-256.
 
 ---
 

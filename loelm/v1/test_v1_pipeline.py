@@ -29,7 +29,7 @@ from v1.config import (
 )
 from v1.finetune_v1 import finetune_v1
 from v1.prepare_dataset_v1 import assign_split, build_dataset, is_low_quality_document
-from v1.prepare_sft_dataset_v1 import build_sft_dataset
+from v1.prepare_sft_dataset_v1 import build_sft_dataset, record_content_sha256
 from v1.train_v1 import get_lr, train
 
 
@@ -357,17 +357,18 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
 
             raw_sft = root / "raw_sft.jsonl"
             records = [
-                {"conversation_id": "c1", "source": "first-party", "rights_review_status": "approved", "prompt": "Hello!", "response": "Hi there! How can I help you?"},
-                {"conversation_id": "c2", "source": "first-party", "rights_review_status": "approved", "messages": [{"role": "user", "content": "What is 2+2?"}, {"role": "assistant", "content": "It is 4."}, {"role": "user", "content": "Thanks!"}, {"role": "assistant", "content": "You are welcome."}]},
-                {"conversation_id": "c1", "source": "first-party", "rights_review_status": "approved", "prompt": "Hello!", "response": "Hi there! How can I help you?"},  # duplicate
-                {"conversation_id": "c3", "source": "google-taskmaster", "rights_review_status": "approved", "prompt": "Book flight", "response": "Booked"},  # excluded
-                {"conversation_id": "c4", "source": "first-party", "rights_review_status": "pending", "prompt": "Pending", "response": "No"},  # unapproved
-                {"conversation_id": "c5", "source": "first-party", "rights_review_status": "approved", "prompt": "Contaminated eval prompt", "response": "Leaked"},
-                {"conversation_id": "c6", "source": "first-party", "rights_review_status": "approved", "prompt": "", "response": "Empty"},
+                {"document_id": "c1", "conversation_id": "c1", "source": "first-party", "rights_review_status": "approved", "prompt": "Hello!", "response": "Hi there! How can I help you?"},
+                {"document_id": "c2", "conversation_id": "c2", "source": "first-party", "rights_review_status": "approved", "messages": [{"role": "user", "content": "What is 2+2?"}, {"role": "assistant", "content": "It is 4."}, {"role": "user", "content": "Thanks!"}, {"role": "assistant", "content": "You are welcome."}]},
+                {"document_id": "c1", "conversation_id": "c1", "source": "first-party", "rights_review_status": "approved", "prompt": "Hello!", "response": "Hi there! How can I help you?"},  # duplicate stable ID
+                {"document_id": "c3", "conversation_id": "c3", "source": "google-taskmaster", "rights_review_status": "approved", "prompt": "Book flight", "response": "Booked"},  # excluded
+                {"document_id": "c4", "conversation_id": "c4", "source": "first-party", "rights_review_status": "pending", "prompt": "Pending", "response": "No"},  # unapproved row flag
+                {"document_id": "c5", "conversation_id": "c5", "source": "first-party", "rights_review_status": "approved", "prompt": "Contaminated eval prompt", "response": "Leaked"},
+                {"document_id": "c6", "conversation_id": "c6", "source": "first-party", "rights_review_status": "approved", "prompt": "", "response": "Empty"},
             ]
             # Add enough distinct conversations so both train and val splits are non-empty.
             for i in range(25):
                 records.append({
+                    "document_id": f"gen-{i}",
                     "conversation_id": f"gen-{i}",
                     "source": "first-party",
                     "rights_review_status": "approved",
@@ -375,10 +376,25 @@ class TestLoeLMV1Pipeline(unittest.TestCase):
                     "response": f"Here is a clear English reply for topic {i}.",
                 })
             raw_sft.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+            # Human permission register: one exact approved entry per distinct
+            # document_id (the loader rejects duplicate document versions).
+            register_entries, seen_register_ids = [], set()
+            for record in records:
+                if record["document_id"] in seen_register_ids:
+                    continue
+                seen_register_ids.add(record["document_id"])
+                register_entries.append(dict(
+                    dataset_name=record["source"], source_url="https://example.org/sft",
+                    file_name=raw_sft.name, document_id=record["document_id"],
+                    content_sha256=record_content_sha256(record)))
+            sft_register = _write_register(root / "sft_permission_register.csv", register_entries)
 
-            sft_report = build_sft_dataset(input_jsonl=raw_sft, output_dir=sft_data_dir, evaluation_dir=eval_dir)
+            sft_report = build_sft_dataset(input_jsonl=raw_sft, output_dir=sft_data_dir, evaluation_dir=eval_dir,
+                                           permission_register_path=sft_register)
             self.assertEqual(sft_report["leakage_check"], "passed")
-            self.assertEqual(sft_report["rejected_reasons"].get("duplicate_record"), 1)
+            self.assertEqual(sft_report["permission_register_sha256"],
+                             hashlib.sha256(sft_register.read_bytes()).hexdigest())
+            self.assertEqual(sft_report["rejected_reasons"].get("duplicate_document_id"), 1)
             self.assertEqual(sft_report["rejected_reasons"].get("excluded_source"), 1)
             self.assertEqual(sft_report["rejected_reasons"].get("rights_not_approved:pending"), 1)
             self.assertEqual(sft_report["rejected_reasons"].get("malformed_or_empty"), 1)

@@ -3,6 +3,13 @@
 Validates JSONL conversation records, rejects malformed / empty / duplicated /
 unapproved / excluded-source / evaluation-contaminated records, splits at the
 conversation level to prevent train/validation leakage, and writes a JSON report.
+
+Permission enforcement: ``--permission-register`` is mandatory. Every accepted
+record must carry a stable ``document_id`` and have an exact approved entry in
+the human permission register binding that ID to the record's canonical content
+SHA-256 (see :func:`record_content_sha256`), the record's ``source`` dataset
+name, and this input file's name. A row-level ``rights_review_status=approved``
+flag is necessary but never sufficient on its own.
 """
 from __future__ import annotations
 
@@ -22,8 +29,10 @@ if str(LOELM_ROOT) not in sys.path:
 from conversation_format import ASSISTANT_MARKER, USER_MARKER, format_assistant_prompt
 from data_isolation import reject_evaluation_training_input, reject_experimental_training_input
 from v1.config import is_excluded_source
+from v1.permission_register import load_permission_register
 
 _WS_RE = re.compile(r"\s+")
+RIGHTS_POLICY = "permission-register-approved-sft-v1"
 
 
 def _norm(text: str) -> str:
@@ -32,6 +41,18 @@ def _norm(text: str) -> str:
 
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def record_content_sha256(row: dict[str, Any]) -> str:
+    """Canonical SHA-256 binding one parsed SFT record to its register entry.
+
+    The digest is over the UTF-8 encoding of the record's canonical JSON
+    (sorted keys, compact separators, non-ASCII preserved). Register authors
+    must compute the same digest for the exact parsed record; any field
+    change (including source, document_id, or rights flag) changes it.
+    """
+    canonical = json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _load_eval_prompts(evaluation_dir: Path | None) -> set[str]:
@@ -98,24 +119,39 @@ def build_sft_dataset(
     *,
     input_jsonl: Path,
     output_dir: Path,
+    permission_register_path: Path,
     evaluation_dir: Path | None = None,
     seed: str = "loelm-v1-sft",
+    expected_permission_register_sha256: str | None = None,
 ) -> dict[str, Any]:
     reject_evaluation_training_input(input_jsonl, "LoeLM V1 SFT input")
     reject_experimental_training_input(input_jsonl, "LoeLM V1 SFT input")
+    reject_evaluation_training_input(permission_register_path, "LoeLM V1 permission register")
+    reject_experimental_training_input(permission_register_path, "LoeLM V1 permission register")
     if not input_jsonl.is_file():
         raise FileNotFoundError(f"SFT input JSONL not found: {input_jsonl}")
+    # Fail closed before writing anything: the register must parse and, when a
+    # pin is supplied, match the independently recorded digest exactly.
+    register = load_permission_register(permission_register_path, expected_permission_register_sha256)
+    # Parse only the bytes read once here, so the records validated below are
+    # the exact input snapshot (no pathname reopen / TOCTOU window).
+    try:
+        input_text = input_jsonl.read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("SFT input JSONL is not valid UTF-8.") from exc
 
     eval_prompts = _load_eval_prompts(evaluation_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     seen_pairs: set[str] = set()
+    seen_document_ids: set[str] = set()
+    seen_conversation_ids: set[str] = set()
     splits: dict[str, list[dict[str, Any]]] = {"train": [], "validation": []}
     split_conv_ids: dict[str, set[str]] = {"train": set(), "validation": set()}
     rejected: Counter[str] = Counter()
     accepted_by_source: Counter[str] = Counter()
 
-    for line_no, raw_line in enumerate(input_jsonl.read_text(encoding="utf-8").splitlines(), 1):
+    for line_no, raw_line in enumerate(input_text.splitlines(), 1):
         if not raw_line.strip():
             continue
         try:
@@ -139,6 +175,36 @@ def build_sft_dataset(
             rejected[f"rights_not_approved:{rights or 'missing'}"] += 1
             continue
 
+        # Permission enforcement: the row flag above is never sufficient. Each
+        # record must carry a stable document_id with an exact approved register
+        # entry for this record's canonical content hash, bound to the same
+        # source dataset and this input file. Duplicate IDs are rejected before
+        # any acceptance so one stable ID cannot name two different records.
+        document_id = str(row.get("document_id") or "").strip()
+        if not document_id:
+            rejected["missing_document_id"] += 1
+            continue
+        if document_id in seen_document_ids:
+            rejected["duplicate_document_id"] += 1
+            continue
+        seen_document_ids.add(document_id)
+        conv_id = str(row.get("conversation_id") or "").strip() or document_id
+        if conv_id in seen_conversation_ids:
+            rejected["duplicate_conversation_id"] += 1
+            continue
+        seen_conversation_ids.add(conv_id)
+        content_sha256 = record_content_sha256(row)
+        entry = register.entry_for(document_id, content_sha256)
+        if entry is None:
+            rejected["permission_not_in_register"] += 1
+            continue
+        if not entry.approved:
+            rejected[f"permission_register_not_approved:{entry.human_verification_status}"] += 1
+            continue
+        if entry.dataset_name != source or Path(entry.file_name).name != input_jsonl.name:
+            rejected["permission_register_source_mismatch"] += 1
+            continue
+
         extracted = _extract_prompt_and_response(row)
         if extracted is None:
             rejected["malformed_or_empty"] += 1
@@ -155,10 +221,12 @@ def build_sft_dataset(
             continue
         seen_pairs.add(pair_hash)
 
-        conv_id = str(row.get("conversation_id") or pair_hash).strip()
         split_name = _assign_split(conv_id, seed=seed)
         splits[split_name].append({
             "conversation_id": conv_id,
+            "document_id": document_id,
+            "content_sha256": content_sha256,
+            "permission_review_ref": entry.review_ref,
             "source": source,
             "rights_review_status": "approved",
             "prompt": prompt,
@@ -184,8 +252,10 @@ def build_sft_dataset(
         }
 
     report: dict[str, Any] = {
-        "schema_version": 1,
+        "schema_version": 2,
         "pipeline": "LoeLM-V1-sft-dataset",
+        "rights_policy": RIGHTS_POLICY,
+        "permission_register_sha256": register.sha256,
         "input": str(input_jsonl),
         "seed": seed,
         "leakage_check": "passed",
@@ -200,12 +270,17 @@ def build_sft_dataset(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--permission-register", type=Path, required=True,
+                        help="Human permission register CSV binding each SFT document_id to its exact record content SHA-256.")
+    parser.add_argument("--expected-permission-register-sha256", help="Verify an independently recorded register digest.")
     parser.add_argument("--output-dir", type=Path, default=Path("loelm/artifacts/v1/sft_dataset"))
     parser.add_argument("--evaluation-dir", type=Path, default=LOELM_ROOT / "evaluation")
     parser.add_argument("--seed", type=str, default="loelm-v1-sft")
     args = parser.parse_args()
     print(json.dumps(build_sft_dataset(
         input_jsonl=args.input,
+        permission_register_path=args.permission_register,
+        expected_permission_register_sha256=args.expected_permission_register_sha256,
         output_dir=args.output_dir,
         evaluation_dir=args.evaluation_dir,
         seed=args.seed,

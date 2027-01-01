@@ -40,7 +40,7 @@ before any changes for this milestone. Baseline test evidence: with
 | G6 | Medium | Duplicate `document_id` rows were silently merged into one split unit (or fell back to `dataset:file`), so one ID could name two different source documents. | **Fixed.** Builder rejects repeats with `duplicate_document_id`; the register loader rejects one ID registered for two different content hashes. |
 | G7 | Low | The builder accepted empty train/validation splits (failure deferred to tokenizer/training). | **Mitigated.** Verification requires non-empty train and validation splits for a `match` verdict. Builder behavior for partial fixtures is unchanged. |
 | G8 | Low | Protected checkpoint SHA-256 values existed only in prose documents; no constant or automated check. | **Fixed.** `PROTECTED_CHECKPOINT_SHA256` in `config.py`, a preservation test, and `compare --check-protected-checkpoints`. Both files verified unchanged after this work. |
-| G9 | Medium | The SFT builder (`prepare_sft_dataset_v1.py`) still trusts a row-level `rights_review_status` string with no register binding. | **Residual — out of scope.** This milestone prohibits SFT; no SFT dataset may be called permission-verified until the register check is extended to conversations in a later milestone. |
+| G9 | Medium | The SFT builder (`prepare_sft_dataset_v1.py`) still trusts a row-level `rights_review_status` string with no register binding. | **Fixed in follow-up (SFT enforcement PR).** `--permission-register` is now mandatory for SFT; each record needs a stable `document_id` with an exact approved entry binding the canonical record `content_sha256`, `source`, and input file name. Row flag alone is never sufficient; reports are schema 2 with the register SHA-256 recorded. See “Follow-up” below. |
 
 ## Changes made for this milestone
 
@@ -83,3 +83,38 @@ fitting, no pretraining or SFT, no checkpoint modification, and no automatic
 permission approval were performed. The pinned dataset's register entries are
 human records whose approval takes effect on review of this change (see
 `pinned_dataset/PERMISSION_BASIS.md`). Nothing was merged.
+
+## Follow-up: SFT permission-register enforcement (separate PR, unmerged)
+
+G9 is closed by a narrow change to `prepare_sft_dataset_v1.py` only (plus
+tests/docs/notebook):
+
+- `--permission-register` (CLI) / `permission_register_path` (API) is
+  mandatory; the register is loaded fail-closed before any output is created,
+  and `--expected-permission-register-sha256` optionally pins its bytes.
+- Every record must carry a stable `document_id`, unique within the input
+  (duplicates rejected), and an exact approved register entry keyed by
+  `(document_id, record_content_sha256)` — the SHA-256 of the exact parsed
+  record's canonical JSON — additionally matching the record `source` and the
+  input file name. Missing, pending, rejected, mismatched, and duplicate
+  provenance are rejected with explicit reasons; the row-level
+  `rights_review_status=approved` flag remains necessary but not sufficient.
+- The input is read once as an opaque byte snapshot (no reopen window);
+  evaluation/experimental input rejection now also covers the register path.
+- Reports move to schema 2 (`rights_policy=permission-register-approved-sft-v1`,
+  `permission_register_sha256` recorded); accepted rows carry `document_id`,
+  `content_sha256`, and `permission_review_ref`. Conversation-level splits,
+  evaluation-contamination rejection, and the leakage check are unchanged.
+  Duplicate `conversation_id` values across different documents are now
+  rejected explicitly (previously they silently shared a split).
+- No checkpoints, tokenizer files, pretraining datasets, or model
+  configuration were changed; no training or tokenizer fitting was performed.
+
+**Remaining limitations.** The register digest pin is optional in the API/CLI
+(as with pretraining), so without an independently recorded pin a substituted
+register that still parses can approve different bytes — record and pass the
+pin. The canonical record hash covers the parsed JSON record, so register
+authors must hash the finalised record exactly as the builder parses it
+(field order/whitespace in the raw line do not matter; any field value change
+does). There is still no committed pinned SFT dataset or two-build SFT
+comparison artifact.

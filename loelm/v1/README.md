@@ -12,7 +12,7 @@ Single primary English model lineage (`LoeLM-V1`), trained from scratch with zer
 ## Files
 - `loelm/v1/config.py` — Unified model & training configuration, protected checkpoint guard, excluded-source guard.
 - `loelm/v1/prepare_dataset_v1.py` — Strict pretraining dataset builder: requires `dataset_name`, `file_name`, `source_url`, `rights_review_status=approved`, `language_code=en`, valid 64-hex `content_sha256` matching file bytes, **and an approved human permission-register entry for the exact document version** (`--permission-register`, optionally pinned); excludes Taskmaster/banned sources; filters low-quality text; deduplicates by SHA-256; rejects duplicate document IDs; splits at document level; checks leakage.
-- `loelm/v1/prepare_sft_dataset_v1.py` — Multi-turn SFT dataset builder: accepts `{prompt, response}` or `{messages: [{role, content}, ...]}`, rejects malformed/empty/duplicated/unapproved/excluded/eval-contaminated rows, splits at conversation level, writes `sft_train.jsonl`, `sft_validation.jsonl`, and `sft_dataset_report.json`.
+- `loelm/v1/prepare_sft_dataset_v1.py` — Multi-turn SFT dataset builder: accepts `{prompt, response}` or `{messages: [{role, content}, ...]}`, requires `--permission-register` with one exact approved entry per record binding its stable `document_id`, canonical record `content_sha256`, `source`, and input file name (a row-level `rights_review_status=approved` alone is never sufficient), rejects missing/pending/rejected/mismatched/duplicate provenance plus malformed/empty/duplicated/excluded/eval-contaminated rows, splits at conversation level, writes `sft_train.jsonl`, `sft_validation.jsonl`, and schema-2 `sft_dataset_report.json` (policy `permission-register-approved-sft-v1`, register SHA-256 recorded).
 - `loelm/v1/train_tokenizer_v1.py` — BPE tokenizer trainer (`vocab_size=8192`) fitted on `train.txt` only.
 - `loelm/v1/train_v1.py` — GPU-ready pretraining script (auto GPU detection, BF16/FP16/FP32, grad accum, grad clipping, warmup + cosine LR, atomic checkpointing, exact `--resume`, JSONL metrics).
 - `loelm/v1/finetune_v1.py` — GPU-ready SFT runner reusing `loelm/finetune.py` (`read_jsonl`, `encode_instruction`): assistant-only masked loss including EOS, atomic checkpointing, exact `--resume`, inference-compatible checkpoint format.
@@ -54,7 +54,7 @@ file; Python exception cleanup cannot run after process death.
 Prepare from a reviewed manifest under your control. Review the builder report
 (including rejected sources, accepted counts and leakage result); independently
 retain its printed SHA-256 in your run record. Only the schema-4 V1 report from
-this builder is accepted. It pins the SHA-256 of the exact manifest snapshot, the permission register, and the split bytes. Re-prepare older datasets. V1 tokenizer fitting and
+this builder is accepted. It pins the SHA-256 of the exact manifest snapshot, the permission register, and the split bytes. Re-prepare older datasets. The SFT builder follows the same rule: its schema-2 report (`permission-register-approved-sft-v1`) records the permission-register SHA-256 and per-record `document_id`/`content_sha256` bindings; schema-1 SFT reports carry no register binding and must be re-prepared. V1 tokenizer fitting and
 pretraining require `--expected-report-sha256` from that record, with `train.txt`
 and `validation.txt` beside the same `dataset_report.json`. Do not compute the
 expected digest from an untrusted copy at load time. Neither a hash nor the
@@ -90,9 +90,12 @@ python loelm/v1/train_v1.py \
   --checkpoint-dir /content/drive/MyDrive/loelm_v1/checkpoints \
   --device auto --precision auto --micro-batch-size 8 --grad-accum 4 --max-steps 20000
 
-# 5. Prepare multi-turn SFT dataset
+# 5. Prepare multi-turn SFT dataset. Each record needs a stable document_id
+#    and an approved register entry for its exact canonical content hash;
+#    a row-level rights_review_status=approved alone never accepts a record.
 python loelm/v1/prepare_sft_dataset_v1.py \
   --input /content/drive/MyDrive/loelm_v1/raw_sft.jsonl \
+  --permission-register "$REVIEWED_SFT_PERMISSION_REGISTER_CSV" --expected-permission-register-sha256 "$TRUSTED_SFT_REGISTER_SHA256" \
   --output-dir /content/drive/MyDrive/loelm_v1/sft_dataset
 
 # 6. Fresh SFT (for resume, replace the two base flags with the two resume flags)
