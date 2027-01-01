@@ -111,6 +111,13 @@ Single-directory verification (no second build) is available as
 
 ## Notes
 
+- SFT preparation follows the same pin rule: the pin flags are optional in
+  code (fixtures may run unpinned), but for real preparation always pass an
+  independently recorded `--expected-permission-register-sha256`, recorded
+  outside Drive at review time — never hashed from the copy being loaded.
+  An unpinned run does not verify register integrity. A passing gate proves
+  the mechanics only; it does not establish that source permissions are
+  legally sufficient or that a dataset is suitable for training.
 - Splits are assigned by `sha256("loelm-v1:" + document_id)` buckets
   (85% train / 10% validation / 5% test by hash), so document IDs — not
   row order — decide splits; canonical row order additionally fixes
