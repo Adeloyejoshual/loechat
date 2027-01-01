@@ -56,6 +56,20 @@ Both `loelm/v1/prepare_dataset_v1.py` and `loelm/v1/prepare_sft_dataset_v1.py` e
 
 All unverified sources remain `pending_local_extraction` in `loelm/v1/dataset_manifest_v1_template.csv` so `prepare_dataset_v1.py` fails closed until verified locally.
 
+**Acquired and permission-evidenced (this milestone):** Standard Ebooks
+*Pride and Prejudice* (Jane Austen, d. 1817, first published 1813) at pinned
+commit `91ffbebc…`, acquired by `loelm/v1/acquire_pride_and_prejudice.py`
+into `loelm/v1/acquired_dataset/` (61 chapter documents). The upstream
+`LICENSE.md` (public-domain source text; edition contributions dedicated
+under CC0 1.0), colophon, and production notes are retained byte-for-byte
+under `acquired_dataset/evidence/`, and
+`acquired_dataset/LICENCE_REVIEW.md` records the human permitted-use
+analysis (public-domain term analysis, CC0 edition layer, restrictions,
+reviewer). Manifest + register are pinned and two clean rebuilds compare
+`match`. This replaces “self-asserted grant” with independently retained
+upstream evidence for one real source; it is still not a training decision,
+and the five catalog rows above remain unacquired and pending.
+
 ---
 
 ## 5. Storage & Google Colab GPU Estimates

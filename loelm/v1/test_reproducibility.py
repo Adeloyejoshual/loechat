@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +29,7 @@ from v1.config import PROTECTED_CHECKPOINTS, PROTECTED_CHECKPOINT_SHA256
 from v1.permission_register import REGISTER_FIELDS, load_permission_register, parse_permission_register
 from v1.prepare_dataset_v1 import assign_split, build_dataset, document_ids_digest
 from v1.prepare_sft_dataset_v1 import build_sft_dataset, record_content_sha256
+from v1 import acquire_pride_and_prejudice as acq
 from v1 import reproducible_build as rb
 
 
@@ -686,7 +688,8 @@ def _normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip().lower())
 
 
-def _assert_rebuild_matches_committed(testcase: unittest.TestCase, comparison, committed, pin) -> None:
+def _assert_rebuild_matches_committed(testcase: unittest.TestCase, comparison, committed, pin,
+                                      expected_sizes=None) -> None:
     """The exact assertions CI makes between a fresh comparison and the
     committed rebuild report. Tamper tests reuse this so a changed committed
     report (or a changed fresh rebuild) fails here, not just in prose."""
@@ -696,7 +699,8 @@ def _assert_rebuild_matches_committed(testcase: unittest.TestCase, comparison, c
     testcase.assertEqual(comparison["permission_register_sha256"], pin["permission_register_sha256"])
     testcase.assertEqual(comparison["manifest_sha256"], committed["manifest_sha256"])
     testcase.assertEqual(comparison["permission_register_sha256"], committed["permission_register_sha256"])
-    expected_sizes = {"train": (32, 16), "validation": (4, 2), "test": (4, 2)}
+    if expected_sizes is None:
+        expected_sizes = {"train": (32, 16), "validation": (4, 2), "test": (4, 2)}
     seen_ids: set[str] = set()
     for split, (paragraphs, documents) in expected_sizes.items():
         # No subTest here: tamper tests call this helper expecting a plain
@@ -965,6 +969,167 @@ class PinnedDatasetTamperTests(unittest.TestCase):
         report_path.write_text(json.dumps(report), encoding="utf-8")
         with self.assertRaises(ValueError):
             rb.verify_prepared_output(out)
+
+
+ACQUIRED_DATASET = Path(__file__).resolve().parent / "acquired_dataset"
+
+
+class AcquiredDatasetArtifactTests(unittest.TestCase):
+    """The independently evidenced acquired corpus (Pride and Prejudice)
+    must verify end-to-end: upstream evidence retained byte-for-byte,
+    register approved by the named human reviewer, exact payload bindings,
+    and two clean rebuilds matching the committed rebuild report. Proving
+    permission-evidence integrity and reproducibility is not a training
+    decision."""
+
+    def setUp(self):
+        self.pin = json.loads((ACQUIRED_DATASET / "source_manifest.pin.json").read_text(encoding="utf-8"))
+        with (ACQUIRED_DATASET / "source_manifest.csv").open(encoding="utf-8", newline="") as handle:
+            self.manifest_rows = list(csv.DictReader(handle))
+        self.register = load_permission_register(
+            ACQUIRED_DATASET / "permission_register.csv", self.pin["permission_register_sha256"])
+
+    def test_pin_matches_bytes_and_regenerates_identically(self):
+        self.assertEqual(sha256_hex((ACQUIRED_DATASET / "source_manifest.csv").read_bytes()),
+                         self.pin["manifest_sha256"])
+        self.assertEqual(sha256_hex((ACQUIRED_DATASET / "permission_register.csv").read_bytes()),
+                         self.pin["permission_register_sha256"])
+        self.assertEqual(self.pin["documents"], 61)
+        self.assertEqual(self.pin["skipped_unapproved"], [])
+        manifest_bytes, pin_record = rb.create_pinned_manifest(
+            register_path=ACQUIRED_DATASET / "permission_register.csv",
+            payload_dir=ACQUIRED_DATASET / "payloads",
+            expected_register_sha256=self.pin["permission_register_sha256"])
+        self.assertEqual(manifest_bytes, (ACQUIRED_DATASET / "source_manifest.csv").read_bytes())
+        self.assertEqual(pin_record, self.pin)
+
+    def test_upstream_evidence_retained_byte_for_byte(self):
+        expected = {
+            "LICENSE.md": acq.LICENSE_SHA256,
+            "production-notes.md": "4e39dbeff62c9cbcbc4184652c5e935924a2e7070c29f0a3c0a8b37172b9c661",
+            "colophon.xhtml": "a12aab7a502e6b6b4b3758864625e0840274e435aeb02e5b5d6f1513b15fb474",
+        }
+        for name, digest in expected.items():
+            with self.subTest(evidence=name):
+                self.assertEqual(sha256_hex((ACQUIRED_DATASET / "evidence" / name).read_bytes()), digest)
+        licence_text = (ACQUIRED_DATASET / "evidence" / "LICENSE.md").read_text(encoding="utf-8").lower()
+        self.assertIn("public domain", licence_text)
+        self.assertIn("cc0 1.0", licence_text)
+
+    def test_register_approved_bound_and_payloads_intact(self):
+        self.assertEqual({entry.reviewed_by for entry in self.register.entries.values()},
+                         {"Adeloye Joshua Damilare"})
+        self.assertEqual({entry.reviewed_on for entry in self.register.entries.values()}, {"2027-01-01"})
+        self.assertEqual(len(self.manifest_rows), 61)
+        manifest_by_id = {row["document_id"]: row for row in self.manifest_rows}
+        total_paragraphs = 0
+        for entry in self.register.entries.values():
+            with self.subTest(document_id=entry.document_id):
+                self.assertTrue(entry.approved)
+                self.assertEqual(entry.dataset_name, acq.DATASET_NAME)
+                self.assertEqual(entry.source_revision, acq.COMMIT)
+                self.assertEqual(entry.evidence_location, acq.EVIDENCE_LOCATION)
+                self.assertTrue((ROOT.parent / entry.evidence_location).is_file())
+                row = manifest_by_id[entry.document_id]
+                self.assertEqual(row["source_revision"], acq.COMMIT)
+                payload = (ACQUIRED_DATASET / "payloads" / row["file_name"]).read_bytes()
+                self.assertEqual(sha256_hex(payload), entry.content_sha256)
+                self.assertEqual(sha256_hex(payload), row["content_sha256"])
+                blocks = [b for b in payload.decode("utf-8").strip().split("\n\n") if b.strip()]
+                self.assertGreaterEqual(len(blocks), 5)
+                total_paragraphs += len(blocks)
+        self.assertEqual(total_paragraphs, 2043)
+
+    def test_evaluation_exact_overlap_zero(self):
+        paragraphs = set()
+        for path in (ACQUIRED_DATASET / "payloads").glob("*.txt"):
+            for block in path.read_text(encoding="utf-8").strip().split("\n\n"):
+                if block.strip():
+                    paragraphs.add(_normalize_text(block))
+        eval_strings = set()
+        for path in (ROOT / "evaluation").glob("*.jsonl"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    for value in json.loads(line).values():
+                        if isinstance(value, str):
+                            eval_strings.add(_normalize_text(value))
+        self.assertTrue(eval_strings)
+        self.assertFalse(paragraphs & eval_strings)
+
+    def test_rebuilds_twice_and_matches_committed_report(self):
+        committed = json.loads((ACQUIRED_DATASET / "rebuild_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(committed["verdict"], "match")
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs = []
+            for label in ("rebuild_a", "rebuild_b"):
+                out = Path(tmp) / label
+                build_dataset(manifest_path=ACQUIRED_DATASET / "source_manifest.csv",
+                              payload_dir=ACQUIRED_DATASET / "payloads", output_dir=out,
+                              permission_register_path=ACQUIRED_DATASET / "permission_register.csv",
+                              expected_manifest_sha256=self.pin["manifest_sha256"],
+                              expected_permission_register_sha256=self.pin["permission_register_sha256"])
+                outputs.append(out)
+            comparison = rb.compare_prepared_outputs(outputs[0], outputs[1])
+        _assert_rebuild_matches_committed(
+            self, comparison, committed, self.pin,
+            expected_sizes={"train": (1443, 54), "validation": (187, 6), "test": (22, 1)})
+
+
+class AcquisitionScriptTests(unittest.TestCase):
+    """Offline tests for the acquisition script's deterministic core:
+    extraction, pending-by-default register output, and hash fail-closed."""
+
+    def test_extract_paragraphs_decodes_entities_and_collapses_whitespace(self):
+        xhtml = ("<html><body><section><h2>I</h2>"
+                 "<p>  Hello &amp;   welcome\n   to <i>this</i> place. </p>"
+                 "<p>Second &lt;para&gt;.</p><p>  </p>"
+                 "</section></body></html>")
+        self.assertEqual(acq.extract_paragraphs(xhtml),
+                         ["Hello & welcome to this place.", "Second <para>."])
+
+    def test_register_rows_pending_unless_human_reviewer_supplied(self):
+        payloads = {"chapter-01.txt": b"One.\n", "chapter-02.txt": b"Two.\n"}
+        pending = acq.register_rows(payloads)
+        self.assertEqual({row["human_verification_status"] for row in pending}, {"pending"})
+        self.assertEqual({row["reviewed_by"] for row in pending}, {""})
+        approved = acq.register_rows(payloads, reviewer="Fixture Reviewer", review_date="2027-01-01")
+        self.assertEqual({row["human_verification_status"] for row in approved}, {"approved"})
+        with self.assertRaises(ValueError):
+            acq.register_rows(payloads, reviewer="Fixture Reviewer")
+
+    def test_wrong_archive_bytes_fail_closed(self):
+        with self.assertRaises(ValueError):
+            acq.payloads_from_archive(b"not the pinned archive")
+
+    def test_payloads_from_archive_with_pinned_hashes(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            def add(name, data):
+                info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                archive.writestr(info, data)
+            add("repo-master/LICENSE.md", b"public domain CC0 fixture\n")
+            add("repo-master/production-notes.md", b"notes\n")
+            add("repo-master/src/epub/text/colophon.xhtml", b"<p>colophon</p>")
+            add("repo-master/src/epub/text/chapter-2.xhtml", "<p>Two.</p>")
+            add("repo-master/src/epub/text/chapter-10.xhtml", "<p>Ten.</p>")
+            add("repo-master/src/epub/text/titlepage.xhtml", "<p>Not a payload.</p>")
+        archive_bytes = buffer.getvalue()
+        with unittest.mock.patch.object(acq, "ARCHIVE_SHA256", sha256_hex(archive_bytes)), \
+                unittest.mock.patch.object(acq, "LICENSE_SHA256", sha256_hex(b"public domain CC0 fixture\n")):
+            payloads, evidence = acq.payloads_from_archive(archive_bytes)
+        self.assertEqual(payloads, {"chapter-02.txt": b"Two.\n", "chapter-10.txt": b"Ten.\n"})
+        self.assertEqual(set(evidence), {"LICENSE.md", "production-notes.md", "colophon.xhtml"})
+
+    def test_write_generation_pending_register_loads_and_stays_pending(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "generation"
+            register_path = acq.write_generation(
+                out, {"chapter-01.txt": b"One.\n"}, {"LICENSE.md": b"licence\n"})
+            register = load_permission_register(register_path)
+            entries = list(register.entries.values())
+            self.assertEqual(len(entries), 1)
+            self.assertFalse(entries[0].approved)
+            self.assertEqual((out / "payloads" / "chapter-01.txt").read_bytes(), b"One.\n")
 
 
 class ProtectedCheckpointTests(unittest.TestCase):
