@@ -202,3 +202,28 @@ upstream evidence instead of expanding the fixture:
 - The 20-document fixture is unchanged and remains a controls fixture only.
   Permission-evidenced + reproducible still is not training-ready; no
   tokenizer fitting, pretraining, or SFT was started.
+
+## Follow-up: corpus expansion + independent evaluation design
+
+Still no training. Two additions, each with its own evidence/pins:
+
+- **Expansion source**: Twain's *Huckleberry Finn* (pinned commit
+  `bc5d473a…`, 43 chapters) acquired via the new generic
+  `acquire_standard_ebooks.py` into `acquired_dataset/huckleberry-finn/`
+  — different author, genre, register (American vernacular/dialect), and
+  subject from Austen. Own retained `LICENSE.md`/colophon, own
+  `LICENCE_REVIEW.md` (Twain d. 1910: life+70/100 expired), own pins
+  (manifest `bebfa972…`, register `8847174e…`), two-build verdict `match`.
+  Sources stay separately pinned; no combined corpus is built yet.
+- **Independent evaluation**: Shelley's *Frankenstein* (1831 text, pinned
+  commit `ada1de28…`) acquired **eval-only** into
+  `independent_evaluation/` — 40 held-out texts + 53 continuations selected
+  mechanically and disjointly, provenance recorded, full text not committed
+  as payloads. CI enforces quarantine (no training manifest/register
+  references the source; zero exact overlap with all training payloads).
+  The design doc records the limits: source-disjoint + string screens do
+  not prove semantic independence, and the frozen `loelm/evaluation/` suite
+  is untouched and unreplaced.
+- Pride and Prejudice remains an acquired, reproducible source — not proof
+  of sufficient suitable training data. No tokenizer fitting, pretraining,
+  SFT, or checkpoint changes.

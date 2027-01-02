@@ -30,6 +30,8 @@ from v1.permission_register import REGISTER_FIELDS, load_permission_register, pa
 from v1.prepare_dataset_v1 import assign_split, build_dataset, document_ids_digest
 from v1.prepare_sft_dataset_v1 import build_sft_dataset, record_content_sha256
 from v1 import acquire_pride_and_prejudice as acq
+from v1 import acquire_standard_ebooks as gacq
+from v1 import build_independent_evaluation as evalbuild
 from v1 import reproducible_build as rb
 
 
@@ -1130,6 +1132,213 @@ class AcquisitionScriptTests(unittest.TestCase):
             self.assertEqual(len(entries), 1)
             self.assertFalse(entries[0].approved)
             self.assertEqual((out / "payloads" / "chapter-01.txt").read_bytes(), b"One.\n")
+
+
+HUCK_FINN = ACQUIRED_DATASET / "huckleberry-finn"
+INDEPENDENT_EVALUATION = Path(__file__).resolve().parent / "independent_evaluation"
+TRAINING_PAYLOAD_DIRS = (
+    PINNED_DATASET / "payloads",
+    ACQUIRED_DATASET / "payloads",
+    HUCK_FINN / "payloads",
+)
+TRAINING_ARTIFACT_FILES = (
+    PINNED_DATASET / "permission_register.csv", PINNED_DATASET / "source_manifest.csv",
+    ACQUIRED_DATASET / "permission_register.csv", ACQUIRED_DATASET / "source_manifest.csv",
+    HUCK_FINN / "permission_register.csv", HUCK_FINN / "source_manifest.csv",
+)
+
+
+def _training_paragraphs() -> set[str]:
+    paragraphs: set[str] = set()
+    for directory in TRAINING_PAYLOAD_DIRS:
+        for path in directory.glob("*.txt"):
+            for block in path.read_text(encoding="utf-8").strip().split("\n\n"):
+                if block.strip():
+                    paragraphs.add(_normalize_text(block))
+    return paragraphs
+
+
+class HuckleberryFinnArtifactTests(unittest.TestCase):
+    """Second acquired corpus (Twain) verifies exactly as Pride and
+    Prejudice does: retained upstream evidence, approved register,
+    byte-identical pin regeneration, two-build match. Expansion of
+    coverage is not a training decision."""
+
+    def setUp(self):
+        self.pin = json.loads((HUCK_FINN / "source_manifest.pin.json").read_text(encoding="utf-8"))
+        with (HUCK_FINN / "source_manifest.csv").open(encoding="utf-8", newline="") as handle:
+            self.manifest_rows = list(csv.DictReader(handle))
+        self.register = load_permission_register(
+            HUCK_FINN / "permission_register.csv", self.pin["permission_register_sha256"])
+
+    def test_pin_matches_bytes_and_regenerates_identically(self):
+        self.assertEqual(sha256_hex((HUCK_FINN / "source_manifest.csv").read_bytes()),
+                         self.pin["manifest_sha256"])
+        self.assertEqual(sha256_hex((HUCK_FINN / "permission_register.csv").read_bytes()),
+                         self.pin["permission_register_sha256"])
+        self.assertEqual(self.pin["documents"], 43)
+        self.assertEqual(self.pin["skipped_unapproved"], [])
+        manifest_bytes, pin_record = rb.create_pinned_manifest(
+            register_path=HUCK_FINN / "permission_register.csv",
+            payload_dir=HUCK_FINN / "payloads",
+            expected_register_sha256=self.pin["permission_register_sha256"])
+        self.assertEqual(manifest_bytes, (HUCK_FINN / "source_manifest.csv").read_bytes())
+        self.assertEqual(pin_record, self.pin)
+
+    def test_upstream_evidence_retained_and_register_bound(self):
+        self.assertEqual(sha256_hex((HUCK_FINN / "evidence" / "LICENSE.md").read_bytes()),
+                         "d43a48ec63e94be9703699b5725bf301d8890c72f3b2038142a55b834837fb19")
+        self.assertEqual(sha256_hex((HUCK_FINN / "evidence" / "colophon.xhtml").read_bytes()),
+                         "fb9193d02d9ac6e7754960c8ef0c87ee97251ebdd1cdace8f6582a5b93da391e")
+        self.assertFalse((HUCK_FINN / "evidence" / "production-notes.md").exists())
+        self.assertEqual({e.reviewed_by for e in self.register.entries.values()},
+                         {"Adeloye Joshua Damilare"})
+        self.assertEqual({e.reviewed_on for e in self.register.entries.values()}, {"2027-01-01"})
+        manifest_by_id = {row["document_id"]: row for row in self.manifest_rows}
+        total_paragraphs = 0
+        for entry in self.register.entries.values():
+            with self.subTest(document_id=entry.document_id):
+                self.assertTrue(entry.approved)
+                self.assertEqual(entry.dataset_name, "standardebooks-huckleberry-finn")
+                self.assertEqual(entry.source_revision, "bc5d473a5c0b7191279372c6ea87ed1a4501389c")
+                self.assertEqual(entry.evidence_location,
+                                 "loelm/v1/acquired_dataset/huckleberry-finn/evidence/LICENSE.md")
+                row = manifest_by_id[entry.document_id]
+                payload = (HUCK_FINN / "payloads" / row["file_name"]).read_bytes()
+                self.assertEqual(sha256_hex(payload), entry.content_sha256)
+                total_paragraphs += len(
+                    [b for b in payload.decode("utf-8").strip().split("\n\n") if b.strip()])
+        self.assertEqual(total_paragraphs, 2170)
+
+    def test_rebuilds_twice_and_matches_committed_report(self):
+        committed = json.loads((HUCK_FINN / "rebuild_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(committed["verdict"], "match")
+        with tempfile.TemporaryDirectory() as tmp:
+            outputs = []
+            for label in ("rebuild_a", "rebuild_b"):
+                out = Path(tmp) / label
+                build_dataset(manifest_path=HUCK_FINN / "source_manifest.csv",
+                              payload_dir=HUCK_FINN / "payloads", output_dir=out,
+                              permission_register_path=HUCK_FINN / "permission_register.csv",
+                              expected_manifest_sha256=self.pin["manifest_sha256"],
+                              expected_permission_register_sha256=self.pin["permission_register_sha256"])
+                outputs.append(out)
+            comparison = rb.compare_prepared_outputs(outputs[0], outputs[1])
+        _assert_rebuild_matches_committed(
+            self, comparison, committed, self.pin,
+            expected_sizes={"train": (1147, 37), "validation": (104, 3), "test": (94, 3)})
+
+
+class GenericAcquisitionScriptTests(unittest.TestCase):
+    """Offline tests for the parameterized acquisition script."""
+
+    def _spec(self, archive_sha="a" * 64, license_sha="b" * 64):
+        return gacq.WorkSpec(
+            repo="standardebooks/mark-twain_the-adventures-of-huckleberry-finn",
+            commit="bc5d473a5c0b7191279372c6ea87ed1a4501389c",
+            archive_sha256=archive_sha, license_sha256=license_sha,
+            dataset_name="standardebooks-huckleberry-finn",
+            document_prefix="standardebooks:huckleberry-finn",
+            evidence_location="loelm/v1/acquired_dataset/huckleberry-finn/evidence/LICENSE.md",
+            licence_basis="fixture basis")
+
+    def test_spec_validation_rejects_unpinned_revisions(self):
+        with self.assertRaises(ValueError):
+            gacq.WorkSpec(repo="standardebooks/x", commit="master",
+                          archive_sha256="a" * 64, license_sha256="b" * 64,
+                          dataset_name="d", document_prefix="p",
+                          evidence_location="e", licence_basis="l").validate()
+        with self.assertRaises(ValueError):
+            self._spec(archive_sha="xyz").validate()
+
+    def test_synthetic_archive_extraction_and_pending_register(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            def add(name, data):
+                archive.writestr(zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0)), data)
+            add("repo/LICENSE.md", b"licence fixture\n")
+            add("repo/src/epub/text/chapter-10.xhtml", "<p>Ten.</p>")
+            add("repo/src/epub/text/chapter-2.xhtml", "<p>Two.</p>")
+        archive_bytes = buffer.getvalue()
+        spec = self._spec(archive_sha=sha256_hex(archive_bytes),
+                          license_sha=sha256_hex(b"licence fixture\n"))
+        payloads, evidence = gacq.payloads_from_archive(archive_bytes, spec)
+        self.assertEqual(payloads, {"chapter-02.txt": b"Two.\n", "chapter-10.txt": b"Ten.\n"})
+        self.assertEqual(set(evidence), {"LICENSE.md"})
+        rows = gacq.register_rows(payloads, spec)
+        self.assertEqual([r["document_id"] for r in rows],
+                         ["standardebooks:huckleberry-finn:chapter-02",
+                          "standardebooks:huckleberry-finn:chapter-10"])
+        self.assertEqual({r["human_verification_status"] for r in rows}, {"pending"})
+        with self.assertRaises(ValueError):
+            gacq.payloads_from_archive(b"wrong bytes", spec)
+
+
+class IndependentEvaluationTests(unittest.TestCase):
+    """The Frankenstein evaluation set: provenance-pinned, item-disjoint,
+    quarantine-enforced (never a training source)."""
+
+    def setUp(self):
+        self.provenance = json.loads(
+            (INDEPENDENT_EVALUATION / "provenance.json").read_text(encoding="utf-8"))
+        self.texts = [json.loads(line) for line in
+                      (INDEPENDENT_EVALUATION / "eval_texts.jsonl").read_text(encoding="utf-8").splitlines()
+                      if line.strip()]
+        self.continuations = [json.loads(line) for line in
+                              (INDEPENDENT_EVALUATION / "eval_continuations.jsonl").read_text(encoding="utf-8").splitlines()
+                              if line.strip()]
+
+    def test_provenance_matches_pinned_spec_and_evidence(self):
+        self.assertEqual(self.provenance["source_repo"], evalbuild.SPEC.repo)
+        self.assertEqual(self.provenance["commit"], evalbuild.SPEC.commit)
+        self.assertEqual(self.provenance["archive_sha256"], evalbuild.SPEC.archive_sha256)
+        self.assertEqual(self.provenance["paragraphs_total"], 690)
+        self.assertEqual(self.provenance["counts"],
+                         {"eval_texts": 40, "eval_continuations": 53})
+        for name, digest in self.provenance["evidence_sha256"].items():
+            with self.subTest(evidence=name):
+                self.assertEqual(
+                    sha256_hex((INDEPENDENT_EVALUATION / "evidence" / name).read_bytes()), digest)
+        self.assertIn("eval only", self.provenance["quarantine"].lower())
+
+    def test_items_well_formed_and_disjoint(self):
+        self.assertEqual([r["id"] for r in self.texts],
+                         [f"eval-text-{i:03d}" for i in range(1, 41)])
+        self.assertEqual([r["id"] for r in self.continuations],
+                         [f"eval-cont-{i:03d}" for i in range(1, 54)])
+        for row in self.texts:
+            self.assertTrue(row["text"].strip())
+            self.assertRegex(row["source"], r"^chapter-\d+$")
+        for row in self.continuations:
+            self.assertRegex(row["prompt"], r"[.!?]$")
+            self.assertGreaterEqual(len(row["prompt"].split()), 5)
+            self.assertGreaterEqual(len(row["target"].split()), 10)
+        text_keys = {(r["source"], r["paragraph_index"]) for r in self.texts}
+        cont_keys = {(r["source"], r["paragraph_index"]) for r in self.continuations}
+        self.assertFalse(text_keys & cont_keys)
+
+    def test_zero_overlap_with_all_training_payloads(self):
+        training = _training_paragraphs()
+        self.assertTrue(training)
+        text_keys = {_normalize_text(r["text"]) for r in self.texts}
+        cont_full = {_normalize_text(r["prompt"] + " " + r["target"]) for r in self.continuations}
+        self.assertFalse(text_keys & training)
+        self.assertFalse(cont_full & training)
+
+    def test_quarantine_no_training_artifact_references_eval_source(self):
+        for path in TRAINING_ARTIFACT_FILES:
+            with self.subTest(file=path.name):
+                self.assertNotIn("frankenstein", path.read_text(encoding="utf-8").lower())
+
+    def test_selection_is_deterministic_and_disjoint_on_synthetic_chapters(self):
+        paragraph = "Alpha bravo charlie delta echo. " + " ".join(["word"] * 40)
+        chapters = {1: [paragraph] * 40}
+        texts, continuations = evalbuild.select_items(chapters)
+        self.assertEqual([r["paragraph_index"] for r in texts], [16, 33])
+        eligible = [i for i in range(40) if i % 17 != 16]
+        expected_cont = [eligible[i] for i in range(0, len(eligible), 9)]
+        self.assertEqual([r["paragraph_index"] for r in continuations], expected_cont)
+        self.assertEqual(continuations[0]["prompt"], "Alpha bravo charlie delta echo.")
 
 
 class ProtectedCheckpointTests(unittest.TestCase):

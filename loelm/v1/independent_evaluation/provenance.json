@@ -1,0 +1,48 @@
+{
+  "archive_sha256": "b01d2ac69a3ec31ca541fbe368b353e9ef25e7924beccb07e90d3f7856fa8beb",
+  "archive_url": "https://codeload.github.com/standardebooks/mary-shelley_frankenstein/zip/ada1de28360d7392f761c68af9fea2bc9bb4f3a5",
+  "chapters": {
+    "chapter-01": 11,
+    "chapter-02": 16,
+    "chapter-03": 21,
+    "chapter-04": 14,
+    "chapter-05": 27,
+    "chapter-06": 23,
+    "chapter-07": 51,
+    "chapter-08": 33,
+    "chapter-09": 16,
+    "chapter-10": 17,
+    "chapter-11": 19,
+    "chapter-12": 19,
+    "chapter-13": 22,
+    "chapter-14": 20,
+    "chapter-15": 38,
+    "chapter-16": 37,
+    "chapter-17": 21,
+    "chapter-18": 25,
+    "chapter-19": 23,
+    "chapter-20": 37,
+    "chapter-21": 49,
+    "chapter-22": 41,
+    "chapter-23": 30,
+    "chapter-24": 80
+  },
+  "commit": "ada1de28360d7392f761c68af9fea2bc9bb4f3a5",
+  "counts": {
+    "eval_continuations": 53,
+    "eval_texts": 40
+  },
+  "evidence_sha256": {
+    "LICENSE.md": "d43a48ec63e94be9703699b5725bf301d8890c72f3b2038142a55b834837fb19",
+    "colophon.xhtml": "9655b6a975ced16f3acd4f1b6dc04eca5bf6549bda887c37e1103a8d6ad18570"
+  },
+  "license_sha256": "d43a48ec63e94be9703699b5725bf301d8890c72f3b2038142a55b834837fb19",
+  "paragraphs_total": 690,
+  "quarantine": "EVAL ONLY: this source must not be added to any training manifest or register.",
+  "selection": {
+    "eval_continuations": "every 9th eligible remaining paragraph (>=40 words, has a sentence boundary with >=5-word prompt and >=10-word target); prompt is the first sentence, target the remainder",
+    "eval_texts": "every 17th paragraph in flattened chapter order (global index % 17 == 16)",
+    "scope": "numbered chapter-*.xhtml paragraphs only (prefatory letters excluded)"
+  },
+  "source_repo": "standardebooks/mary-shelley_frankenstein"
+}
