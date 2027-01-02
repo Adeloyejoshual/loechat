@@ -6,7 +6,11 @@ Independently evidenced small corpus: Jane Austen's *Pride and Prejudice*
 [`../acquire_pride_and_prejudice.py`](../acquire_pride_and_prejudice.py).
 This directory is the real-acquisition counterpart of the 20-document
 first-party *controls fixture* in [`../pinned_dataset/`](../pinned_dataset/),
-which remains a fixture and is not counted as training data.
+which remains a fixture and is not counted as training data. Corpus
+expansion lives in the [`huckleberry-finn/`](huckleberry-finn/README.md)
+subdirectory (Twain, separately pinned/reviewed), and the independent,
+eval-only Frankenstein set lives in
+[`../independent_evaluation/`](../independent_evaluation/README.md).
 
 | File | Purpose |
 | --- | --- |

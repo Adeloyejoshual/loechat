@@ -1,0 +1,105 @@
+{
+  "code_sha256": {
+    "loelm/v1/config.py": "a56424708288faa46ba27330ed23c8b63b57f86f0c95fafe5dce037e66a8a96d",
+    "loelm/v1/permission_register.py": "0265175eb7c350d6e2b05d681abbd107104c4b26753829372862d186a3a821fe",
+    "loelm/v1/prepare_dataset_v1.py": "07893f34664f209b5ec92e16b539fc5bb3189149ca65d6ebb490d90cbc14132a",
+    "loelm/v1/prepared_inputs.py": "00e761e468e4d885f9539ad5c52483f9600c005f948da16feecb0d44795e54f3",
+    "loelm/v1/reproducible_build.py": "45ca30ad705a4a5919832d53909d7a4b7da8f634175b1f2c236446d4c48e0323"
+  },
+  "environment": {
+    "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+    "python_version": "3.11.2"
+  },
+  "manifest_sha256": "bebfa97221bb73cc22eac73c1954f35dbab0743d5171ca8f9fbb648a4701c7d2",
+  "mismatches": [],
+  "permission_register_sha256": "8847174e5262a3c8fba1d4279756870a60d2dc56dc0ed726df50e3559bf6afb3",
+  "protected_checkpoints": {
+    "loelm-en-first.pt": {
+      "expected_sha256": "ba039bc64713a9b96a9afd3ed3217c5ec05bf254aee0a04bb16d0b080d5e0dff",
+      "ok": true,
+      "present": true,
+      "sha256": "ba039bc64713a9b96a9afd3ed3217c5ec05bf254aee0a04bb16d0b080d5e0dff"
+    },
+    "loelm-en-v2.pt": {
+      "expected_sha256": "ea85e22d33b581da2f4098c8e29a0066b5b3816d2fafe0bce180f8f6b9197b2d",
+      "ok": true,
+      "present": true,
+      "sha256": "ea85e22d33b581da2f4098c8e29a0066b5b3816d2fafe0bce180f8f6b9197b2d"
+    }
+  },
+  "schema_version": 1,
+  "seed": "loelm-v1",
+  "splits": {
+    "test": {
+      "bytes": 35321,
+      "document_ids": [
+        "standardebooks:huckleberry-finn:chapter-22",
+        "standardebooks:huckleberry-finn:chapter-26",
+        "standardebooks:huckleberry-finn:chapter-32"
+      ],
+      "document_ids_sha256": "3972c641ac02c71c8c8380bade027cd92f07b028b4403ef305fb5d652e51c595",
+      "documents": 94,
+      "sha256": "1e241972dcc5d72c804ec1839c1230c8601308e1e2d3b16ff357363a4ba7407c",
+      "source_documents": 3
+    },
+    "train": {
+      "bytes": 468728,
+      "document_ids": [
+        "standardebooks:huckleberry-finn:chapter-01",
+        "standardebooks:huckleberry-finn:chapter-02",
+        "standardebooks:huckleberry-finn:chapter-03",
+        "standardebooks:huckleberry-finn:chapter-04",
+        "standardebooks:huckleberry-finn:chapter-05",
+        "standardebooks:huckleberry-finn:chapter-06",
+        "standardebooks:huckleberry-finn:chapter-07",
+        "standardebooks:huckleberry-finn:chapter-08",
+        "standardebooks:huckleberry-finn:chapter-09",
+        "standardebooks:huckleberry-finn:chapter-10",
+        "standardebooks:huckleberry-finn:chapter-11",
+        "standardebooks:huckleberry-finn:chapter-12",
+        "standardebooks:huckleberry-finn:chapter-14",
+        "standardebooks:huckleberry-finn:chapter-15",
+        "standardebooks:huckleberry-finn:chapter-16",
+        "standardebooks:huckleberry-finn:chapter-17",
+        "standardebooks:huckleberry-finn:chapter-18",
+        "standardebooks:huckleberry-finn:chapter-19",
+        "standardebooks:huckleberry-finn:chapter-20",
+        "standardebooks:huckleberry-finn:chapter-21",
+        "standardebooks:huckleberry-finn:chapter-23",
+        "standardebooks:huckleberry-finn:chapter-24",
+        "standardebooks:huckleberry-finn:chapter-27",
+        "standardebooks:huckleberry-finn:chapter-28",
+        "standardebooks:huckleberry-finn:chapter-29",
+        "standardebooks:huckleberry-finn:chapter-30",
+        "standardebooks:huckleberry-finn:chapter-31",
+        "standardebooks:huckleberry-finn:chapter-33",
+        "standardebooks:huckleberry-finn:chapter-34",
+        "standardebooks:huckleberry-finn:chapter-35",
+        "standardebooks:huckleberry-finn:chapter-36",
+        "standardebooks:huckleberry-finn:chapter-37",
+        "standardebooks:huckleberry-finn:chapter-39",
+        "standardebooks:huckleberry-finn:chapter-40",
+        "standardebooks:huckleberry-finn:chapter-41",
+        "standardebooks:huckleberry-finn:chapter-42",
+        "standardebooks:huckleberry-finn:chapter-43"
+      ],
+      "document_ids_sha256": "eb8f542e5e6229dbd45243d6b1c354d16f1d16874d36f4e29cdf8a0ec75e304f",
+      "documents": 1147,
+      "sha256": "74372ee8c3798eda11195372dc9044e54f0bf9123d7dfd3d4b910d21afdf34a8",
+      "source_documents": 37
+    },
+    "validation": {
+      "bytes": 36382,
+      "document_ids": [
+        "standardebooks:huckleberry-finn:chapter-13",
+        "standardebooks:huckleberry-finn:chapter-25",
+        "standardebooks:huckleberry-finn:chapter-38"
+      ],
+      "document_ids_sha256": "58dc77dfaa8d715427195c4e829da4d024f05117b62951bd1e0274808a75b844",
+      "documents": 104,
+      "sha256": "46de7080c14c1f6e8c86d439ef1645a72a072a49aa5adb5a91fdc360970c2b8d",
+      "source_documents": 3
+    }
+  },
+  "verdict": "match"
+}

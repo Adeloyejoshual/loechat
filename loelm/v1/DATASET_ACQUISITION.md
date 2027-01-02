@@ -70,6 +70,18 @@ reviewer). Manifest + register are pinned and two clean rebuilds compare
 upstream evidence for one real source; it is still not a training decision,
 and the five catalog rows above remain unacquired and pending.
 
+**Expansion + independent evaluation (next milestone):** Twain's
+*Huckleberry Finn* (d. 1910; American vernacular adventure/satire — a
+different author, genre, register, and subject from Austen) was acquired
+the same way into `loelm/v1/acquired_dataset/huckleberry-finn/` (43
+chapters, `acquire_standard_ebooks.py`, own licence review/pins/rebuild).
+Separately, Shelley's *Frankenstein* (1831 text) was acquired **eval-only**
+into `loelm/v1/independent_evaluation/` (40 held-out texts + 53
+continuations, quarantined from training artifacts by CI) so evaluation
+sources are independent of the training corpus. Neither expansion nor the
+evaluation design is a training decision; the fixture remains controls-only
+and Pride and Prejudice alone was never proof of sufficient training data.
+
 ---
 
 ## 5. Storage & Google Colab GPU Estimates
