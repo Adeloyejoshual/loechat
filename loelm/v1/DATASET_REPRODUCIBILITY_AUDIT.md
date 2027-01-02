@@ -227,3 +227,22 @@ Still no training. Two additions, each with its own evidence/pins:
 - Pride and Prejudice remains an acquired, reproducible source — not proof
   of sufficient suitable training data. No tokenizer fitting, pretraining,
   SFT, or checkpoint changes.
+
+## Follow-up: Milestone 54 corpus quality audit
+
+Read-only audit (`audit_corpus_quality.py` → `CORPUS_QUALITY_AUDIT.md` /
+`corpus_quality_audit.json`, reproduced byte-for-byte in CI) over the two
+training sources. Headline measured results: 104 documents, 4,213 payload
+paragraphs, 231,531 words, 10,486 vocabulary types (documented tokenization);
+near-even word balance (52.5% Austen / 47.5% Twain) but only two
+19th-century novels; builder quality filters reject 19.1% (Austen) and
+38.0% (Twain) of payload paragraphs, mostly short dialogue; 33 exact
+duplicate extra occurrences (all ≤3-word dialogue, deduplicated in prepared
+splits) and 1 near-duplicate pair ≥0.8 Jaccard; split separation verified
+on fresh builds (leakage passed); Frankenstein eval overlap exact 0 and
+near-duplicate pairs ≥0.6 zero against training payloads. Weaknesses
+recorded include tiny test splits by chapter count, 37.8–43.3% hapax types,
+U+2060 word-joiners retained from extraction, merged blockquote letters
+(longest paragraph 2,476 words), dialect suitability, and the standing
+semantic-independence limit. No training, tokenizer fitting, frozen-eval
+or fixture changes, checkpoint changes, or corpus-record alterations.

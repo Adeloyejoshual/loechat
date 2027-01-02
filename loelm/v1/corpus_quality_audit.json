@@ -1,0 +1,848 @@
+{
+  "audit": "corpus-quality-milestone-54",
+  "combined": {
+    "documents": 104,
+    "exact_duplicates": {
+      "examples": [
+        {
+          "again": {
+            "file": "chapter-26.txt",
+            "paragraph_index": 26,
+            "source": "pride_and_prejudice"
+          },
+          "first": {
+            "file": "chapter-07.txt",
+            "paragraph_index": 33,
+            "source": "pride_and_prejudice"
+          },
+          "preview": "“Yours, etc.”",
+          "words": 2
+        },
+        {
+          "again": {
+            "file": "chapter-61.txt",
+            "paragraph_index": 8,
+            "source": "pride_and_prejudice"
+          },
+          "first": {
+            "file": "chapter-07.txt",
+            "paragraph_index": 33,
+            "source": "pride_and_prejudice"
+          },
+          "preview": "“Yours, etc.”",
+          "words": 2
+        },
+        {
+          "again": {
+            "file": "chapter-14.txt",
+            "paragraph_index": 51,
+            "source": "huckleberry_finn"
+          },
+          "first": {
+            "file": "chapter-14.txt",
+            "paragraph_index": 27,
+            "source": "huckleberry_finn"
+          },
+          "preview": "“No.”",
+          "words": 1
+        },
+        {
+          "again": {
+            "file": "chapter-14.txt",
+            "paragraph_index": 55,
+            "source": "huckleberry_finn"
+          },
+          "first": {
+            "file": "chapter-13.txt",
+            "paragraph_index": 36,
+            "source": "huckleberry_finn"
+          },
+          "preview": "“Yes.”",
+          "words": 1
+        },
+        {
+          "again": {
+            "file": "chapter-16.txt",
+            "paragraph_index": 10,
+            "source": "huckleberry_finn"
+          },
+          "first": {
+            "file": "chapter-13.txt",
+            "paragraph_index": 21,
+            "source": "huckleberry_finn"
+          },
+          "preview": "I says:",
+          "words": 2
+        },
+        {
+          "again": {
+            "file": "chapter-16.txt",
+            "paragraph_index": 44,
+            "source": "huckleberry_finn"
+          },
+          "first": {
+            "file": "chapter-08.txt",
+            "paragraph_index": 50,
+            "source": "huckleberry_finn"
+          },
+          "preview": "“Jim!”",
+          "words": 1
+        },
+        {
+          "again": {
+            "file": "chapter-16.txt",
+            "paragraph_index": 59,
+            "source": "huckleberry_finn"
+          },
+          "first": {
+            "file": "chapter-04.txt",
+            "paragraph_index": 12,
+            "source": "huckleberry_finn"
+          },
+          "preview": "He says:",
+          "words": 2
+        },
+        {
+          "again": {
+            "file": "chapter-17.txt",
+            "paragraph_index": 2,
+            "source": "huckleberry_finn"
+          },
+          "first": {
+            "file": "chapter-13.txt",
+            "paragraph_index": 21,
+            "source": "huckleberry_finn"
+          },
+          "preview": "I says:",
+          "words": 2
+        },
+        {
+          "again": {
+            "file": "chapter-18.txt",
+            "paragraph_index": 80,
+            "source": "huckleberry_finn"
+          },
+          "first": {
+            "file": "chapter-13.txt",
+            "paragraph_index": 21,
+            "source": "huckleberry_finn"
+          },
+          "preview": "I says:",
+          "words": 2
+        },
+        {
+          "again": {
+            "file": "chapter-19.txt",
+            "paragraph_index": 39,
+            "source": "huckleberry_finn"
+          },
+          "first": {
+            "file": "chapter-19.txt",
+            "paragraph_index": 20,
+            "source": "huckleberry_finn"
+          },
+          "preview": "“Alas!”",
+          "words": 1
+        }
+      ],
+      "extra_occurrences": 33,
+      "unique_paragraphs": 4180
+    },
+    "near_duplicates": {
+      "pairs_ge_0.6": 3,
+      "pairs_ge_0.8": 1,
+      "top_pairs": [
+        {
+          "a": {
+            "file": "chapter-29.txt",
+            "paragraph_index": 59,
+            "source": "huckleberry_finn"
+          },
+          "b": {
+            "file": "chapter-29.txt",
+            "paragraph_index": 62,
+            "source": "huckleberry_finn"
+          },
+          "jaccard": 0.875
+        },
+        {
+          "a": {
+            "file": "chapter-35.txt",
+            "paragraph_index": 2,
+            "source": "huckleberry_finn"
+          },
+          "b": {
+            "file": "chapter-35.txt",
+            "paragraph_index": 23,
+            "source": "huckleberry_finn"
+          },
+          "jaccard": 0.6667
+        },
+        {
+          "a": {
+            "file": "chapter-26.txt",
+            "paragraph_index": 72,
+            "source": "huckleberry_finn"
+          },
+          "b": {
+            "file": "chapter-26.txt",
+            "paragraph_index": 74,
+            "source": "huckleberry_finn"
+          },
+          "jaccard": 0.619
+        }
+      ]
+    },
+    "paragraphs": 4213,
+    "source_word_share": {
+      "huckleberry_finn": 0.4752,
+      "pride_and_prejudice": 0.5248
+    },
+    "vocabulary": {
+      "hapax_share_of_types": 0.3925,
+      "hapax_types": 4116,
+      "tokens": 233766,
+      "top20": [
+        {
+          "count": 9935,
+          "token": "and"
+        },
+        {
+          "count": 9122,
+          "token": "the"
+        },
+        {
+          "count": 7056,
+          "token": "to"
+        },
+        {
+          "count": 5342,
+          "token": "i"
+        },
+        {
+          "count": 5262,
+          "token": "of"
+        },
+        {
+          "count": 5092,
+          "token": "a"
+        },
+        {
+          "count": 3917,
+          "token": "was"
+        },
+        {
+          "count": 3853,
+          "token": "it"
+        },
+        {
+          "count": 3314,
+          "token": "in"
+        },
+        {
+          "count": 3014,
+          "token": "he"
+        },
+        {
+          "count": 2719,
+          "token": "you"
+        },
+        {
+          "count": 2666,
+          "token": "that"
+        },
+        {
+          "count": 2577,
+          "token": "her"
+        },
+        {
+          "count": 2210,
+          "token": "she"
+        },
+        {
+          "count": 2039,
+          "token": "but"
+        },
+        {
+          "count": 1893,
+          "token": "for"
+        },
+        {
+          "count": 1825,
+          "token": "his"
+        },
+        {
+          "count": 1729,
+          "token": "as"
+        },
+        {
+          "count": 1636,
+          "token": "had"
+        },
+        {
+          "count": 1601,
+          "token": "be"
+        }
+      ],
+      "types": 10486
+    },
+    "words_whitespace": 231531
+  },
+  "evaluation_overlap": {
+    "eval_items": 93,
+    "exact_overlap_paragraphs": 0,
+    "near_duplicate_pairs_ge_0.6": 0,
+    "near_duplicate_pairs_ge_0.8": 0,
+    "note": "String/token screens only; do not establish semantic/source independence (see EVALUATION_DESIGN.md).",
+    "top_near_pairs": []
+  },
+  "generated_by": "loelm/v1/audit_corpus_quality.py",
+  "methods": {
+    "exact_duplicates": "paragraphs equal after lowercase+whitespace collapse / builder normalization",
+    "near_duplicates": "word 5-gram shingles with df<=8 as candidates; exact token-set Jaccard; threshold 0.6 (0.8 highlighted)",
+    "percentiles": "nearest-rank",
+    "sentences": "heuristic split after [.!?] + optional closing quote before space+capital/quote; abbreviations make this approximate",
+    "vocabulary_tokens": "lowercase, U+2019 -> ', regex [a-z]+(?:'[a-z]+)?",
+    "words_whitespace": "plain str.split() count over payload paragraph text"
+  },
+  "scope_confirmations": {
+    "controls_fixture_modified": false,
+    "existing_corpus_records_modified": false,
+    "frozen_evaluation_modified": false,
+    "tokenizer_fitted": false,
+    "training_performed": false
+  },
+  "sources": {
+    "huckleberry_finn": {
+      "chars": 556302,
+      "documents": 43,
+      "genre": "first-person vernacular adventure/satire (American dialect narration)",
+      "key": "huckleberry_finn",
+      "label": "Huckleberry Finn — Mark Twain (1884/85)",
+      "longest_paragraphs": [
+        {
+          "file": "chapter-17.txt",
+          "paragraph_index": 58,
+          "words": 581
+        },
+        {
+          "file": "chapter-22.txt",
+          "paragraph_index": 13,
+          "words": 535
+        },
+        {
+          "file": "chapter-23.txt",
+          "paragraph_index": 21,
+          "words": 483
+        }
+      ],
+      "non_ascii_chars": 10535,
+      "paragraph_words": {
+        "count": 2170,
+        "max": 581,
+        "mean": 50.71,
+        "median": 24,
+        "min": 1,
+        "p90": 133,
+        "p99": 299
+      },
+      "paragraphs": 2170,
+      "prepared": {
+        "leakage_check": "passed",
+        "rejected_reasons": {
+          "excessive_word_repetition": 1,
+          "high_non_printable_ratio": 6,
+          "too_short_chars(10<80)": 12,
+          "too_short_chars(11<80)": 8,
+          "too_short_chars(12<80)": 6,
+          "too_short_chars(13<80)": 12,
+          "too_short_chars(14<80)": 14,
+          "too_short_chars(15<80)": 13,
+          "too_short_chars(16<80)": 10,
+          "too_short_chars(17<80)": 9,
+          "too_short_chars(18<80)": 9,
+          "too_short_chars(19<80)": 11,
+          "too_short_chars(20<80)": 10,
+          "too_short_chars(21<80)": 14,
+          "too_short_chars(22<80)": 14,
+          "too_short_chars(23<80)": 14,
+          "too_short_chars(24<80)": 13,
+          "too_short_chars(25<80)": 13,
+          "too_short_chars(26<80)": 13,
+          "too_short_chars(27<80)": 17,
+          "too_short_chars(28<80)": 16,
+          "too_short_chars(29<80)": 17,
+          "too_short_chars(30<80)": 11,
+          "too_short_chars(31<80)": 13,
+          "too_short_chars(32<80)": 14,
+          "too_short_chars(33<80)": 16,
+          "too_short_chars(34<80)": 5,
+          "too_short_chars(35<80)": 17,
+          "too_short_chars(36<80)": 9,
+          "too_short_chars(37<80)": 8,
+          "too_short_chars(38<80)": 17,
+          "too_short_chars(39<80)": 14,
+          "too_short_chars(40<80)": 10,
+          "too_short_chars(41<80)": 8,
+          "too_short_chars(42<80)": 16,
+          "too_short_chars(43<80)": 8,
+          "too_short_chars(44<80)": 14,
+          "too_short_chars(45<80)": 5,
+          "too_short_chars(46<80)": 12,
+          "too_short_chars(47<80)": 10,
+          "too_short_chars(48<80)": 11,
+          "too_short_chars(49<80)": 16,
+          "too_short_chars(50<80)": 9,
+          "too_short_chars(51<80)": 9,
+          "too_short_chars(52<80)": 13,
+          "too_short_chars(53<80)": 6,
+          "too_short_chars(54<80)": 9,
+          "too_short_chars(55<80)": 9,
+          "too_short_chars(56<80)": 4,
+          "too_short_chars(57<80)": 8,
+          "too_short_chars(58<80)": 8,
+          "too_short_chars(59<80)": 15,
+          "too_short_chars(5<80)": 3,
+          "too_short_chars(60<80)": 13,
+          "too_short_chars(61<80)": 14,
+          "too_short_chars(62<80)": 10,
+          "too_short_chars(63<80)": 16,
+          "too_short_chars(64<80)": 12,
+          "too_short_chars(65<80)": 6,
+          "too_short_chars(66<80)": 8,
+          "too_short_chars(67<80)": 5,
+          "too_short_chars(68<80)": 9,
+          "too_short_chars(69<80)": 9,
+          "too_short_chars(6<80)": 15,
+          "too_short_chars(70<80)": 8,
+          "too_short_chars(71<80)": 9,
+          "too_short_chars(72<80)": 9,
+          "too_short_chars(73<80)": 13,
+          "too_short_chars(74<80)": 8,
+          "too_short_chars(75<80)": 5,
+          "too_short_chars(76<80)": 7,
+          "too_short_chars(77<80)": 7,
+          "too_short_chars(78<80)": 9,
+          "too_short_chars(79<80)": 7,
+          "too_short_chars(7<80)": 15,
+          "too_short_chars(8<80)": 11,
+          "too_short_chars(9<80)": 9,
+          "too_short_words(13<15)": 3,
+          "too_short_words(14<15)": 9
+        },
+        "rejected_total": 825,
+        "splits": {
+          "test": {
+            "bytes": 35321,
+            "documents": 94,
+            "sha256": "1e241972dcc5d72c804ec1839c1230c8601308e1e2d3b16ff357363a4ba7407c",
+            "source_documents": 3
+          },
+          "train": {
+            "bytes": 468728,
+            "documents": 1147,
+            "sha256": "74372ee8c3798eda11195372dc9044e54f0bf9123d7dfd3d4b910d21afdf34a8",
+            "source_documents": 37
+          },
+          "validation": {
+            "bytes": 36382,
+            "documents": 104,
+            "sha256": "46de7080c14c1f6e8c86d439ef1645a72a072a49aa5adb5a91fdc360970c2b8d",
+            "source_documents": 3
+          }
+        }
+      },
+      "sentence_words_approx": {
+        "count": 6121,
+        "max": 267,
+        "mean": 18.24,
+        "median": 13,
+        "min": 1,
+        "p90": 39,
+        "p99": 88
+      },
+      "verification": {
+        "committed_rebuild_verdict": "match",
+        "dir": "loelm/v1/acquired_dataset/huckleberry-finn",
+        "evidence_sha256": {
+          "LICENSE.md": "d43a48ec63e94be9703699b5725bf301d8890c72f3b2038142a55b834837fb19",
+          "colophon.xhtml": "fb9193d02d9ac6e7754960c8ef0c87ee97251ebdd1cdace8f6582a5b93da391e"
+        },
+        "manifest_sha256_actual": "bebfa97221bb73cc22eac73c1954f35dbab0743d5171ca8f9fbb648a4701c7d2",
+        "manifest_sha256_pin": "bebfa97221bb73cc22eac73c1954f35dbab0743d5171ca8f9fbb648a4701c7d2",
+        "pin_regeneration_byte_identical": true,
+        "register_approved": 43,
+        "register_entries": 43,
+        "register_sha256_actual": "8847174e5262a3c8fba1d4279756870a60d2dc56dc0ed726df50e3559bf6afb3",
+        "register_sha256_pin": "8847174e5262a3c8fba1d4279756870a60d2dc56dc0ed726df50e3559bf6afb3",
+        "review_dates": [
+          "2027-01-01"
+        ],
+        "reviewers": [
+          "Adeloye Joshua Damilare"
+        ]
+      },
+      "vocabulary": {
+        "hapax_share_of_types": 0.4326,
+        "hapax_types": 2710,
+        "tokens": 111659,
+        "top20": [
+          {
+            "count": 6353,
+            "token": "and"
+          },
+          {
+            "count": 4787,
+            "token": "the"
+          },
+          {
+            "count": 3272,
+            "token": "i"
+          },
+          {
+            "count": 3145,
+            "token": "a"
+          },
+          {
+            "count": 2919,
+            "token": "to"
+          },
+          {
+            "count": 2319,
+            "token": "it"
+          },
+          {
+            "count": 2070,
+            "token": "was"
+          },
+          {
+            "count": 1677,
+            "token": "he"
+          },
+          {
+            "count": 1636,
+            "token": "of"
+          },
+          {
+            "count": 1434,
+            "token": "in"
+          },
+          {
+            "count": 1360,
+            "token": "you"
+          },
+          {
+            "count": 1076,
+            "token": "that"
+          },
+          {
+            "count": 1035,
+            "token": "but"
+          },
+          {
+            "count": 961,
+            "token": "so"
+          },
+          {
+            "count": 880,
+            "token": "on"
+          },
+          {
+            "count": 854,
+            "token": "all"
+          },
+          {
+            "count": 848,
+            "token": "we"
+          },
+          {
+            "count": 845,
+            "token": "for"
+          },
+          {
+            "count": 837,
+            "token": "up"
+          },
+          {
+            "count": 817,
+            "token": "out"
+          }
+        ],
+        "types": 6265
+      },
+      "word_joiner_chars": 984,
+      "words_whitespace": 110034
+    },
+    "pride_and_prejudice": {
+      "chars": 679632,
+      "documents": 61,
+      "genre": "third-person romance of manners (British, formal narration)",
+      "key": "pride_and_prejudice",
+      "label": "Pride and Prejudice — Jane Austen (1813)",
+      "longest_paragraphs": [
+        {
+          "file": "chapter-35.txt",
+          "paragraph_index": 4,
+          "words": 2476
+        },
+        {
+          "file": "chapter-52.txt",
+          "paragraph_index": 3,
+          "words": 1787
+        },
+        {
+          "file": "chapter-46.txt",
+          "paragraph_index": 4,
+          "words": 671
+        }
+      ],
+      "non_ascii_chars": 5294,
+      "paragraph_words": {
+        "count": 2043,
+        "max": 2476,
+        "mean": 59.47,
+        "median": 38,
+        "min": 1,
+        "p90": 126,
+        "p99": 293
+      },
+      "paragraphs": 2043,
+      "prepared": {
+        "leakage_check": "passed",
+        "rejected_reasons": {
+          "high_non_printable_ratio": 3,
+          "too_short_chars(10<80)": 3,
+          "too_short_chars(11<80)": 2,
+          "too_short_chars(12<80)": 3,
+          "too_short_chars(13<80)": 8,
+          "too_short_chars(14<80)": 4,
+          "too_short_chars(15<80)": 5,
+          "too_short_chars(16<80)": 6,
+          "too_short_chars(17<80)": 5,
+          "too_short_chars(18<80)": 4,
+          "too_short_chars(19<80)": 4,
+          "too_short_chars(20<80)": 5,
+          "too_short_chars(21<80)": 5,
+          "too_short_chars(22<80)": 2,
+          "too_short_chars(23<80)": 7,
+          "too_short_chars(24<80)": 6,
+          "too_short_chars(26<80)": 4,
+          "too_short_chars(27<80)": 6,
+          "too_short_chars(28<80)": 4,
+          "too_short_chars(29<80)": 3,
+          "too_short_chars(30<80)": 3,
+          "too_short_chars(31<80)": 6,
+          "too_short_chars(33<80)": 3,
+          "too_short_chars(34<80)": 2,
+          "too_short_chars(35<80)": 2,
+          "too_short_chars(36<80)": 6,
+          "too_short_chars(37<80)": 6,
+          "too_short_chars(38<80)": 11,
+          "too_short_chars(39<80)": 8,
+          "too_short_chars(40<80)": 1,
+          "too_short_chars(41<80)": 8,
+          "too_short_chars(42<80)": 6,
+          "too_short_chars(43<80)": 5,
+          "too_short_chars(44<80)": 5,
+          "too_short_chars(45<80)": 4,
+          "too_short_chars(46<80)": 6,
+          "too_short_chars(47<80)": 6,
+          "too_short_chars(48<80)": 7,
+          "too_short_chars(49<80)": 4,
+          "too_short_chars(50<80)": 3,
+          "too_short_chars(51<80)": 5,
+          "too_short_chars(52<80)": 6,
+          "too_short_chars(53<80)": 3,
+          "too_short_chars(54<80)": 9,
+          "too_short_chars(55<80)": 9,
+          "too_short_chars(56<80)": 4,
+          "too_short_chars(57<80)": 3,
+          "too_short_chars(58<80)": 3,
+          "too_short_chars(59<80)": 7,
+          "too_short_chars(60<80)": 8,
+          "too_short_chars(61<80)": 8,
+          "too_short_chars(62<80)": 2,
+          "too_short_chars(63<80)": 9,
+          "too_short_chars(64<80)": 5,
+          "too_short_chars(65<80)": 3,
+          "too_short_chars(66<80)": 7,
+          "too_short_chars(67<80)": 11,
+          "too_short_chars(68<80)": 6,
+          "too_short_chars(69<80)": 11,
+          "too_short_chars(70<80)": 7,
+          "too_short_chars(71<80)": 6,
+          "too_short_chars(72<80)": 5,
+          "too_short_chars(73<80)": 6,
+          "too_short_chars(74<80)": 5,
+          "too_short_chars(75<80)": 5,
+          "too_short_chars(76<80)": 5,
+          "too_short_chars(77<80)": 8,
+          "too_short_chars(78<80)": 8,
+          "too_short_chars(79<80)": 9,
+          "too_short_chars(9<80)": 2,
+          "too_short_words(11<15)": 1,
+          "too_short_words(12<15)": 1,
+          "too_short_words(13<15)": 2,
+          "too_short_words(14<15)": 11
+        },
+        "rejected_total": 391,
+        "splits": {
+          "test": {
+            "bytes": 12553,
+            "documents": 22,
+            "sha256": "28eb0ea6e31649f84f2398f4e79bdd9337292e15ccd2f216a4a37790c4a30fcf",
+            "source_documents": 1
+          },
+          "train": {
+            "bytes": 595366,
+            "documents": 1443,
+            "sha256": "130a11926b07da06415092b8a31398eac42c4846b0ba08335b0a0b9b153b4d9c",
+            "source_documents": 54
+          },
+          "validation": {
+            "bytes": 64384,
+            "documents": 187,
+            "sha256": "20864672318a4e60bb3db174b152eb4baa277b9c13aafcc6873de3162eeb1586",
+            "source_documents": 6
+          }
+        }
+      },
+      "sentence_words_approx": {
+        "count": 6912,
+        "max": 118,
+        "mean": 17.67,
+        "median": 14,
+        "min": 1,
+        "p90": 37,
+        "p99": 67
+      },
+      "verification": {
+        "committed_rebuild_verdict": "match",
+        "dir": "loelm/v1/acquired_dataset",
+        "evidence_sha256": {
+          "LICENSE.md": "d43a48ec63e94be9703699b5725bf301d8890c72f3b2038142a55b834837fb19",
+          "colophon.xhtml": "a12aab7a502e6b6b4b3758864625e0840274e435aeb02e5b5d6f1513b15fb474",
+          "production-notes.md": "4e39dbeff62c9cbcbc4184652c5e935924a2e7070c29f0a3c0a8b37172b9c661"
+        },
+        "manifest_sha256_actual": "bd3008e9ccf66a0f921d4c57ac9bc1e71c70b5d7ba98ab1b71a6281117e401e0",
+        "manifest_sha256_pin": "bd3008e9ccf66a0f921d4c57ac9bc1e71c70b5d7ba98ab1b71a6281117e401e0",
+        "pin_regeneration_byte_identical": true,
+        "register_approved": 61,
+        "register_entries": 61,
+        "register_sha256_actual": "e452c0bd1c3933e9cd03fdbdd30683fb5cbab17955ea9a982f4ac28bd407524e",
+        "register_sha256_pin": "e452c0bd1c3933e9cd03fdbdd30683fb5cbab17955ea9a982f4ac28bd407524e",
+        "review_dates": [
+          "2027-01-01"
+        ],
+        "reviewers": [
+          "Adeloye Joshua Damilare"
+        ]
+      },
+      "vocabulary": {
+        "hapax_share_of_types": 0.378,
+        "hapax_types": 2399,
+        "tokens": 122107,
+        "top20": [
+          {
+            "count": 4335,
+            "token": "the"
+          },
+          {
+            "count": 4137,
+            "token": "to"
+          },
+          {
+            "count": 3626,
+            "token": "of"
+          },
+          {
+            "count": 3582,
+            "token": "and"
+          },
+          {
+            "count": 2224,
+            "token": "her"
+          },
+          {
+            "count": 2070,
+            "token": "i"
+          },
+          {
+            "count": 1947,
+            "token": "a"
+          },
+          {
+            "count": 1880,
+            "token": "in"
+          },
+          {
+            "count": 1847,
+            "token": "was"
+          },
+          {
+            "count": 1709,
+            "token": "she"
+          },
+          {
+            "count": 1590,
+            "token": "that"
+          },
+          {
+            "count": 1534,
+            "token": "it"
+          },
+          {
+            "count": 1429,
+            "token": "not"
+          },
+          {
+            "count": 1359,
+            "token": "you"
+          },
+          {
+            "count": 1337,
+            "token": "he"
+          },
+          {
+            "count": 1271,
+            "token": "his"
+          },
+          {
+            "count": 1236,
+            "token": "be"
+          },
+          {
+            "count": 1187,
+            "token": "as"
+          },
+          {
+            "count": 1175,
+            "token": "had"
+          },
+          {
+            "count": 1052,
+            "token": "with"
+          }
+        ],
+        "types": 6346
+      },
+      "word_joiner_chars": 520,
+      "words_whitespace": 121497
+    }
+  },
+  "weaknesses_and_recommendations": [
+    "Only two authors/works (Jane Austen (1813) vs Mark Twain (1884/85)); 19th-century fiction only — no non-fiction, news, spoken, instructional, modern, or conversational text, and no SFT data.",
+    "Prepared test splits are tiny by documents (Pride and Prejudice test=1 chapter(s), Huckleberry Finn test=3 chapters) — split metrics will have high variance.",
+    "Pride and Prejudice — Jane Austen (1813): builder quality filters reject 391 paragraph instances (19.1% of payload paragraphs, mostly short dialogue) — prepared-text counts, not payload counts, are the training-relevant figures.",
+    "Pride and Prejudice — Jane Austen (1813): vocabulary hapax share 0.378 of types occur once; long-tail proper nouns/spellings dominate the tail — expect high OOV pressure at small vocab sizes.",
+    "Pride and Prejudice — Jane Austen (1813): longest paragraph is 2476 words (chapter-35.txt#4) — consistent with a blockquote letter whose nested <p> elements the extractor concatenated into one paragraph. Payloads are pinned and must not be silently rewritten; review the extraction rule for nested blockquotes before any future corpus version.",
+    "Pride and Prejudice — Jane Austen (1813): 520 U+2060 word-joiner characters from the edition extraction remain in payloads (some paragraphs fail the builder's printable-ratio filter). Decide an explicit normalization rule before any future corpus use; do not silently rewrite pinned payloads.",
+    "Huckleberry Finn — Mark Twain (1884/85): builder quality filters reject 825 paragraph instances (38.0% of payload paragraphs, mostly short dialogue) — prepared-text counts, not payload counts, are the training-relevant figures.",
+    "Huckleberry Finn — Mark Twain (1884/85): vocabulary hapax share 0.4326 of types occur once; long-tail proper nouns/spellings dominate the tail — expect high OOV pressure at small vocab sizes.",
+    "Huckleberry Finn — Mark Twain (1884/85): 984 U+2060 word-joiner characters from the edition extraction remain in payloads (some paragraphs fail the builder's printable-ratio filter). Decide an explicit normalization rule before any future corpus use; do not silently rewrite pinned payloads.",
+    "33 extra exact-duplicate paragraph occurrences exist at payload level, all in very short dialogue/sign-off paragraphs (see examples); the builder deduplicates globally, so prepared splits carry none across splits (verified), but payload-level counts overstate unique content.",
+    "3 near-duplicate pair(s) at Jaccard>=0.6 (screened, not proof of semantic duplication); highest pairs are short repeated dialogue within one chapter of Huckleberry Finn.",
+    "Evaluation independence rests on a single held-out author/period (Frankenstein); string/token overlap screens cannot prove semantic/source independence — human/source-level review still required.",
+    "Genre imbalance is structural: two novels, both 19th-century prose; recommend further sources (non-fiction, modern simple English, dialogue) with their own evidence/review/pins before any training decision."
+  ]
+}
