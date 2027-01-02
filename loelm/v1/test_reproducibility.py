@@ -27,7 +27,18 @@ if str(ROOT) not in sys.path:
 
 from v1.config import PROTECTED_CHECKPOINTS, PROTECTED_CHECKPOINT_SHA256
 from v1.permission_register import REGISTER_FIELDS, load_permission_register, parse_permission_register
-from v1.prepare_dataset_v1 import assign_split, build_dataset, document_ids_digest
+from v1.normalization_policy import joiner_context_counts, normalize_word_joiners
+from v1.prepare_dataset_v1 import (
+    PREPARATION_VARIANT_MERGE_ADJACENT,
+    assign_split,
+    build_dataset,
+    document_ids_digest,
+    is_low_quality_document,
+    normalize_for_hash,
+    sha256_text,
+)
+from v1.prepared_inputs import verified_splits
+from v1 import run_preparation_experiment_55b as exp55
 from v1.prepare_sft_dataset_v1 import build_sft_dataset, record_content_sha256
 from v1 import acquire_pride_and_prejudice as acq
 from v1 import acquire_standard_ebooks as gacq
@@ -1488,6 +1499,234 @@ class DataQuality55AAnalysisTests(unittest.TestCase):
         self.assertEqual(filt["huckleberry_finn"]["variant_b_merge_adjacent"]["paragraphs_recovered"], 2166)
         self.assertFalse(report["scope_confirmations"]["pipeline_changed"])
         self.assertFalse(report["scope_confirmations"]["tokenizer_fitted"])
+
+
+class NormalizationPolicy55BTests(unittest.TestCase):
+    """Milestone 55B R1 DEFERRED: policy u2060-context-aware-v1 is designed
+    and pinned by tests, but wired into nothing. These tests prove the rule,
+    including preservation of the 12 intra-word cases, on synthetic text
+    and on the committed payloads (read-only)."""
+
+    def test_removes_dash_adjacent_and_preserves_intra_word(self):
+        self.assertEqual(normalize_word_joiners("sister\u2060—Elizabeth"), "sister—Elizabeth")
+        self.assertEqual(normalize_word_joiners("⸺\u2060shire"), "⸺\u2060shire")
+        self.assertEqual(normalize_word_joiners("route\u206066"), "route\u206066")
+
+    def test_removes_before_space_punctuation_and_end_of_text(self):
+        self.assertEqual(normalize_word_joiners("word\u2060 next"), "word next")
+        self.assertEqual(normalize_word_joiners("word\u2060.next"), "word.next")
+        self.assertEqual(normalize_word_joiners("end\u2060"), "end")
+
+    def test_idempotent_and_untouched_without_joiners(self):
+        text = "plain text without joiners — dash ⸺shire"
+        self.assertEqual(normalize_word_joiners(text), text)
+        once = normalize_word_joiners("a\u2060—b ⸺\u2060shire c\u2060")
+        self.assertEqual(normalize_word_joiners(once), once)
+
+    def test_context_counts(self):
+        counts = joiner_context_counts("a\u2060—b ⸺\u2060shire c\u2060 d\u2060e")
+        self.assertEqual(counts, {"total": 4, "removed": 2, "preserved_intra_word": 2})
+
+    def test_committed_payload_inventory_matches_policy_design(self):
+        expected = {
+            "acquired_dataset/payloads": {"total": 520, "removed": 508, "preserved_intra_word": 12},
+            "acquired_dataset/huckleberry-finn/payloads": {"total": 984, "removed": 984,
+                                                           "preserved_intra_word": 0},
+        }
+        for rel, want in expected.items():
+            totals = {"total": 0, "removed": 0, "preserved_intra_word": 0}
+            for path in sorted((ROOT / "v1" / rel).glob("*.txt")):
+                got = joiner_context_counts(path.read_text(encoding="utf-8"))
+                for key in totals:
+                    totals[key] += got[key]
+            self.assertEqual(totals, want, rel)
+
+
+class MergeAdjacentExperiment55BTests(CorpusFixture):
+    """Milestone 55B R3: merge-adjacent grouping is opt-in, default-OFF,
+    thresholds unchanged, file-local, fully traceable, and its reports are
+    rejected by the prepared-inputs trust boundary."""
+
+    LONG = ("The morning light came slowly over the hills while the whole "
+            "village prepared for market day with baskets of bread and "
+            "flowers and news from distant towns beyond the river.")
+    LONG2 = ("By evening the square had emptied and the lanterns were lit "
+             "along the narrow street while families returned home through "
+             "the cool air carrying parcels wrapped in brown paper.")
+
+    def _two_file_inputs(self):
+        rows, entries = [], []
+        for file_name, doc_id, paras in (
+                ("doc-a.txt", "doc-a", [self.LONG, "“Good morning!” she said.",
+                                        "“And to you,” he replied warmly.", self.LONG2, "Bye now."]),
+                ("doc-b.txt", "doc-b", ["“Wait for me!”", self.LONG2])):
+            row, entry = self.add_document(file_name, doc_id, paras)
+            rows.append(row)
+            entries.append(entry)
+        return rows, entries
+
+    def test_default_path_unchanged_no_sidecar_no_variant_keys(self):
+        rows, entries = self._two_file_inputs()
+        out_default, report_default = self.build("out-default", rows, entries)
+        out_explicit, report_explicit = self.build("out-explicit", rows, entries,
+                                                   merge_adjacent=False)
+        def _strip_paths(report):
+            report = json.loads(json.dumps(report))
+            for stat in report["splits"].values():
+                stat.pop("path", None)
+            return report
+        self.assertEqual(_strip_paths(report_default), _strip_paths(report_explicit))
+        for split in ("train", "validation", "test"):
+            self.assertEqual((out_default / f"{split}.txt").read_bytes(),
+                             (out_explicit / f"{split}.txt").read_bytes())
+        self.assertFalse((out_default / "merge_adjacent_provenance.json").exists())
+        self.assertEqual(report_default["pipeline"], "LoeLM-V1-dataset")
+        self.assertNotIn("preparation_variant", report_default)
+        self.assertNotIn("merge_adjacent_experiment", report_default)
+
+    def test_merge_recovers_short_dialogue_in_context_and_drops_tail(self):
+        rows, entries = self._two_file_inputs()
+        _out, report = self.build("out-merge", rows, entries, merge_adjacent=True)
+        stats = report["merge_adjacent_experiment"]
+        # doc-a: [LONG] alone, [short, short, LONG2] recovered group, [Bye now.] tail.
+        # doc-b: [short, LONG] recovered group.
+        self.assertEqual(stats["groups_emitted"], 3)
+        self.assertEqual(stats["groups_single_paragraph"], 1)
+        self.assertEqual(stats["groups_multi_paragraph"], 2)
+        self.assertEqual(stats["paragraphs_in_emitted_groups"], 6)
+        self.assertEqual(stats["paragraphs_recovered_below_filter"], 3)
+        self.assertEqual(stats["paragraphs_recovered_starting_with_quote"], 3)
+        self.assertEqual(stats["paragraphs_dropped_tail"], 1)
+        self.assertEqual(report["preparation_variant"], PREPARATION_VARIANT_MERGE_ADJACENT)
+        self.assertEqual(report["pipeline"], "LoeLM-V1-dataset-merge-adjacent-experiment")
+
+    def test_never_merges_across_files(self):
+        rows, entries = [], []
+        row, entry = self.add_document("doc-a.txt", "doc-a",
+                                       [self.LONG, "“Hold on,” she called out."])
+        rows.append(row); entries.append(entry)
+        row, entry = self.add_document("doc-b.txt", "doc-b",
+                                       ["“Wait for me!”", self.LONG2])
+        rows.append(row); entries.append(entry)
+        out, report = self.build("out-merge", rows, entries, merge_adjacent=True)
+        provenance = json.loads((out / "merge_adjacent_provenance.json").read_text(encoding="utf-8"))
+        records = provenance["records"]
+        self.assertEqual(provenance["preparation_variant"], PREPARATION_VARIANT_MERGE_ADJACENT)
+        # doc-a tail short dropped (not carried into doc-b); doc-b group local.
+        self.assertEqual(report["merge_adjacent_experiment"]["paragraphs_dropped_tail"], 1)
+        doc_b = [r for r in records if r["source_doc_id"] == "doc-b"]
+        self.assertEqual(len(doc_b), 1)
+        self.assertEqual((doc_b[0]["paragraph_start"], doc_b[0]["paragraph_end"]), (0, 1))
+        self.assertEqual(doc_b[0]["paragraph_count"], 2)
+        self.assertEqual(doc_b[0]["recovered_paragraphs"], 1)
+
+    def test_thresholds_unchanged_tail_never_passes(self):
+        # Joined tail stays below BOTH length thresholds (24 chars / 4 words):
+        # grouping must not relax the filter to let it through.
+        rows, entries = [], []
+        row, entry = self.add_document("doc-a.txt", "doc-a",
+                                       [self.LONG, "Too short one.", "And two."])
+        rows.append(row); entries.append(entry)
+        _out, report = self.build("out-merge", rows, entries, merge_adjacent=True)
+        stats = report["merge_adjacent_experiment"]
+        self.assertEqual(stats["groups_emitted"], 1)
+        self.assertEqual(stats["paragraphs_dropped_tail"], 2)
+        self.assertEqual(stats["paragraphs_recovered_below_filter"], 0)
+
+    def test_provenance_traceability_and_paragraph_accounting(self):
+        rows, entries = self._two_file_inputs()
+        out, report = self.build("out-merge", rows, entries, merge_adjacent=True)
+        records = json.loads((out / "merge_adjacent_provenance.json").read_text(encoding="utf-8"))["records"]
+        stats = report["merge_adjacent_experiment"]
+        total_blocks = 5 + 2
+        accounted = (stats["paragraphs_in_emitted_groups"]
+                     + stats["paragraphs_in_duplicate_rejected_groups"]
+                     + stats["paragraphs_dropped_tail"])
+        self.assertEqual(accounted, total_blocks)
+        self.assertEqual(sum(r["paragraph_count"] for r in records),
+                         stats["paragraphs_in_emitted_groups"])
+        payload_blocks = {
+            "doc-a": [self.LONG, "“Good morning!” she said.", "“And to you,” he replied warmly.",
+                      self.LONG2, "Bye now."],
+            "doc-b": ["“Wait for me!”", self.LONG2],
+        }
+        for rec in records:
+            joined = "\n\n".join(payload_blocks[rec["source_doc_id"]]
+                                 [rec["paragraph_start"]:rec["paragraph_end"] + 1])
+            self.assertIsNone(is_low_quality_document(joined))
+            self.assertEqual(rec["words"], len(joined.split()))
+            self.assertEqual(rec["group_normalized_sha256"],
+                             sha256_text(normalize_for_hash(joined)))
+            self.assertIn(rec["split"], ("train", "validation", "test"))
+
+    def test_split_assignment_identical_to_standard(self):
+        # Note: the set of *contributing* documents per split can differ
+        # legitimately (dedup granularity changes with grouping); what must
+        # not differ is the per-document split assignment itself, and no
+        # document may contribute to two splits in either variant.
+        rows, entries = self._two_file_inputs()
+        _o1, report_std = self.build("out-std", rows, entries)
+        _o2, report_mrg = self.build("out-mrg", rows, entries, merge_adjacent=True)
+        for report in (report_std, report_mrg):
+            seen: dict[str, str] = {}
+            for split in ("train", "validation", "test"):
+                for doc_id in report["splits"][split]["document_ids"]:
+                    self.assertNotIn(doc_id, seen)
+                    seen[doc_id] = split
+                    self.assertEqual(split, assign_split(doc_id))
+
+    def test_duplicate_group_rejected_and_counted(self):
+        rows, entries = [], []
+        for doc_id in ("doc-a", "doc-b"):
+            row, entry = self.add_document(f"{doc_id}.txt", doc_id, [self.LONG])
+            rows.append(row); entries.append(entry)
+        _out, report = self.build("out-merge", rows, entries, merge_adjacent=True)
+        stats = report["merge_adjacent_experiment"]
+        self.assertEqual(stats["groups_emitted"], 1)
+        self.assertEqual(stats["groups_rejected_duplicate"], 1)
+        self.assertEqual(stats["paragraphs_in_duplicate_rejected_groups"], 1)
+        self.assertEqual(report["rejected_reasons"].get("duplicate_document"), 1)
+
+    def test_experiment_report_rejected_by_trust_boundary_default_accepted(self):
+        rows, entries = self.four_split_corpus()
+        out_std, _rep = self.build("out-std", rows, entries)
+        pin = sha256_hex((out_std / "dataset_report.json").read_bytes())
+        splits = verified_splits({"train": out_std / "train.txt",
+                                  "validation": out_std / "validation.txt"}, pin)
+        self.assertTrue(splits["train"] and splits["validation"])
+        out_mrg, _rep2 = self.build("out-mrg", rows, entries, merge_adjacent=True)
+        pin_mrg = sha256_hex((out_mrg / "dataset_report.json").read_bytes())
+        with self.assertRaises(ValueError):
+            verified_splits({"train": out_mrg / "train.txt",
+                             "validation": out_mrg / "validation.txt"}, pin_mrg)
+
+    def test_committed_experiment_matches_headline_figures(self):
+        report = json.loads((ROOT / "v1" / "preparation_experiment_55b.json").read_text(encoding="utf-8"))
+        pp = report["sources"]["pride_and_prejudice"]
+        hu = report["sources"]["huckleberry_finn"]
+        self.assertTrue(pp["standard_matches_committed_rebuild"])
+        self.assertTrue(hu["standard_matches_committed_rebuild"])
+        self.assertTrue(pp["merge_paragraph_accounting"]["reconciles"])
+        self.assertTrue(hu["merge_paragraph_accounting"]["reconciles"])
+        self.assertEqual(pp["merge_adjacent"]["grouping"]["groups_emitted"], 1721)
+        self.assertEqual(hu["merge_adjacent"]["grouping"]["groups_emitted"], 1531)
+        self.assertEqual(pp["merge_adjacent"]["grouping"]["paragraphs_dropped_tail"], 3)
+        self.assertEqual(hu["merge_adjacent"]["grouping"]["paragraphs_dropped_tail"], 4)
+        self.assertEqual(report["combined"]["paragraphs_recovered_below_filter"], 1209)
+        self.assertEqual(hu["standard"]["leakage_recount"]["cross_split_hash_overlap"], 0)
+        self.assertEqual(hu["merge_adjacent"]["leakage_recount"]
+                         ["source_documents_in_multiple_splits"], 0)
+        self.assertFalse(report["scope_confirmations"]["canonical_preparation_replaced"])
+        self.assertFalse(report["scope_confirmations"]["experiment_is_default"])
+        self.assertFalse(report["scope_confirmations"]["thresholds_changed"])
+
+    def test_experiment_regenerates_byte_identical(self):
+        regenerated = exp55.run_experiment(ROOT.parent)
+        committed_json = (ROOT / "v1" / "preparation_experiment_55b.json").read_text(encoding="utf-8")
+        self.assertEqual(json.dumps(regenerated, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+                         committed_json)
+        committed_md = (ROOT / "v1" / "PREPARATION_EXPERIMENT_55B.md").read_text(encoding="utf-8")
+        self.assertEqual(exp55.render_markdown(regenerated), committed_md)
 
 
 class ProtectedCheckpointTests(unittest.TestCase):

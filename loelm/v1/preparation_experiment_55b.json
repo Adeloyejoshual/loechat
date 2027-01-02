@@ -1,0 +1,233 @@
+{
+  "combined": {
+    "merge_adjacent_length_distribution": {
+      "max_words": 2476,
+      "mean_words": 71.18,
+      "median_words": 47.0,
+      "p90_words": 149,
+      "records": 3252
+    },
+    "merge_adjacent_records": 3252,
+    "paragraphs_dropped_tail": 7,
+    "paragraphs_recovered_below_filter": 1209,
+    "paragraphs_recovered_starting_with_quote": 1006,
+    "payload_paragraphs": 4213,
+    "standard_length_distribution": {
+      "max_words": 2476,
+      "mean_words": 73.84,
+      "median_words": 50.0,
+      "p90_words": 153,
+      "records": 2997
+    },
+    "standard_records": 2997,
+    "words_in_recovered_paragraphs": 10186
+  },
+  "experiment": "milestone-55b-r3-merge-adjacent-preparation",
+  "scope_confirmations": {
+    "canonical_preparation_replaced": false,
+    "corpus_records_modified": false,
+    "experiment_is_default": false,
+    "thresholds_changed": false,
+    "tokenizer_fitted": false,
+    "training_performed": false
+  },
+  "sources": {
+    "huckleberry_finn": {
+      "builder_leakage_checks": {
+        "merge_adjacent": "passed",
+        "standard": "passed"
+      },
+      "label": "Huckleberry Finn — Mark Twain (1884/85)",
+      "merge_adjacent": {
+        "grouping": {
+          "groups_emitted": 1531,
+          "groups_multi_paragraph": 482,
+          "groups_rejected_duplicate": 0,
+          "groups_single_paragraph": 1049,
+          "paragraphs_dropped_tail": 4,
+          "paragraphs_in_duplicate_rejected_groups": 0,
+          "paragraphs_in_emitted_groups": 2166,
+          "paragraphs_recovered_below_filter": 821,
+          "paragraphs_recovered_starting_with_quote": 680,
+          "words_dropped_tail": 21,
+          "words_in_duplicate_rejected_groups": 0,
+          "words_in_recovered_paragraphs": 6662
+        },
+        "leakage_recount": {
+          "duplicate_group_hashes_within_output": 0,
+          "source_documents_in_multiple_splits": 0
+        },
+        "length_distribution": {
+          "max_words": 581,
+          "mean_words": 71.86,
+          "median_words": 46.0,
+          "p90_words": 159,
+          "records": 1531
+        },
+        "provenance_records": 1531,
+        "records_by_split": {
+          "test": 112,
+          "train": 1302,
+          "validation": 117
+        },
+        "source_documents_by_split": {
+          "test": 3,
+          "train": 37,
+          "validation": 3
+        },
+        "total_records": 1531,
+        "total_words": 110013,
+        "words_by_split": {
+          "test": 7164,
+          "train": 95532,
+          "validation": 7317
+        }
+      },
+      "merge_paragraph_accounting": {
+        "accounted_paragraphs": 2170,
+        "payload_paragraphs": 2170,
+        "reconciles": true
+      },
+      "payload": {
+        "files": 43,
+        "paragraphs": 2170,
+        "paragraphs_rejected_by_filter_alone": 825,
+        "rejected_starting_with_quote": 681,
+        "words": 110034
+      },
+      "source": "huckleberry_finn",
+      "standard": {
+        "duplicate_rejections": 0,
+        "leakage_recount": {
+          "cross_split_hash_overlap": 0,
+          "duplicate_records_within_output": 0,
+          "unique_normalized_records": 1345
+        },
+        "length_distribution": {
+          "max_words": 581,
+          "mean_words": 76.84,
+          "median_words": 54.0,
+          "p90_words": 169,
+          "records": 1345
+        },
+        "records_by_split": {
+          "test": 94,
+          "train": 1147,
+          "validation": 104
+        },
+        "source_documents_by_split": {
+          "test": 3,
+          "train": 37,
+          "validation": 3
+        },
+        "total_records": 1345,
+        "total_words": 103351,
+        "words_by_split": {
+          "test": 6633,
+          "train": 89893,
+          "validation": 6825
+        }
+      },
+      "standard_matches_committed_rebuild": true
+    },
+    "pride_and_prejudice": {
+      "builder_leakage_checks": {
+        "merge_adjacent": "passed",
+        "standard": "passed"
+      },
+      "label": "Pride and Prejudice — Jane Austen (1813)",
+      "merge_adjacent": {
+        "grouping": {
+          "groups_emitted": 1721,
+          "groups_multi_paragraph": 286,
+          "groups_rejected_duplicate": 0,
+          "groups_single_paragraph": 1435,
+          "paragraphs_dropped_tail": 3,
+          "paragraphs_in_duplicate_rejected_groups": 0,
+          "paragraphs_in_emitted_groups": 2040,
+          "paragraphs_recovered_below_filter": 388,
+          "paragraphs_recovered_starting_with_quote": 326,
+          "words_dropped_tail": 19,
+          "words_in_duplicate_rejected_groups": 0,
+          "words_in_recovered_paragraphs": 3524
+        },
+        "leakage_recount": {
+          "duplicate_group_hashes_within_output": 0,
+          "source_documents_in_multiple_splits": 0
+        },
+        "length_distribution": {
+          "max_words": 2476,
+          "mean_words": 70.59,
+          "median_words": 47.0,
+          "p90_words": 140,
+          "records": 1721
+        },
+        "provenance_records": 1721,
+        "records_by_split": {
+          "test": 22,
+          "train": 1505,
+          "validation": 194
+        },
+        "source_documents_by_split": {
+          "test": 1,
+          "train": 54,
+          "validation": 6
+        },
+        "total_records": 1721,
+        "total_words": 121478,
+        "words_by_split": {
+          "test": 2200,
+          "train": 107606,
+          "validation": 11672
+        }
+      },
+      "merge_paragraph_accounting": {
+        "accounted_paragraphs": 2043,
+        "payload_paragraphs": 2043,
+        "reconciles": true
+      },
+      "payload": {
+        "files": 61,
+        "paragraphs": 2043,
+        "paragraphs_rejected_by_filter_alone": 391,
+        "rejected_starting_with_quote": 328,
+        "words": 121497
+      },
+      "source": "pride_and_prejudice",
+      "standard": {
+        "duplicate_rejections": 0,
+        "leakage_recount": {
+          "cross_split_hash_overlap": 0,
+          "duplicate_records_within_output": 0,
+          "unique_normalized_records": 1652
+        },
+        "length_distribution": {
+          "max_words": 2476,
+          "mean_words": 71.4,
+          "median_words": 48.0,
+          "p90_words": 142,
+          "records": 1652
+        },
+        "records_by_split": {
+          "test": 22,
+          "train": 1443,
+          "validation": 187
+        },
+        "source_documents_by_split": {
+          "test": 1,
+          "train": 54,
+          "validation": 6
+        },
+        "total_records": 1652,
+        "total_words": 117954,
+        "words_by_split": {
+          "test": 2198,
+          "train": 104525,
+          "validation": 11231
+        }
+      },
+      "standard_matches_committed_rebuild": true
+    }
+  },
+  "variant": "merge_adjacent_v1"
+}
