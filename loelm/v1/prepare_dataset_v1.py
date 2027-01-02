@@ -10,6 +10,11 @@ Features:
   ratio, minimum length, excessive repetition).
 - Deduplicates documents by normalized SHA-256 hash.
 - Performs deterministic document-level train / validation / test splitting.
+- Optional, default-off EXPERIMENT (Milestone 55B R3): merge-adjacent
+  paragraph grouping within each source file under the unchanged quality
+  thresholds, with per-group provenance. Experimental reports use a
+  distinct pipeline name and are rejected by the prepared-inputs trust
+  boundary; the standard preparation path is unchanged.
 - Verifies zero document-hash or normalized-text overlap across splits.
 - Tracks per-source document counts, word counts, byte counts, and optional
   tokenizer token counts.
@@ -43,6 +48,14 @@ from v1.config import is_excluded_source
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+
+# Preparation variants. The standard variant is the only canonical one;
+# merge-adjacent grouping (Milestone 55B R3) is an opt-in experiment whose
+# reports carry a distinct pipeline name so the prepared_inputs trust
+# boundary (which requires pipeline == "LoeLM-V1-dataset") rejects them.
+PREPARATION_VARIANT_STANDARD = "standard_v1"
+PREPARATION_VARIANT_MERGE_ADJACENT = "merge_adjacent_v1"
+MERGE_ADJACENT_PIPELINE = "LoeLM-V1-dataset-merge-adjacent-experiment"
 
 
 def normalize_for_hash(text: str) -> str:
@@ -204,6 +217,7 @@ def build_dataset(
     seed: str = "loelm-v1",
     expected_manifest_sha256: str | None = None,
     expected_permission_register_sha256: str | None = None,
+    merge_adjacent: bool = False,
 ) -> dict[str, Any]:
     reject_evaluation_training_input(manifest_path, "LoeLM V1 dataset manifest")
     reject_experimental_training_input(manifest_path, "LoeLM V1 dataset manifest")
@@ -231,6 +245,24 @@ def build_dataset(
     rejected_reasons: Counter[str] = Counter()
     excluded_sources_skipped: list[dict[str, str]] = []
     missing_payloads: list[str] = []
+
+    # Milestone 55B R3 experiment state (populated only when merge_adjacent
+    # is enabled; the default path below is byte-identical to before).
+    grouping_stats: dict[str, int] = {
+        "groups_emitted": 0,
+        "groups_single_paragraph": 0,
+        "groups_multi_paragraph": 0,
+        "paragraphs_in_emitted_groups": 0,
+        "paragraphs_recovered_below_filter": 0,
+        "paragraphs_recovered_starting_with_quote": 0,
+        "words_in_recovered_paragraphs": 0,
+        "paragraphs_dropped_tail": 0,
+        "words_dropped_tail": 0,
+        "groups_rejected_duplicate": 0,
+        "paragraphs_in_duplicate_rejected_groups": 0,
+        "words_in_duplicate_rejected_groups": 0,
+    }
+    provenance_records: list[dict[str, Any]] = []
 
     with _manifest_snapshot(manifest_path, expected_manifest_sha256) as (handle, manifest_sha), _payload_reader() as read_payload:
         for row in csv.DictReader(handle):
@@ -349,6 +381,66 @@ def build_dataset(
 
             # Split large source files into paragraph/document blocks for dedup & quality filtering.
             blocks = [b.strip() for b in re.split(r"\n{2,}", text) if b.strip()]
+            if merge_adjacent:
+                # EXPERIMENT (55B R3, default off): greedy merge-adjacent
+                # grouping within this source file only. Paragraphs
+                # accumulate in order until the joined group passes the
+                # unchanged quality filter; a trailing group that never
+                # passes is dropped and counted. Groups never span files,
+                # so the document-level split assignment is unaffected.
+                # Mirrors the 55A simulation in analyze_data_quality.py.
+                buffer: list[tuple[int, str]] = []
+
+                def _emit_group(joined: str) -> None:
+                    doc_hash = sha256_text(normalize_for_hash(joined))
+                    if doc_hash in seen_hashes:
+                        rejected_reasons["duplicate_document"] += 1
+                        grouping_stats["groups_rejected_duplicate"] += 1
+                        grouping_stats["paragraphs_in_duplicate_rejected_groups"] += len(buffer)
+                        grouping_stats["words_in_duplicate_rejected_groups"] += sum(
+                            len(b.split()) for _, b in buffer)
+                        return
+                    seen_hashes.add(doc_hash)
+                    splits[split_name].append(joined)
+                    split_hashes[split_name].add(doc_hash)
+                    split_source_docs[split_name].add(source_doc_id)
+                    accepted_by_source[dataset_name] += 1
+                    words_by_source[dataset_name] += len(joined.split())
+                    bytes_by_source[dataset_name] += len(joined.encode("utf-8"))
+                    recovered = [b for _, b in buffer if is_low_quality_document(b) is not None]
+                    grouping_stats["groups_emitted"] += 1
+                    grouping_stats["groups_single_paragraph" if len(buffer) == 1
+                                   else "groups_multi_paragraph"] += 1
+                    grouping_stats["paragraphs_in_emitted_groups"] += len(buffer)
+                    grouping_stats["paragraphs_recovered_below_filter"] += len(recovered)
+                    grouping_stats["paragraphs_recovered_starting_with_quote"] += sum(
+                        1 for b in recovered if b.lstrip().startswith(("\u201c", '"')))
+                    grouping_stats["words_in_recovered_paragraphs"] += sum(
+                        len(b.split()) for b in recovered)
+                    provenance_records.append({
+                        "source_doc_id": source_doc_id,
+                        "file_name": file_name,
+                        "dataset_name": dataset_name,
+                        "split": split_name,
+                        "paragraph_start": buffer[0][0],
+                        "paragraph_end": buffer[-1][0],
+                        "paragraph_count": len(buffer),
+                        "recovered_paragraphs": len(recovered),
+                        "words": len(joined.split()),
+                        "group_normalized_sha256": doc_hash,
+                    })
+
+                for index, block in enumerate(blocks):
+                    buffer.append((index, block))
+                    joined = "\n\n".join(b for _, b in buffer)
+                    if is_low_quality_document(joined) is None:
+                        _emit_group(joined)
+                        buffer = []
+                if buffer:
+                    grouping_stats["paragraphs_dropped_tail"] += len(buffer)
+                    grouping_stats["words_dropped_tail"] += sum(
+                        len(b.split()) for _, b in buffer)
+                continue
             for block in blocks:
                 reason = is_low_quality_document(block)
                 if reason is not None:
@@ -429,6 +521,17 @@ def build_dataset(
         "excluded_sources_skipped": excluded_sources_skipped,
         "missing_payloads": missing_payloads,
     }
+    if merge_adjacent:
+        # Experiment reports are deliberately NOT canonical preparation
+        # reports: the distinct pipeline name makes prepared_inputs.
+        # verified_splits reject them, so experimental output can never be
+        # consumed as training input by accident.
+        report["pipeline"] = MERGE_ADJACENT_PIPELINE
+        report["preparation_variant"] = PREPARATION_VARIANT_MERGE_ADJACENT
+        report["merge_adjacent_experiment"] = dict(grouping_stats)
+        (output_dir / "merge_adjacent_provenance.json").write_bytes(
+            (json.dumps({"preparation_variant": PREPARATION_VARIANT_MERGE_ADJACENT,
+                         "records": provenance_records}, indent=2) + "\n").encode("utf-8"))
     report_path = output_dir / "dataset_report.json"
     report_path.write_bytes(_report_bytes(report))
     return report
@@ -450,6 +553,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tokenizer", type=Path, default=None,
                         help="Optional trained BPE tokenizer JSON to count tokens per split.")
     parser.add_argument("--seed", type=str, default="loelm-v1")
+    parser.add_argument("--merge-adjacent", action="store_true",
+                        help="EXPERIMENT (Milestone 55B R3, default off): merge-adjacent paragraph "
+                             "grouping within source files on top of the unchanged quality filter. "
+                             "Output is an experiment artifact, not canonical preparation; its report "
+                             "is rejected by v1.prepared_inputs.verified_splits.")
     return parser.parse_args()
 
 
@@ -464,6 +572,7 @@ def main() -> None:
         output_dir=args.output_dir,
         tokenizer_path=args.tokenizer,
         seed=args.seed,
+        merge_adjacent=args.merge_adjacent,
     )
     print(json.dumps(report, indent=2))
     print("Preparation report SHA-256:", hashlib.sha256(_report_bytes(report)).hexdigest())
