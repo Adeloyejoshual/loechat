@@ -246,3 +246,24 @@ U+2060 word-joiners retained from extraction, merged blockquote letters
 (longest paragraph 2,476 words), dialect suitability, and the standing
 semantic-independence limit. No training, tokenizer fitting, frozen-eval
 or fixture changes, checkpoint changes, or corpus-record alterations.
+
+## Follow-up: Milestone 55A data-quality remediation design
+
+Investigation/proposal only (`analyze_data_quality.py` →
+`data_quality_analysis_55a.json`, decision report
+`DATA_QUALITY_REMEDIATION_DESIGN.md`); nothing implemented. Measured
+findings: (1) U+2060 word-joiners (520 Pride and Prejudice / 984
+Huckleberry Finn) sit almost entirely before em dashes — context-aware
+removal proposed for future generations (R1), saving ~1.4–1.9% tokens on
+joiner-bearing paragraphs under the legacy tokenizer and recovering 9
+paragraphs rejected solely on non-printable ratio; (2) the Milestone 54
+"merged blockquote letters" mechanism was misdiagnosed — the current
+extractor reproduces ground-truth `<p>`-span segmentation exactly
+(2,043 / 2,170 paragraphs, 0 dropped/merged) and the two >1,000-word
+paragraphs are authentic single source `<p>`s, so **no extractor change
+is proposed** (R2); (3) the quality filter rejects 391 / 825 paragraphs,
+mostly short dialogue — merge-adjacent grouping in preparation proposed
+(R3, thresholds unchanged; blanket relaxation not recommended). No new
+training data; no payload/manifest/register/evidence, frozen-eval,
+fixture, or checkpoint changes; no tokenizer fitting or training.
+Implementation awaits human approval (Milestone 55B).

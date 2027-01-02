@@ -31,6 +31,7 @@ from v1.prepare_dataset_v1 import assign_split, build_dataset, document_ids_dige
 from v1.prepare_sft_dataset_v1 import build_sft_dataset, record_content_sha256
 from v1 import acquire_pride_and_prejudice as acq
 from v1 import acquire_standard_ebooks as gacq
+from v1 import analyze_data_quality as dq55
 from v1 import audit_corpus_quality as audit
 from v1 import build_independent_evaluation as evalbuild
 from v1 import reproducible_build as rb
@@ -1404,6 +1405,89 @@ class CorpusQualityAuditTests(unittest.TestCase):
             self.assertEqual(stats["prepared"]["leakage_check"], "passed")
         self.assertFalse(committed["scope_confirmations"]["training_performed"])
         self.assertFalse(committed["scope_confirmations"]["tokenizer_fitted"])
+
+
+class DataQuality55AAnalysisTests(unittest.TestCase):
+    """Milestone 55A is analysis-only: these tests pin the measurement
+    helpers and the proposed-variant simulations. Nothing here wires a
+    variant into acquisition or preparation."""
+
+    def test_joiner_context_classification(self):
+        text = "word\u2060—dash ⸺\u2060shire end\u2060"
+        counts = dq55.classify_joiner_contexts(text)
+        self.assertEqual(counts["before_em_dash"], 1)
+        self.assertEqual(counts["before_alphanumeric"], 1)
+        self.assertEqual(counts["end_of_text"], 1)
+
+    def test_joiner_policies(self):
+        text = "word\u2060—dash ⸺\u2060shire"
+        self.assertEqual(dq55.apply_joiner_policy(text, "retain"), text)
+        self.assertEqual(dq55.apply_joiner_policy(text, "remove"), "word—dash ⸺shire")
+        self.assertEqual(dq55.apply_joiner_policy(text, "context_aware"),
+                         "word—dash ⸺\u2060shire")
+        with self.assertRaises(ValueError):
+            dq55.apply_joiner_policy(text, "bogus")
+
+    def test_current_extractor_splits_blockquote_siblings_like_reference(self):
+        # Milestone 55A finding: the current extractor already flushes at
+        # every <p> boundary; sibling <p>s inside <blockquote> are separate
+        # paragraphs, identical to ground-truth <p>-span segmentation.
+        xhtml = ("<blockquote><p>Dear Madam,</p><p>Body text here.</p>"
+                 "<p>Yours, etc.</p></blockquote><p>After.</p>")
+        expected = ["Dear Madam,", "Body text here.", "Yours, etc.", "After."]
+        self.assertEqual(dq55.current_extract(xhtml), expected)
+        self.assertEqual(dq55.reference_p_span_paragraphs(xhtml), expected)
+
+    def test_single_long_source_p_stays_one_paragraph_in_both_extractors(self):
+        long_body = " ".join(["word"] * 1500)
+        xhtml = f"<blockquote><p>{long_body}</p></blockquote>"
+        self.assertEqual(dq55.current_extract(xhtml), [long_body])
+        self.assertEqual(dq55.reference_p_span_paragraphs(xhtml), [long_body])
+
+    def test_current_extractor_ignores_non_p_heading_text(self):
+        xhtml = ("<html><head><title>XXXV</title></head><body>"
+                 "<h2>XXXV</h2><p>Real paragraph text here.</p></body></html>")
+        self.assertEqual(dq55.current_extract(xhtml), ["Real paragraph text here."])
+        self.assertEqual(dq55.reference_p_span_paragraphs(xhtml),
+                         ["Real paragraph text here."])
+
+    def test_merge_adjacent_simulation_recovers_short_dialogue_in_context(self):
+        long_para = " ".join(["word"] * 30)
+        shorts = ["Hello there friend, how are you?",
+                  "I am quite well and thanks to you.",
+                  "That is very good news indeed."]
+        paras = [long_para] + shorts + [long_para, "Bye now."]
+        result = dq55.simulate_merge_adjacent({"chapter-01.txt": paras})
+        self.assertEqual(result["groups_passing_current_filter"], 3)
+        self.assertEqual(result["paragraphs_recovered"], 5)
+        self.assertEqual(result["paragraphs_dropped_tail"], 1)
+
+    def test_committed_analysis_matches_headline_figures(self):
+        report = json.loads((ROOT / "v1" / "data_quality_analysis_55a.json").read_text(encoding="utf-8"))
+        joiner = report["word_joiner"]
+        self.assertEqual(joiner["pride_and_prejudice"]["total_joiners"], 520)
+        self.assertEqual(joiner["huckleberry_finn"]["total_joiners"], 984)
+        self.assertEqual(joiner["huckleberry_finn"]["context_following_char"],
+                         {"before_em_dash": 984})
+        self.assertEqual(
+            joiner["pride_and_prejudice"]["context_following_char"].get("before_em_dash"), 508)
+        blockquote = report["blockquote_extraction"]
+        self.assertEqual(blockquote["pride_and_prejudice"]["paragraphs_current_extractor"], 2043)
+        self.assertEqual(blockquote["pride_and_prejudice"]["paragraphs_reference_p_spans"], 2043)
+        self.assertEqual(blockquote["huckleberry_finn"]["paragraphs_current_extractor"], 2170)
+        self.assertEqual(blockquote["huckleberry_finn"]["paragraphs_reference_p_spans"], 2170)
+        self.assertTrue(blockquote["pride_and_prejudice"]["paragraph_segmentation_identical"])
+        self.assertTrue(blockquote["huckleberry_finn"]["paragraph_segmentation_identical"])
+        pp_mega = blockquote["pride_and_prejudice"]["mega_paragraphs_over_1000_words_current"]
+        self.assertEqual(len(pp_mega), 2)
+        self.assertTrue(all(m["single_source_p"] for m in pp_mega))
+        self.assertEqual(blockquote["huckleberry_finn"]["mega_paragraphs_over_1000_words_current"], [])
+        filt = report["short_paragraph_filter"]
+        self.assertEqual(filt["huckleberry_finn"]["rejected_current"], 825)
+        self.assertEqual(filt["pride_and_prejudice"]["rejected_current"], 391)
+        self.assertEqual(filt["huckleberry_finn"]["variant_b_merge_adjacent"]["paragraphs_recovered"], 2166)
+        self.assertFalse(report["scope_confirmations"]["pipeline_changed"])
+        self.assertFalse(report["scope_confirmations"]["tokenizer_fitted"])
 
 
 class ProtectedCheckpointTests(unittest.TestCase):

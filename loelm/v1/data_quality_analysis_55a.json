@@ -1,0 +1,213 @@
+{
+  "analysis": "milestone-55a-data-quality-investigation",
+  "blockquote_extraction": {
+    "huckleberry_finn": {
+      "archive_sha256_actual": "7f070b767469cdfce61d331e095c985cfc3a6f3644d14687f740715325541a42",
+      "chapters": 43,
+      "commit": "bc5d473a5c0b7191279372c6ea87ed1a4501389c",
+      "mega_paragraphs_over_1000_words_current": [],
+      "paragraph_segmentation_identical": true,
+      "paragraphs_current_extractor": 2170,
+      "paragraphs_reference_p_spans": 2170,
+      "repo": "standardebooks/mark-twain_the-adventures-of-huckleberry-finn"
+    },
+    "pride_and_prejudice": {
+      "archive_sha256_actual": "4960ccb39fe118511108f44a64577b467736f7cc1698f61e6f8e84a1601f05c2",
+      "chapters": 61,
+      "commit": "91ffbebc833e7e4d06730afbb81a6024dc92e7cc",
+      "mega_paragraphs_over_1000_words_current": [
+        {
+          "current_paragraph_index": 4,
+          "file": "chapter-35.txt",
+          "single_source_p": true,
+          "source_p_spans_contained": 1,
+          "words": 2476
+        },
+        {
+          "current_paragraph_index": 3,
+          "file": "chapter-52.txt",
+          "single_source_p": true,
+          "source_p_spans_contained": 1,
+          "words": 1787
+        }
+      ],
+      "paragraph_segmentation_identical": true,
+      "paragraphs_current_extractor": 2043,
+      "paragraphs_reference_p_spans": 2043,
+      "repo": "standardebooks/jane-austen_pride-and-prejudice"
+    }
+  },
+  "generated_by": "loelm/v1/analyze_data_quality.py",
+  "scope_confirmations": {
+    "corpus_records_modified": false,
+    "pipeline_changed": false,
+    "tokenizer_fitted": false,
+    "training_performed": false
+  },
+  "short_paragraph_filter": {
+    "huckleberry_finn": {
+      "accepted_current": 1345,
+      "non_printable_rejected": 6,
+      "non_printable_saved_if_joiners_removed": 6,
+      "paragraphs": 2170,
+      "rejected_current": 825,
+      "rejected_examples": [
+        {
+          "file": "chapter-02.txt",
+          "paragraph_index": 1,
+          "preview": "“Who dah?”",
+          "words": 2
+        },
+        {
+          "file": "chapter-02.txt",
+          "paragraph_index": 13,
+          "preview": "“Here’s Huck Finn, he hain’t got no family; what you going to do ’bout him?”",
+          "words": 15
+        },
+        {
+          "file": "chapter-02.txt",
+          "paragraph_index": 14,
+          "preview": "“Well, hain’t he got a father?” says Tom Sawyer.",
+          "words": 9
+        },
+        {
+          "file": "chapter-02.txt",
+          "paragraph_index": 17,
+          "preview": "“Oh, she’ll do. That’s all right. Huck can come in.”",
+          "words": 10
+        },
+        {
+          "file": "chapter-02.txt",
+          "paragraph_index": 19,
+          "preview": "“Now,” says Ben Rogers, “what’s the line of business of this Gang?”",
+          "words": 12
+        }
+      ],
+      "rejected_starting_with_quote": 681,
+      "rejected_under_5_words": 223,
+      "rejected_unique_normalized": 782,
+      "rejected_words_mean": 8.1,
+      "rejection_reasons": {
+        "accepted": 1345,
+        "excessive_word_repetition": 1,
+        "high_non_printable_ratio": 6,
+        "too_short_chars": 806,
+        "too_short_words": 12
+      },
+      "variant_a_relaxed_30ch_5w_additional_kept": 481,
+      "variant_b_merge_adjacent": {
+        "groups_passing_current_filter": 1531,
+        "paragraphs_dropped_tail": 4,
+        "paragraphs_recovered": 2166,
+        "words_recovered": 110013
+      }
+    },
+    "pride_and_prejudice": {
+      "accepted_current": 1652,
+      "non_printable_rejected": 3,
+      "non_printable_saved_if_joiners_removed": 3,
+      "paragraphs": 2043,
+      "rejected_current": 391,
+      "rejected_examples": [
+        {
+          "file": "chapter-01.txt",
+          "paragraph_index": 3,
+          "preview": "Mr. Bennet replied that he had not.",
+          "words": 7
+        },
+        {
+          "file": "chapter-01.txt",
+          "paragraph_index": 5,
+          "preview": "Mr. Bennet made no answer.",
+          "words": 5
+        },
+        {
+          "file": "chapter-01.txt",
+          "paragraph_index": 6,
+          "preview": "“Do not you want to know who has taken it?” cried his wife impatiently.",
+          "words": 14
+        },
+        {
+          "file": "chapter-01.txt",
+          "paragraph_index": 7,
+          "preview": "“You want to tell me, and I have no objection to hearing it.”",
+          "words": 13
+        },
+        {
+          "file": "chapter-01.txt",
+          "paragraph_index": 8,
+          "preview": "This was invitation enough.",
+          "words": 4
+        }
+      ],
+      "rejected_starting_with_quote": 328,
+      "rejected_under_5_words": 73,
+      "rejected_unique_normalized": 388,
+      "rejected_words_mean": 9.06,
+      "rejection_reasons": {
+        "accepted": 1652,
+        "high_non_printable_ratio": 3,
+        "too_short_chars": 373,
+        "too_short_words": 15
+      },
+      "variant_a_relaxed_30ch_5w_additional_kept": 290,
+      "variant_b_merge_adjacent": {
+        "groups_passing_current_filter": 1721,
+        "paragraphs_dropped_tail": 3,
+        "paragraphs_recovered": 2040,
+        "words_recovered": 121478
+      }
+    }
+  },
+  "word_joiner": {
+    "huckleberry_finn": {
+      "context_following_char": {
+        "before_em_dash": 984
+      },
+      "legacy_tokenizer_encode": {
+        "context_aware_delta_pct": -1.932,
+        "paragraphs_changed_vs_retain": {
+          "context_aware": 612,
+          "remove": 612,
+          "retain": 0
+        },
+        "paragraphs_with_joiner": 612,
+        "remove_delta_pct": -1.932,
+        "token_totals": {
+          "context_aware": 149851,
+          "remove": 149851,
+          "retain": 152803
+        },
+        "tokenizer": "loelm/training_artifacts/recovery-v3/tokenizer-512.json",
+        "vocab_note": "existing legacy 512-vocab tokenizer; analysis only, nothing fitted"
+      },
+      "paragraphs_with_joiner": 612,
+      "total_joiners": 984
+    },
+    "pride_and_prejudice": {
+      "context_following_char": {
+        "before_alphanumeric": 12,
+        "before_em_dash": 508
+      },
+      "legacy_tokenizer_encode": {
+        "context_aware_delta_pct": -1.401,
+        "paragraphs_changed_vs_retain": {
+          "context_aware": 362,
+          "remove": 370,
+          "retain": 0
+        },
+        "paragraphs_with_joiner": 370,
+        "remove_delta_pct": -1.434,
+        "token_totals": {
+          "context_aware": 107233,
+          "remove": 107197,
+          "retain": 108757
+        },
+        "tokenizer": "loelm/training_artifacts/recovery-v3/tokenizer-512.json",
+        "vocab_note": "existing legacy 512-vocab tokenizer; analysis only, nothing fitted"
+      },
+      "paragraphs_with_joiner": 370,
+      "total_joiners": 520
+    }
+  }
+}
