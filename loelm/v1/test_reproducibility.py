@@ -31,6 +31,7 @@ from v1.prepare_dataset_v1 import assign_split, build_dataset, document_ids_dige
 from v1.prepare_sft_dataset_v1 import build_sft_dataset, record_content_sha256
 from v1 import acquire_pride_and_prejudice as acq
 from v1 import acquire_standard_ebooks as gacq
+from v1 import audit_corpus_quality as audit
 from v1 import build_independent_evaluation as evalbuild
 from v1 import reproducible_build as rb
 
@@ -1339,6 +1340,70 @@ class IndependentEvaluationTests(unittest.TestCase):
         expected_cont = [eligible[i] for i in range(0, len(eligible), 9)]
         self.assertEqual([r["paragraph_index"] for r in continuations], expected_cont)
         self.assertEqual(continuations[0]["prompt"], "Alpha bravo charlie delta echo.")
+
+
+class CorpusQualityAuditTests(unittest.TestCase):
+    """Milestone 54 audit: unit checks for the metrics, plus an integration
+    check that a fresh audit run reproduces the committed report exactly
+    (proving the published figures are reproducible, not hand-written)."""
+
+    def test_tokenize_words_normalizes_curly_apostrophes(self):
+        self.assertEqual(audit.tokenize_words("Don’t stop, BELIEVER’S! 123 go."),
+                         ["don't", "stop", "believer's", "go"])
+
+    def test_sentence_split_heuristic_on_controlled_text(self):
+        text = "First sentence here. Second one follows! Is this third? Yes it is."
+        sentences = audit.split_sentences(text)
+        self.assertEqual(len(sentences), 4)
+
+    def test_length_stats_nearest_rank(self):
+        stats = audit.length_stats([10, 20, 30, 40])
+        self.assertEqual(stats, {"count": 4, "min": 10, "mean": 25.0, "median": 20,
+                                 "p90": 40, "p99": 40, "max": 40})
+        self.assertEqual(audit.length_stats([])["count"], 0)
+
+    def test_exact_duplicates_detected(self):
+        items = [audit._item("s", "a.txt", i, t) for i, t in
+                 enumerate(["Hello world.", "hello   World.", "Something else entirely."])]
+        result = audit.exact_duplicates(items)
+        self.assertEqual(result["extra_occurrences"], 1)
+        self.assertEqual(result["unique_paragraphs"], 2)
+        self.assertEqual(result["examples"][0]["again"]["paragraph_index"], 1)
+
+    def test_near_duplicates_detected_with_shared_shingles(self):
+        def tok(prefix, i):
+            return f"{prefix}{chr(97 + i // 26)}{chr(97 + i % 26)}"
+        base = " ".join(tok("w", i) for i in range(60))
+        near = " ".join(tok("w", i) for i in range(58)) + " extra tokens here"
+        far = " ".join(tok("x", i) for i in range(60))
+        items = [audit._item("s", "a.txt", 0, base),
+                 audit._item("s", "a.txt", 1, near),
+                 audit._item("s", "a.txt", 2, far)]
+        pairs = audit.near_duplicate_pairs(items, threshold=0.6)
+        self.assertEqual(len(pairs), 1)
+        self.assertEqual((pairs[0]["a"]["paragraph_index"], pairs[0]["b"]["paragraph_index"]), (0, 1))
+        self.assertGreaterEqual(pairs[0]["jaccard"], 0.8)
+        # Cross-set mode (eval-vs-training shape): identical text matches, far text does not.
+        cross = audit.near_duplicate_pairs(items[:1], items[2:], threshold=0.6)
+        self.assertEqual(cross, [])
+
+    def test_committed_report_reproduces_exactly(self):
+        committed = json.loads((ROOT / "v1" / "corpus_quality_audit.json").read_text(encoding="utf-8"))
+        fresh = audit.build_report(ROOT.parent)
+        self.assertEqual(fresh, committed)
+        # Spot-check the headline measured figures (also guarding the JSON).
+        self.assertEqual(committed["combined"]["documents"], 104)
+        self.assertEqual(committed["combined"]["paragraphs"], 4213)
+        self.assertEqual(committed["combined"]["words_whitespace"], 231531)
+        self.assertEqual(committed["combined"]["vocabulary"]["types"], 10486)
+        self.assertEqual(committed["combined"]["exact_duplicates"]["extra_occurrences"], 33)
+        self.assertEqual(committed["combined"]["near_duplicates"]["pairs_ge_0.8"], 1)
+        self.assertEqual(committed["evaluation_overlap"]["exact_overlap_paragraphs"], 0)
+        for stats in committed["sources"].values():
+            self.assertTrue(stats["verification"]["pin_regeneration_byte_identical"])
+            self.assertEqual(stats["prepared"]["leakage_check"], "passed")
+        self.assertFalse(committed["scope_confirmations"]["training_performed"])
+        self.assertFalse(committed["scope_confirmations"]["tokenizer_fitted"])
 
 
 class ProtectedCheckpointTests(unittest.TestCase):
